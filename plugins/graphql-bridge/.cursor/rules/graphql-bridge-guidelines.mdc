@@ -1,0 +1,19 @@
+---
+description: Guardrails for GraphQL Protocol Translation, Semantic Anti-Corruption Layers (ACL), DataLoader N+1 prevention, Federation v2, Dapr BFFs, and i18n.
+globs:
+  - "**/*.graphql"
+  - "**/*.gql"
+  - "**/*graphql*.py"
+  - "**/*graphql*.ts"
+  - "**/*graphql*.cs"
+  - "**/*resolver*.py"
+  - "**/*resolver*.ts"
+  - "**/*Resolver*.cs"
+alwaysApply: false
+---
+
+# GraphQL Bridge Guardrails
+
+1. **Zero `N+1` & Request-Scoped `DataLoader`**: Never make direct HTTP/gRPC/Dapr calls inside nested GraphQL field resolvers; use request-scoped `DataLoader`s (never global singletons).
+2. **Semantic ACL & Schema Safety**: Hide legacy/DB column names (`cust_num`, `acct_state_cd`) behind pure ACL mappers, never use `Float` for money, and paginate collection fields (`first`/`after` connections).
+3. **Gateway Hardening & Multi-System Writes**: Configure query depth/complexity limits on GraphQL servers, keep Federation `@key` fields valid, and orchestrate multi-system mutations via idempotent Dapr Workflows / Sagas.

@@ -1,0 +1,22 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "graphql-bridge",
+  "version": "1.0.0",
+  "description": "GraphQL Protocol Translation, Semantic Anti-Corruption Layer (ACL), Federation v2, Dapr BFF, and i18n Localization planner CLI, skills, and live N+1/SDL guardrails.",
+  "author": {
+    "name": "Sahib Sawhney",
+    "url": "https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace"
+  },
+  "homepage": "https://graphql.org",
+  "repository": "https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace",
+  "license": "MIT",
+  "keywords": [
+    "graphql",
+    "bff",
+    "acl",
+    "federation",
+    "dapr",
+    "dataloader",
+    "i18n"
+  ]
+}

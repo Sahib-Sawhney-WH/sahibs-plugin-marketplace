@@ -1,0 +1,173 @@
+"""
+End-to-End Pytest Suite for `plugins/graphql-bridge` (`v1.0.0`)
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+import pytest
+
+PLUGIN_ROOT = Path(__file__).resolve().parent.parent
+VAL_PATH = PLUGIN_ROOT / "skills" / "graphql-review-and-validate" / "scripts" / "validate_graphql_bff.py"
+PLAN_PATH = PLUGIN_ROOT / "skills" / "graphql-translation-planner" / "scripts" / "plan_graphql_translation.py"
+HOOK_PATH = PLUGIN_ROOT / "hooks" / "post-edit-guardrail.mjs"
+
+
+def _load_mod(name: str, path: Path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[name] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+val_mod = _load_mod("validate_graphql_bff", VAL_PATH)
+plan_mod = _load_mod("plan_graphql_translation", PLAN_PATH)
+
+
+@pytest.fixture
+def temp_dir():
+    with tempfile.TemporaryDirectory() as tmp:
+        yield Path(tmp)
+
+
+class TestGraphqlBridgePlannerAndValidator:
+    @pytest.mark.parametrize("runtime", plan_mod.VALID_RUNTIMES)
+    def test_planner_emits_clean_sdl_across_all_runtimes(self, temp_dir, runtime):
+        plan = plan_mod.build_translation_plan(
+            sources=["crm:rest", "billing:grpc", "erp:odata"],
+            runtime=runtime,
+            dapr_enabled=True,
+            i18n_enabled=True,
+        )
+        out = temp_dir / runtime
+        written = plan_mod.emit_starter_artifacts(plan, out)
+        assert len(written) == 2
+
+        v = val_mod.GraphqlBridgeValidator()
+        assert v.validate_paths([out])
+        assert v.findings == []
+
+    def test_catches_sdl_float_money_leaky_acl_unbounded_list_and_bad_key(self, temp_dir):
+        bad_sdl = temp_dir / "bad.graphql"
+        bad_sdl.write_text(
+            """
+type Client @key(fields: "missingId") {
+  cust_num: ID!
+  acct_state_cd: Int!
+  balance: Float!
+  orders: [Order!]!
+}
+type Order { id: ID! }
+""",
+            encoding="utf-8",
+        )
+        v = val_mod.GraphqlBridgeValidator()
+        assert not v.validate_paths([bad_sdl])
+        codes = {f.code for f in v.findings}
+        assert {"GQL-SCHEMA-001", "GQL-SCHEMA-002", "GQL-ACL-001", "GQL-FED-001"} <= codes
+
+    def test_catches_n_plus_one_singleton_dataloader_missing_depth_and_i18n_cache_leak(self, temp_dir):
+        bad_py = temp_dir / "bff.py"
+        bad_py.write_text(
+            """
+import strawberry
+from strawberry.dataloader import DataLoader
+from dapr.aio.clients import DaprClient
+
+shared_loader = DataLoader(load_fn=lambda k: k)
+
+@strawberry.type
+class Client:
+    id: strawberry.ID
+    @strawberry.field
+    async def orders(self, request) -> list[str]:
+        lang = request.headers.get("Accept-Language")
+        hdr = "Cache-Control: public, max-age=300"
+        async with DaprClient() as d:
+            await d.invoke_method("orders-svc", f"orders/{self.id}")
+        return [lang, hdr]
+
+@strawberry.type
+class Query:
+    @strawberry.field
+    def ok(self) -> str:
+        return "ok"
+
+schema = strawberry.Schema(query=Query)
+""",
+            encoding="utf-8",
+        )
+        v = val_mod.GraphqlBridgeValidator()
+        assert not v.validate_paths([bad_py])
+        codes = {f.code for f in v.findings}
+        assert {"GQL-NPLUS1-001", "GQL-CACHE-001", "GQL-SEC-001", "GQL-I18N-001"} <= codes
+
+    def test_clean_request_scoped_dapr_bff_passes_zero_findings(self, temp_dir):
+        good_py = temp_dir / "clean_bff.py"
+        good_py.write_text(
+            """
+import strawberry
+from strawberry.dataloader import DataLoader
+from strawberry.extensions import QueryDepthLimiter, MaxAliasesLimiter, MaxTokensLimiter
+from dapr.aio.clients import DaprClient
+
+async def batch_balances(keys: list[str]) -> list[int]:
+    async with DaprClient() as d:
+        await d.invoke_method("billing", "batch")
+    return [0 for _ in keys]
+
+class Ctx:
+    def __init__(self):
+        self.loader = DataLoader(load_fn=batch_balances)
+
+@strawberry.type
+class Client:
+    id: strawberry.ID
+    @strawberry.field
+    async def balance_minor(self, info: strawberry.Info) -> int:
+        return await info.context.loader.load(str(self.id))
+
+@strawberry.type
+class Query:
+    @strawberry.field
+    def ping(self) -> str:
+        return "pong"
+
+schema = strawberry.Schema(
+    query=Query,
+    extensions=[QueryDepthLimiter(max_depth=8), MaxAliasesLimiter(max_alias_count=15), MaxTokensLimiter(max_token_count=1000)],
+)
+""",
+            encoding="utf-8",
+        )
+        v = val_mod.GraphqlBridgeValidator()
+        assert v.validate_paths([good_py])
+        assert v.findings == []
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="Node.js required for hook test")
+class TestGraphqlBridgeHook:
+    def test_hook_flags_float_money_and_leaky_snake_case_on_sdl_edit(self, temp_dir):
+        sdl = temp_dir / "client.graphql"
+        sdl.write_text("type Client {\n  cust_num: ID!\n  balance: Float!\n}\n", encoding="utf-8")
+        proc = subprocess.run(
+            ["node", str(HOOK_PATH)],
+            input=json.dumps({"tool_name": "Write", "tool_input": {"file_path": str(sdl)}}),
+            text=True,
+            capture_output=True,
+            timeout=10,
+            check=False,
+        )
+        assert proc.returncode == 0
+        out = json.loads(proc.stdout)
+        ctx = out["hookSpecificOutput"]["additionalContext"]
+        assert "GQL-SCHEMA-001" in ctx and "GQL-ACL-001" in ctx

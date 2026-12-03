@@ -1,8 +1,8 @@
 {
   "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
   "name": "sahibs-plugin-marketplace",
-  "version": "2.8.0",
-  "description": "Eight production engineering plugins for Claude Code, Antigravity, Cursor, Gemini CLI, Codex, and Copilot: Apex (specs & multi-model verification), CNCF Dapr & Dapr Agents, Microsoft Dataverse, OpenTelemetry & Structured Logging, MCP Forge, Cloud IaC, Kubernetes Platform, and Zero-Trust Auth",
+  "version": "2.9.0",
+  "description": "Nine production engineering plugins for Claude Code, Antigravity, Cursor, Gemini CLI, Codex, and Copilot: Apex, CNCF Dapr & Dapr Agents, Microsoft Dataverse, OpenTelemetry & Structured Logging, MCP Forge, Cloud IaC, Kubernetes Platform, Zero-Trust Auth, and GraphQL Bridge (Protocol/ACL Translation & i18n)",
   "owner": {
     "name": "Sahib Sawhney",
     "email": "sahibsawhneyprofessional@gmail.com"
@@ -94,6 +94,17 @@
         "email": "sahibsawhneyprofessional@gmail.com"
       },
       "source": "./plugins/auth-zerotrust",
+      "category": "development"
+    },
+    {
+      "name": "graphql-bridge",
+      "description": "Plan and build GraphQL Protocol Translation BFFs, Semantic Anti-Corruption Layers (ACL), Federation v2 subgraphs, Dapr-backed resolvers/workflows, and i18n Localization across Python, .NET, TypeScript, and Go. Includes 9 skills, 10 slash commands, 5 subagents, translation planner CLI, and live PostToolUse N+1 & SDL guardrails.",
+      "version": "1.0.0",
+      "author": {
+        "name": "Sahib Sawhney",
+        "email": "sahibsawhneyprofessional@gmail.com"
+      },
+      "source": "./plugins/graphql-bridge",
       "category": "development"
     }
   ]

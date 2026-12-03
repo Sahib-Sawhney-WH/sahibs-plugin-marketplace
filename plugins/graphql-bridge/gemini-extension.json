@@ -1,0 +1,6 @@
+{
+  "name": "graphql-bridge",
+  "version": "1.0.0",
+  "description": "GraphQL Protocol Translation, Semantic Anti-Corruption Layer (ACL), Dapr BFF, Federation v2, and i18n Localization extension.",
+  "contextFileName": "GEMINI.md"
+}

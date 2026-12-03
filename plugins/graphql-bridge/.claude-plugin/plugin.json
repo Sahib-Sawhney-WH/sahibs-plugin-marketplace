@@ -1,0 +1,22 @@
+{
+  "name": "graphql-bridge",
+  "displayName": "GraphQL Bridge - Protocol Translation, Anti-Corruption Layers, Dapr BFF & i18n Plugin",
+  "version": "1.0.0",
+  "description": "Plan and build GraphQL Protocol Translation BFFs, Semantic Anti-Corruption Layers (ACL), Federation v2 subgraphs, Dapr-backed resolvers/workflows, and i18n Localization across Python, .NET, TypeScript, and Go. Includes 9 skills, 10 slash commands, 5 subagents, translation planner CLI, and live PostToolUse N+1 & SDL guardrails.",
+  "author": {
+    "name": "Sahib Sawhney",
+    "email": "sahibsawhneyprofessional@gmail.com"
+  },
+  "homepage": "https://graphql.org",
+  "repository": "https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace",
+  "license": "MIT",
+  "keywords": [
+    "graphql",
+    "anti-corruption-layer",
+    "bff",
+    "federation",
+    "dapr",
+    "dataloader",
+    "i18n"
+  ]
+}
