@@ -1,6 +1,10 @@
 # Open-Source Dapr Agents Audit Rules (`DAG-*`)
 
-Verified against upstream `github.com/dapr/dapr-agents` (`>=1.0.9`) and `.NET` `Dapr.AI` + `Dapr.Workflow`.
+Verified against upstream `github.com/dapr/dapr-agents` (`1.0.x` through `>=1.0.9`) and `.NET` `Dapr.AI` + `Dapr.Workflow`.
+
+> **Scoping Note Before Applying `DAG-*` Rules**:
+> - **Hosting Mode**: Rules `DAG-HOOK-*`, `DAG-MEM-001/002/008`, and `DAG-ORCH-001/005` apply when `DurableAgent` runs via native `AgentRunner` workflow/pub-sub/multi-agent orchestration. If an application embeds `DurableAgent` or `DaprChatClient` *inside a custom parent Dapr Workflow activity* with `registry=None` and manages state externally, skip native `AgentRunner` registry/hook rules.
+> - **Pinned `dapr-agents` Version**: `Hooks` (`DAG-HOOK-*`) and `ClaudeAgentExecutor` require `dapr-agents>=1.0.9`; do not recommend them on repos pinned to `dapr-agents 1.0.0–1.0.8` without noting the version bump.
 
 ## 1. Agent Tools & Security Rules (`DAG-TOOL-*`)
 
@@ -32,7 +36,7 @@ Verified against upstream `github.com/dapr/dapr-agents` (`>=1.0.9`) and `.NET` `
 | `DAG-MEM-008` | critical | Multi-agent `agent-registry` state component omits `keyPrefix: none` | Default `keyPrefix` isolates keys by `appID`, so Coordinator never discovers Specialists! | Add `- name: keyPrefix` with `value: none` on `agent-registry` |
 | `DAG-MEM-009` | critical | Two or more state components in scope set `actorStateStore: "true"` | Dapr permits only one actor state store per app; sidecar startup fails | Keep `actorStateStore: "true"` on `agent-workflow` only |
 | `DAG-MEM-013` | warning | `DurableAgent(name=...)` uses dynamic runtime value (f-string with env/UUID/time) | Changes workflow registration name (`dapr.agents.<name>.workflow`), stranding in-flight runs | Use a constant string literal for `name=` |
-| `DAG-MEM-016` | critical | Legacy imports `from dapr_agents import Agent`, `AssistantAgent`, `WorkflowApp`, OR retired PyPI packages `dapr-ext-workflow` / `dapr-ext-fastapi` | Removed/retired APIs fail import or cause duplicate namespace collisions in Dapr 1.19+ | Use `DurableAgent`, `AgentRunner`, and `"dapr[workflow,fastapi]>=1.19.0"` |
+| `DAG-MEM-016` | critical | Legacy imports `from dapr_agents import Agent`, `AssistantAgent`, `WorkflowApp`, OR retired PyPI packages `dapr-ext-workflow` / `dapr-ext-fastapi` alongside `dapr>=1.19.0` | Removed/retired APIs fail import or cause duplicate namespace collisions in Dapr 1.19+ *(note: matching `dapr==1.17.x` + `dapr-ext-workflow==1.17.x` is valid on intentionally pinned `1.15–1.18` stacks)* | Use `DurableAgent`, `AgentRunner`, and `"dapr[workflow,fastapi]>=1.19.0"` on Dapr 1.19+ |
 
 ## 4. Multi-Agent Orchestration & Observability Rules (`DAG-ORCH-*` & `DAG-OBS-*`)
 

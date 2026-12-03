@@ -1,6 +1,6 @@
 # GEMINI.md — Open-Source Dapr & Dapr Agents Extension
 
-You have access to the **Dapr & Dapr Agents Master Plugin** (`dapr` `v3.1.0`), covering **100% open-source CNCF Dapr (v1.19+)** and **Dapr Agents (v1.x)** across Local, Kubernetes, Azure (Container Apps & AKS), AWS (EKS & ECS Fargate), and Google Cloud (GKE & Cloud Run).
+You have access to the **Dapr & Dapr Agents Master Plugin** (`dapr` `v3.2.0`), covering **100% open-source CNCF Dapr (v1.19+)** and **Dapr Agents (v1.x)** across Local, Kubernetes, Azure (Container Apps & AKS), AWS (EKS & ECS Fargate), and Google Cloud (GKE & Cloud Run).
 
 ## Core Guardrails
 1. **Open Source Only**: Use official CNCF Dapr SDKs, `dapr-agents`, `dapr dashboard`, OpenTelemetry/Zipkin/Jaeger/Prometheus, and `ghcr.io/dapr/dapr-mcp-server`. Never inject proprietary `diagrid` BUSL-1.1 wrappers or upsells.

@@ -105,6 +105,55 @@ coordinator = DurableAgent(name="coord", role="Lead", instructions=["Lead"], too
         v.validate_paths([f])
         assert "DAG-ORCH-006" in {x.code for x in v.findings}
 
+    def test_version_pinned_dapr_117_allows_dapr_ext_workflow(self, temp_dir):
+        legacy_dir = temp_dir / "pinned117"
+        legacy_dir.mkdir()
+        (legacy_dir / "pyproject.toml").write_text(
+            '[project]\nname = "aria"\ndependencies = ["dapr==1.17.3", "dapr-ext-workflow==1.17.3"]\n',
+            encoding="utf-8",
+        )
+        v_ok = code_mod.DaprCodeValidator()
+        assert v_ok.validate_paths([legacy_dir])
+        assert "DPKG-001" not in {x.code for x in v_ok.findings}
+
+        modern_dir = temp_dir / "modern119"
+        modern_dir.mkdir()
+        (modern_dir / "pyproject.toml").write_text(
+            '[project]\nname = "modern"\ndependencies = ["dapr>=1.19.0", "dapr-ext-workflow>=1.17.0"]\n',
+            encoding="utf-8",
+        )
+        v_bad = code_mod.DaprCodeValidator()
+        assert not v_bad.validate_paths([modern_dir])
+        assert "DPKG-001" in {x.code for x in v_bad.findings}
+
+    def test_transitive_yield_from_and_unordered_set_in_workflow(self, temp_dir):
+        wf_file = temp_dir / "complex_wf.py"
+        wf_file.write_text(
+            """
+import uuid
+from dapr.ext.workflow import WorkflowRuntime
+
+wfr = WorkflowRuntime()
+
+def _sub_steps(ctx):
+    bad_id = uuid.uuid4()
+    yield ctx.call_activity("step_a", input=str(bad_id))
+
+@wfr.workflow(name="parent_wf")
+def parent_wf(ctx, payload: dict):
+    yield from _sub_steps(ctx)
+    for item in {"alpha", "beta", "gamma"}:
+        yield ctx.call_activity("process_item", input=item)
+    return {"done": True}
+""",
+            encoding="utf-8",
+        )
+        v = code_mod.DaprCodeValidator()
+        assert not v.validate_paths([wf_file])
+        codes = {x.code for x in v.findings}
+        assert "DWF-DET-001" in codes
+        assert "DWF-DET-005" in codes
+
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="Node.js required for hook smoke test")
 class TestPostEditGuardrailHook:

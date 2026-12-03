@@ -20,10 +20,12 @@ Verified against `github.com/dapr/dapr/pkg/apis` Go CRD structs (v1.19+). Most o
 | :--- | :--- | :--- | :--- | :--- |
 | `DK8S-001` | critical | Workload sets `dapr.io/enabled: "true"` without `dapr.io/app-id` | Sidecar injection fails or generates unpredictable identity | Set lowercase kebab-case `dapr.io/app-id` |
 | `DK8S-002` | warning | Workload receives inbound HTTP/gRPC (Pub/Sub, Service Invocation, Jobs, Actors) without valid `dapr.io/app-port` | `daprd` cannot deliver callbacks to the application container | Set `dapr.io/app-port` matching `containerPort` (exempt streaming-only workers) |
-| `DK8S-003` | warning | Missing `dapr.io/sidecar-cpu-request`, `sidecar-memory-request`, `sidecar-cpu-limit`, or `sidecar-memory-limit` | Risks noisy-neighbor OOMKills, unstable HPA, and fails GKE Autopilot admission | Set all four sidecar resource annotations |
+| `DK8S-003` | warning | Missing `dapr.io/sidecar-cpu-request`, `sidecar-memory-request`, `sidecar-cpu-limit`, or `sidecar-memory-limit` | Omitting requests gives `daprd` the worst Burstable OOM score under node pressure, destabilizes HPA, and fails GKE Autopilot admission | Set all four sidecar resource annotations (size memory limit `>= 4x max-body-size + working set`) |
 | `DK8S-004` | info | Production `Deployment` omits `dapr.io/block-shutdown-duration` / `dapr.io/graceful-shutdown-seconds` | Rolling restarts drop in-flight pub/sub or workflow activity callbacks | Set `dapr.io/block-shutdown-duration: "20s"` and `terminationGracePeriodSeconds >= 35` |
 | `DK8S-005` | critical | Workload `dapr.io/app-id` does not match `scopes:` of the `Component` / `Subscription` resources it uses | `daprd` refuses to load the component/subscription for that app | Align `dapr.io/app-id` and root `scopes:` |
 | `DK8S-006` | critical | Dapr Jobs callback route mounted under a prefix (`/api/job/{name}`, `/dapr/job/{name}`) or using non-existent callback header | `daprd` invokes `POST /job/{name}` at the app root—prefixed routes 404! | Mount `POST /job/{job_name}` at root `/` |
+| `DK8S-007` | warning | `dapr.io/sidecar-memory-limit` is `< 4x` `dapr.io/max-body-size` (or legacy `http-max-request-size`) | `daprd` buffers, copies, and JSON/protobuf-marshals payloads in memory; static `128Mi`/`256Mi` limits OOMKill on `64Mi` payloads | Set `dapr.io/sidecar-memory-limit` to at least `4x max-body-size` + baseline (`>=512Mi` for `64Mi` bodies) and raise SDK 4 MiB gRPC message limits |
+| `DK8S-008` | warning | Workload uses deprecated `dapr.io/http-max-request-size` instead of `dapr.io/max-body-size` | `http-max-request-size` is deprecated in Dapr and takes raw integer MiB rather than Kubernetes quantity strings | Replace with `dapr.io/max-body-size: "<N>Mi"` (e.g. `"16Mi"` or `"64Mi"`) |
 
 ## 3. Azure Container Apps Rules (`DACA-*`)
 
@@ -41,6 +43,7 @@ Verified against `github.com/dapr/dapr/pkg/apis` Go CRD structs (v1.19+). Most o
 | `DSEC-002` | critical | `Configuration` explicitly sets `spec.mtls.enabled: false` in production (`--mode k8s`) | Disables SPIFFE mTLS encryption and app-identity verification between sidecars! *(Note: omitting `spec.mtls` is SAFE because Dapr defaults `mtls.enabled` to `true`!)* | Set `mtls.enabled: true` or omit `spec.mtls` |
 | `DSEC-003` | warning | Non-localhost Redis/Kafka/Postgres component without TLS (`enableTLS: "true"` / `sslmode=require`) or authentication | Cleartext data/traffic beyond loopback | Enable TLS and authentication |
 | `DSEC-004` | warning | ECS Fargate or Cloud Run `daprd` sidecar omits `--dapr-listen-addresses=127.0.0.1` | Risks exposing unauthenticated Dapr sidecar API beyond loopback | Pass `--dapr-listen-addresses=127.0.0.1` |
+| `DSEC-005` | info | Workload omits `dapr.io/api-token-secret` / `DAPR_API_TOKEN` | Optional defense-in-depth when `daprd` binds strictly to `127.0.0.1` inside a single-tenant `NetworkPolicy`-isolated pod; required (`warning`/`critical`) when untrusted containers share the pod network namespace or `daprd` listens beyond loopback | Add `dapr.io/api-token-secret` + `DAPR_API_TOKEN` when multiple trust domains share a pod |
 
 ## 5. HTTP Middleware & Pipeline Rules (`DMW-*`)
 

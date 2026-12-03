@@ -25,12 +25,14 @@ helm upgrade --install dapr dapr/dapr \
   --wait
 ```
 
-### Control Plane Services & Dapr 1.19 Scheduler Placement Option
+### Control Plane Services, `dapr-scheduler` PVC Gotchas & OpenShift
 - `dapr-operator` (3 replicas in HA): Watches `Component`, `Configuration`, `Subscription`, `Resiliency`, `HTTPEndpoint`, `MCPServer`, `WorkflowAccessPolicy` (hot-reload GA in 1.18+).
 - `dapr-sidecar-injector` (3 replicas in HA): Mutating admission webhook injecting `daprd` into pods with `dapr.io/enabled: "true"`.
 - `dapr-sentry` (3 replicas in HA): SPIFFE CA issuing short-lived mTLS workload certificates.
-- `dapr-scheduler` (3 replicas StatefulSet with embedded etcd; **use fast SSD StorageClass** via `dapr_scheduler.cluster.storageClassName` in high-throughput Workflow/Jobs clusters!).
-- `dapr-placement` (3 replicas StatefulSet): Actor hash ring. *(In Dapr 1.19+, once **all** sidecars run 1.19+, you can optionally set `global.scheduler.placement.enabled=true` to serve actor placement directly from `dapr-scheduler` and eliminate the separate `dapr-placement` StatefulSet!)*
+- `dapr-scheduler` (3 replicas StatefulSet with embedded etcd; **use fast SSD StorageClass** via `dapr_scheduler.cluster.storageClassName` in high-throughput Workflow/Jobs clusters!):
+  - **Immutable PVC Size**: `dapr_scheduler.cluster.storageSize` (`16Gi` default in 1.19+) lives inside `StatefulSet.spec.volumeClaimTemplates`, which Kubernetes treats as **immutable on `helm upgrade`**. Size it upfront or expand the underlying `PersistentVolumeClaim` objects directly rather than changing `storageSize` in Helm values.
+  - **OpenShift SCC Compatibility**: Upstream Helm sets `dapr_scheduler.securityContext.fsGroup: 65532` (for AWS EBS CSI permissions), which restricted **OpenShift SecurityContextConstraints (SCCs)** reject unless you pass `--set dapr_scheduler.securityContext.fsGroup=null`.
+- `dapr-placement` (3 replicas StatefulSet): Actor hash ring. *(In Dapr 1.19+, once **all** sidecars in the cluster run a supporting 1.19+ version, you can optionally set `global.scheduler.placement.enabled=true` to serve actor placement directly from `dapr-scheduler` and eliminate the separate `dapr-placement` StatefulSet! Never enable it while older `<1.19` sidecars remain in the cluster.)*
 
 Verify control plane health:
 ```bash
@@ -106,6 +108,12 @@ spec:
 
 > [!TIP]
 > **Ultra-Low Latency IPC**: On Linux pods where TCP loopback overhead matters, add `dapr.io/unix-domain-socket-path: "/tmp/dapr-socket"` so the app and `daprd` communicate over a shared Unix Domain Socket instead of loopback TCP.
+
+> [!IMPORTANT]
+> **Three-Part Large Payload Sizing Rule (`dapr.io/max-body-size`)**:
+> 1. Use unified **`dapr.io/max-body-size: "16Mi"`** (or `"64Mi"`), NOT deprecated `dapr.io/http-max-request-size` (`DK8S-008`).
+> 2. Size **`dapr.io/sidecar-memory-limit` to at least `4x max-body-size` + baseline working set** (`>=512Mi` for `64Mi` bodies, `DK8S-007`) and always set `sidecar-memory-request` + `sidecar-cpu-request` (`DK8S-003`) so `daprd` never gets the worst Burstable OOM score or OOMKills while buffering/marshaling payloads.
+> 3. Raise the **4 MiB gRPC message cap** on your language SDK / `WorkflowGrpcOptions` whenever Workflows, Actors, or gRPC clients exchange payloads `>4 MiB` (though storing blobs `>1 MiB` in object storage and passing URIs remains strongly preferred!).
 
 ---
 

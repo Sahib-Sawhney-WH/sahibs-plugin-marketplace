@@ -111,22 +111,27 @@ if (isMarketplaceSubplugin) {
   }
 }
 
-// Check documentation version parity (prevent mixed v3.0.0 / v3.1.0 headers)
+// Check documentation version parity (prevent mixed v3.0.0 / v3.1.0 / v3.2.0 headers)
 if (canonicalVersion) {
   const docPaths = [
     join(root, 'README.md'),
     join(root, 'COMPATIBILITY.md'),
     join(root, 'CONTRIBUTING.md'),
+    join(root, 'GEMINI.md'),
     ...(isMarketplaceSubplugin ? [join(marketplaceRoot, 'README.md')] : []),
   ];
+  const pluginVerRe = /\bv3\.[0-8]\.\d+\b/g;
   for (const dp of docPaths) {
     if (!existsSync(dp)) continue;
     const dtext = readFileSync(dp, 'utf8');
     if (!dtext.includes(`v${canonicalVersion}`)) {
       manifestErrors.push(`${dp}: does not mention current version v${canonicalVersion}`);
     }
-    if (dtext.includes('v3.0.0') && canonicalVersion !== '3.0.0') {
-      manifestErrors.push(`${dp}: contains stale version string "v3.0.0" (current is v${canonicalVersion})`);
+    const foundVers = new Set(dtext.match(pluginVerRe) || []);
+    for (const fv of foundVers) {
+      if (fv !== `v${canonicalVersion}`) {
+        manifestErrors.push(`${dp}: contains stale version string "${fv}" (current is v${canonicalVersion})`);
+      }
     }
   }
 }

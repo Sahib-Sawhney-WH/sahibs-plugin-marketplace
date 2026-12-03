@@ -112,6 +112,15 @@ class DaprCodeValidator:
     # -------------------------------------------------------------------------
 
     def _check_python_deps(self, filepath: Path, text: str) -> None:
+        # Detect pinned `dapr` minor version (e.g., dapr==1.17.3 -> 17, dapr>=1.19.0 -> 19)
+        pinned_minor: Optional[int] = None
+        for raw_line in text.splitlines():
+            clean = raw_line.split("#", 1)[0]
+            m = re.search(r"""(?:^|["'\s])dapr(?:\[[A-Za-z0-9_,-]+\])?\s*(?:==|~=|>=|<=|>|<)\s*1\.(\d+)""", clean)
+            if m:
+                pinned_minor = int(m.group(1))
+                break
+
         for idx, raw_line in enumerate(text.splitlines(), start=1):
             line = raw_line.split("#", 1)[0].strip()
             for retired, extra in (
@@ -120,13 +129,18 @@ class DaprCodeValidator:
                 ("dapr-ext-grpc", "dapr[grpc]>=1.19.0"),
             ):
                 if re.search(rf"\b{re.escape(retired)}\b", line):
+                    # Valid and expected when repo intentionally pins Dapr 1.12..1.18 (e.g., AKS 1.17.x-msft)
+                    if pinned_minor is not None and pinned_minor < 19:
+                        continue
+                    is_pre_1_0_ext = bool(re.search(rf"{re.escape(retired)}\s*(?:==|>=|~=)\s*0\.", line))
+                    severity = "CRITICAL" if (pinned_minor is not None and pinned_minor >= 19) or is_pre_1_0_ext else "WARNING"
                     self.add(
                         "DPKG-001",
-                        "CRITICAL",
+                        severity,
                         f"{filepath}:{idx}",
-                        f"Retired package `{retired}` declared",
-                        f"`{retired}` was retired in Dapr 1.17+; installing it pins outdated pre-1.17 code.",
-                        f"Replace `{retired}` with `\"{extra}\"`.",
+                        f"Standalone `{retired}` declared (folded into `{extra}` in Dapr 1.19+)",
+                        f"`{retired}` was merged into `{extra}` starting in Dapr 1.19.0 (keep `{retired}` only when pinning `dapr<1.19`).",
+                        f"For Dapr 1.19+, replace `{retired}` with `\"{extra}\"`; if intentionally targeting Dapr 1.17/1.18, pin `dapr==1.17.x` explicitly.",
                     )
             if re.search(r"""(?:^|["'\s])diagrid(?:\[|[><=~!\s"']|$)""", line):
                 self.add(
@@ -183,6 +197,9 @@ class DaprCodeValidator:
         durable_agent_vars: Set[str] = set()
         registered_agent_vars: Set[str] = set()
         subagent_tool_usages: List[tuple[str, int]] = []
+        module_functions: dict[str, ast.FunctionDef | ast.AsyncFunctionDef] = {
+            n.name: n for n in tree.body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))
+        }
 
         for node in ast.walk(tree):
             if isinstance(node, ast.ImportFrom):
@@ -255,7 +272,7 @@ class DaprCodeValidator:
 
             # Check functions (Workflow orchestrators, Jobs routes, Pub/Sub handlers)
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                self._check_python_function(filepath, node)
+                self._check_python_function(filepath, node, module_functions)
 
         for var_name, lineno in subagent_tool_usages:
             if var_name in durable_agent_vars and var_name not in registered_agent_vars:
@@ -268,7 +285,12 @@ class DaprCodeValidator:
                     f"Share a `WorkflowRuntime` and call `{var_name}.register(runtime)` before starting.",
                 )
 
-    def _check_python_function(self, filepath: Path, fn: ast.FunctionDef | ast.AsyncFunctionDef) -> None:
+    def _check_python_function(
+        self,
+        filepath: Path,
+        fn: ast.FunctionDef | ast.AsyncFunctionDef,
+        module_functions: dict[str, ast.FunctionDef | ast.AsyncFunctionDef],
+    ) -> None:
         is_workflow = False
         is_subscriber = False
 
@@ -293,13 +315,44 @@ class DaprCodeValidator:
                         )
 
         if is_workflow:
-            self._check_python_workflow_body(filepath, fn)
+            self._check_python_workflow_body(filepath, fn, module_functions, visited=set())
         if is_subscriber:
             self._check_python_subscriber_body(filepath, fn)
 
-    def _check_python_workflow_body(self, filepath: Path, fn: ast.FunctionDef | ast.AsyncFunctionDef) -> None:
+    def _check_python_workflow_body(
+        self,
+        filepath: Path,
+        fn: ast.FunctionDef | ast.AsyncFunctionDef,
+        module_functions: dict[str, ast.FunctionDef | ast.AsyncFunctionDef],
+        visited: Set[str],
+    ) -> None:
+        if fn.name in visited:
+            return
+        visited.add(fn.name)
         ctx_param = fn.args.args[0].arg if fn.args.args else "ctx"
+
         for sub in ast.walk(fn):
+            # Trace `yield from helper_gen(...)` into same-module helper generators
+            if isinstance(sub, ast.YieldFrom) and isinstance(sub.value, ast.Call):
+                hname = _call_name(sub.value)
+                if hname in module_functions:
+                    self._check_python_workflow_body(filepath, module_functions[hname], module_functions, visited)
+
+            # Detect unordered `set` iteration that schedules workflow tasks (`DWF-DET-005`)
+            if isinstance(sub, ast.For):
+                iter_is_set = isinstance(sub.iter, (ast.Set, ast.SetComp)) or (
+                    isinstance(sub.iter, ast.Call) and _call_name(sub.iter) == "set"
+                )
+                if iter_is_set and any(isinstance(n, (ast.Yield, ast.YieldFrom)) for n in ast.walk(sub)):
+                    self.add(
+                        "DWF-DET-005",
+                        "WARNING",
+                        f"{filepath}:{sub.lineno}",
+                        f"Workflow `{fn.name}` schedules yielded tasks while iterating over an unordered `set`",
+                        "Python salts set hash order per process (`PYTHONHASHSEED`), causing replay non-determinism across restarts or replicas.",
+                        "Wrap the set in `sorted(...)` before iterating to schedule workflow steps.",
+                    )
+
             if not isinstance(sub, ast.Call):
                 continue
             cname = _call_name(sub)
@@ -552,7 +605,16 @@ lead = DurableAgent(name="lead", role="Lead", goal="Lead", instructions=["Delega
         assert v_good.validate_paths([root / "good_app.py"]), f"Expected good_app.py to pass, got {v_good.findings}"
         assert len(v_good.findings) == 0, f"Expected 0 findings on good_app.py, got {v_good.findings}"
 
-        # 2. Broken Python + requirements + C# workflow
+        # 1b. Pinned Dapr 1.17.3 repo with dapr-ext-workflow==1.17.3 MUST pass cleanly (0 findings)
+        (root / "requirements-117.txt").write_text(
+            "dapr==1.17.3\ndapr-ext-workflow==1.17.3\ndapr-ext-fastapi==1.17.3\n",
+            encoding="utf-8",
+        )
+        v_117 = DaprCodeValidator()
+        assert v_117.validate_paths([root / "requirements-117.txt"])
+        assert len(v_117.findings) == 0, f"Expected pinned 1.17 deps to pass cleanly, got {v_117.findings}"
+
+        # 2. Broken Python + requirements + C# workflow + yield-from helper + unordered set loop
         (root / "requirements.txt").write_text("dapr-ext-workflow>=0.5.0\ndiagrid[catalyst]\n", encoding="utf-8")
         (root / "bad_app.py").write_text(
             """
@@ -581,11 +643,16 @@ async def bad_sub(event: dict):
     except Exception:
         return {"status": "SUCCESS"}
 
+def _helper_gen(ctx):
+    for item in {"a", "b"}:
+        yield ctx.call_activity("act", input=item)
+
 @wfr.workflow(name="broken_wf")
 def broken_wf(ctx, x: dict):
     t = datetime.now()
     u = uuid.uuid4()
     time.sleep(1)
+    yield from _helper_gen(ctx)
     with DaprClient() as c:
         c.save_state("s", "k", "v")
     return (yield ctx.when_all([]))
@@ -626,6 +693,7 @@ public sealed class BadWorkflow : Workflow<string, string> {
             "DWF-DET-002",
             "DWF-DET-003",
             "DWF-DET-004",
+            "DWF-DET-005",
         ):
             assert expected in codes, f"Missing expected code {expected} in {codes}"
 

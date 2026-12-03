@@ -1,4 +1,4 @@
-# Dapr & Dapr Agents Master Plugin (`v3.1.0`)
+# Dapr & Dapr Agents Master Plugin (`v3.2.0`)
 
 [![Validate Plugins](https://github.com/Sahib-Sawhney-WH/sahibs-claude-plugin-marketplace/actions/workflows/ci.yml/badge.svg)](https://github.com/Sahib-Sawhney-WH/sahibs-claude-plugin-marketplace/actions/workflows/ci.yml)
 
@@ -27,7 +27,7 @@ npx skills add Sahib-Sawhney-WH/sahibs-claude-plugin-marketplace/plugins/dapr
 
 ---
 
-## What's Inside (`v3.1.0`)
+## What's Inside (`v3.2.0`)
 
 ### 1. 10 Modular Skills (`skills/`)
 
@@ -93,7 +93,7 @@ python skills/dapr-review-and-validate/scripts/validate_dapr.py --self-test
 # 3. Run built-in AST & polyglot application-code determinism / SDK validator self-test
 python skills/dapr-review-and-validate/scripts/validate_dapr_code.py --self-test
 
-# 4. Run full 50-test Pytest suite (YAML, AST, Middleware, Bindings, Agents & PostToolUse Hook)
+# 4. Run full 55-test Pytest suite (YAML, Helm, AST, Middleware, Bindings, Agents & PostToolUse Hook)
 python -m pytest tests
 ```
 

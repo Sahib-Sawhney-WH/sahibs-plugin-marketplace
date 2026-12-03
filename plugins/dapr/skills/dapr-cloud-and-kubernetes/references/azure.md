@@ -135,7 +135,7 @@ az containerapp dapr enable \
 
 Use AKS when you want full open-source Dapr 1.19+ control over `Configuration`, `Resiliency`, `Subscription` v2alpha1, `MCPServer`, `WorkflowAccessPolicy`, `dapr-agents` multi-agent child workflows, and HA `dapr-scheduler`:
 
-### 1. Install Official AKS Dapr Cluster Extension (with HA)
+### 1. Install Official AKS Dapr Cluster Extension (with HA) — Or Upstream Helm Chart
 ```bash
 az k8s-extension create \
   --cluster-type managedClusters \
@@ -146,7 +146,12 @@ az k8s-extension create \
   --auto-upgrade-minor-version true \
   --configuration-settings "global.ha.enabled=true"
 ```
-*(Or install upstream open-source Helm chart `dapr/dapr` directly when pinning exact latest Dapr 1.19.x versions ahead of AKS extension rollout.)*
+
+> [!WARNING]
+> **Critical AKS `Microsoft.Dapr` Extension Gotchas**:
+> - **Version Lag (`1.17.x-msft`)**: The managed AKS `Microsoft.Dapr` extension trails upstream Dapr releases (often by 1–2 minor versions). Match your Python/.NET/Java/TS SDK minor version to the cluster's `daprd` version (e.g., `dapr==1.17.x` + `dapr-ext-workflow==1.17.x` on `1.17.x-msft`), OR use upstream open-source Helm chart `dapr/dapr` directly when you need Dapr `1.19.x` features immediately.
+> - **Never Mix Extension + Helm**: Never install `helm install dapr dapr/dapr` onto a cluster that already has the `Microsoft.Dapr` extension enabled (or vice versa)—conflicting CRDs and mutating webhooks will corrupt `dapr-system`.
+> - **Immutable Post-Creation HA Settings**: Set `global.ha.enabled=true` at initial `az k8s-extension create` time; toggling HA or `dapr_placement`/`dapr_scheduler` StatefulSet volume settings via `az k8s-extension update` fails on immutable Kubernetes `StatefulSet` fields unless recreated.
 
 ### 2. Keyless Entra Workload Identity for Dapr Pods on AKS
 1. Annotate the Kubernetes `ServiceAccount` with `azure.workload.identity/client-id: "<MI_CLIENT_ID>"`.

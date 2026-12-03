@@ -4,6 +4,7 @@ End-to-End Tests for Unified Dapr Validator (`validate_dapr.py`) & Generator (`g
 """
 
 import importlib.util
+import io
 import sys
 from pathlib import Path
 
@@ -166,3 +167,133 @@ spec:
             v = validate_mod.DaprProjectValidator(mode=target)
             passed = v.validate_paths([out_file])
             assert passed, f"Template {raw_kind} failed validation: {v.findings}"
+
+    def test_secrets_file_and_non_secret_metadata_never_trigger_dsec001(self, temp_dir):
+        comp = temp_dir / "local-secretstore.yaml"
+        comp.write_text(
+            """
+apiVersion: dapr.io/v1alpha1
+kind: Component
+metadata:
+  name: local-secrets
+  namespace: orders
+spec:
+  type: secretstores.local.file
+  version: v1
+  metadata:
+    - name: secretsFile
+      value: ./secrets.json
+    - name: nestedSeparator
+      value: ":"
+    - name: partitionKey
+      value: tenantId
+    - name: maxTokens
+      value: "4096"
+scopes:
+  - orders-api
+""",
+            encoding="utf-8",
+        )
+        v = validate_mod.DaprProjectValidator(mode="k8s")
+        v.validate_paths([comp])
+        assert "DSEC-001" not in {f.code for f in v.findings}
+
+    def test_actor_state_store_scoped_per_folder_and_namespace(self, temp_dir):
+        local_dir = temp_dir / "dapr" / "components"
+        infra_dir = temp_dir / "infra" / "dev"
+        local_dir.mkdir(parents=True)
+        infra_dir.mkdir(parents=True)
+        for idx, folder in enumerate((local_dir, infra_dir)):
+            (folder / "state.yaml").write_text(
+                f"""
+apiVersion: dapr.io/v1alpha1
+kind: Component
+metadata:
+  name: state-{idx}
+spec:
+  type: state.redis
+  version: v1
+  metadata:
+    - name: redisHost
+      value: localhost:6379
+    - name: actorStateStore
+      value: "true"
+""",
+                encoding="utf-8",
+            )
+        v_separate = validate_mod.DaprProjectValidator(mode="auto")
+        assert v_separate.validate_paths([local_dir, infra_dir])
+        assert "DAG-MEM-009" not in {f.code for f in v_separate.findings}
+
+        # Two actorStateStores in the SAME folder MUST trigger DAG-MEM-009
+        (local_dir / "state-extra.yaml").write_text(
+            """
+apiVersion: dapr.io/v1alpha1
+kind: Component
+metadata:
+  name: state-extra
+spec:
+  type: state.redis
+  version: v1
+  metadata:
+    - name: redisHost
+      value: localhost:6379
+    - name: actorStateStore
+      value: "true"
+""",
+            encoding="utf-8",
+        )
+        v_same = validate_mod.DaprProjectValidator(mode="local")
+        assert not v_same.validate_paths([local_dir])
+        assert "DAG-MEM-009" in {f.code for f in v_same.findings}
+
+    def test_raw_helm_template_and_stdin_piped_manifests(self, temp_dir, monkeypatch):
+        chart_tpl = temp_dir / "deployment.yaml"
+        chart_tpl.write_text(
+            """
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "app.fullname" . }}
+spec:
+  template:
+    metadata:
+      annotations:
+        dapr.io/enabled: "true"
+        dapr.io/app-id: {{ .Values.appId | quote }}
+        dapr.io/sidecar-memory-limit: "256Mi"
+""",
+            encoding="utf-8",
+        )
+        v_helm = validate_mod.DaprProjectValidator(mode="k8s")
+        assert v_helm.validate_paths([chart_tpl])
+        helm_codes = {f.code for f in v_helm.findings}
+        assert "PARSE-001" not in helm_codes
+        assert "DK8S-003" in helm_codes
+
+        rendered_stdin = """
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: aria-worker
+  namespace: prod
+spec:
+  template:
+    metadata:
+      annotations:
+        dapr.io/enabled: "true"
+        dapr.io/app-id: "aria-worker"
+        dapr.io/app-port: "8080"
+        dapr.io/http-max-request-size: "64"
+        dapr.io/max-body-size: "64Mi"
+        dapr.io/sidecar-cpu-request: "100m"
+        dapr.io/sidecar-memory-request: "128Mi"
+        dapr.io/sidecar-cpu-limit: "500m"
+        dapr.io/sidecar-memory-limit: "192Mi"
+"""
+        monkeypatch.setattr(sys, "stdin", io.StringIO(rendered_stdin))
+        v_stdin = validate_mod.DaprProjectValidator(mode="k8s")
+        v_stdin.validate_paths([Path("-")])
+        stdin_codes = {f.code for f in v_stdin.findings}
+        assert "DK8S-007" in stdin_codes
+        assert "DK8S-008" in stdin_codes

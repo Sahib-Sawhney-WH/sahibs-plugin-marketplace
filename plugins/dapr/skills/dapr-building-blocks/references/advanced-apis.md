@@ -47,7 +47,10 @@ spec:
       value: "orders"
 ```
 
-When you execute a state transaction (`POST /v1.0/state/statestore/transaction` or `client.execute_state_transaction`), Dapr atomically commits the state change AND publishes the event!
+When you execute a state transaction (`POST /v1.0/state/statestore/transaction` or `client.execute_state_transaction` / `ExecuteStateTransactionAsync`), Dapr atomically commits the state change AND publishes the event!
+
+> [!WARNING]
+> **Critical Outbox Trap (`DPS-OUTBOX-001`)**: Dapr Transactional Outbox **ONLY** publishes events when you call the **State Transaction API** (`execute_state_transaction` / `ExecuteStateTransactionAsync` / `POST /v1.0/state/{store}/transaction`). Calling ordinary `save_state` / `SaveStateAsync` (`POST /v1.0/state/{store}`) writes the key to the database and **silently emits zero pub/sub events**!
 
 ---
 

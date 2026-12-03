@@ -153,3 +153,21 @@ Required files in `./resources`:
 - `agent-workflow.yaml` (`state.redis` / `state.postgresql` / `state.sqlite` with `actorStateStore: "true"`)
 - `llm-provider.yaml` (`conversation.ollama` / `conversation.openai` / `conversation.anthropic` / etc.)
 - `tracing.yaml` (`kind: Configuration` pointing at Zipkin `:9411` or OTLP `:4317`)
+
+---
+
+## 5. Large Payloads & gRPC Channel Tuning (`WorkflowGrpcOptions`)
+
+By default, gRPC caps inbound and outbound workflow/activity messages at **4 MiB** (`RESOURCE_EXHAUSTED` if exceeded). While large blobs (`>1 MiB`) should ideally be stored in object storage with URIs passed through workflow state, you can tune both message limits and HTTP/2 keepalives on `DurableAgent` via `WorkflowGrpcOptions` (and pair with `dapr.io/max-body-size: "16Mi"` + `dapr.io/sidecar-memory-limit` `>= 4x` in Kubernetes):
+
+```python
+from dapr_agents.agents.configs import WorkflowGrpcOptions
+
+grpc_opts = WorkflowGrpcOptions(
+    max_send_message_length=16 * 1024 * 1024,     # 16 MiB
+    max_receive_message_length=16 * 1024 * 1024,  # 16 MiB
+    keepalive_time_ms=30_000,
+    keepalive_timeout_ms=10_000,
+)
+# Pass workflow_grpc=grpc_opts on DurableAgent(...) when exchanging >4 MiB tool/LLM payloads
+```

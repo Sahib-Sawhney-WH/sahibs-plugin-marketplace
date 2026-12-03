@@ -37,7 +37,7 @@ npx skills add Sahib-Sawhney-WH/sahibs-claude-plugin-marketplace/plugins/dapr
 <td width="50%" valign="top">
 
 ### Dapr Plugin
-**v3.1.0** | 100% Open-Source CNCF Dapr (`v1.19+`) & Dapr Agents (`v1.x`)
+**v3.2.0** | 100% Open-Source CNCF Dapr (`v1.19+`) & Dapr Agents (`v1.x`)
 
 Build, migrate, validate, diagram, and deploy polyglot microservices, deterministic multi-app workflows, and durable AI agents with live compiler-style guardrails and zero vendor lock-in.
 
@@ -85,7 +85,7 @@ Full Dataverse integration with MCP server for direct data operations.
 
 ## Use Cases
 
-| Dapr (`v3.1.0`) | Dataverse (`v0.1.0`) |
+| Dapr (`v3.2.0`) | Dataverse (`v0.1.0`) |
 |-----------------|----------------------|
 | Polyglot microservices, HTTP middleware & event-driven Pub/Sub | CRM/ERP integrations |
 | Deterministic Saga, HITL & Multi-Application Dapr Workflows | Power Platform applications |
@@ -116,21 +116,21 @@ Full Dataverse integration with MCP server for direct data operations.
 ```text
 sahibs-claude-plugin-marketplace/
 ├── .claude-plugin/
-│   └── marketplace.json        # Claude Code marketplace manifest (v1.2.0)
+│   └── marketplace.json        # Claude Code marketplace manifest (v1.3.0)
 ├── .cursor-plugin/
-│   └── marketplace.json        # Cursor marketplace manifest (v1.2.0)
+│   └── marketplace.json        # Cursor marketplace manifest (v1.3.0)
 ├── .github/
 │   └── workflows/
 │       └── ci.yml              # Cross-OS validation & Pytest CI pipeline
 ├── plugins/
-│   ├── dapr/                   # v3.1.0 Open-Source Dapr & Dapr Agents Master Plugin
+│   ├── dapr/                   # v3.2.0 Open-Source Dapr & Dapr Agents Master Plugin
 │   │   ├── skills/             # 10 cross-agent skills + YAML/AST validators & SVG/PNG diagram engine
 │   │   ├── commands/           # 16 /dapr:* slash commands
 │   │   ├── agents/             # 11 specialized subagents
 │   │   ├── hooks/              # Real-time PostToolUse YAML & AST guardrail hook
 │   │   ├── rules/              # Cross-agent rules (Antigravity, Cursor, Codex, Copilot, Gemini)
 │   │   ├── scripts/            # Plugin validator, cloud auth checks & dependency analyzer
-│   │   └── tests/              # 50-test Pytest validation suite
+│   │   └── tests/              # 55-test Pytest validation suite
 │   └── dataverse/              # v0.1.0 Microsoft Dataverse Plugin
 │       ├── mcp/                # Python MCP server
 │       ├── agents/             # 2 agents

@@ -9,18 +9,24 @@ Performs read-only static code/configuration reviews across Dapr projects AND pr
 
 ## Workflow
 
-1. **Run Automated YAML / Manifest Validation First** — Whenever YAML manifests (`components/`, `resources/`, `dapr.yaml`, Kubernetes `Deployment`s, or ACA Dapr YAML/JSON) exist in scope, run [`scripts/validate_dapr.py`](./scripts/validate_dapr.py):
+0. **Establish Repo Context, Live Deployment Scope & Pinned Versions First** — Before raising version or architecture findings, inspect build manifests (`pyproject.toml`, `requirements*.txt`, `*.csproj`, `package.json`, `go.mod`, `pom.xml`) and deployment pipelines (`charts/`, `k8s/`, `infra/`, `.github/workflows/`):
+   - **Pinned Version Floor**: Check whether the project targets Dapr `1.19+` or is intentionally pinned to `1.15`–`1.18` (e.g., matching an AKS `Microsoft.Dapr` extension `1.17.x-msft` or managed ACA runtime) or `dapr-agents <1.0.9`. Do **not** flag `dapr==1.17.x` + `dapr-ext-workflow==1.17.x` as retired on `<1.19` pins (`dapr-ext-*` merged into `dapr[...]` in `1.19.0`), and do not suggest `1.19+`-only CRDs (`MCPServer`, `WorkflowAccessPolicy`) or `dapr-agents>=1.0.9`-only `Hooks` without noting the version upgrade requirement.
+   - **Live vs Unused Manifests**: Trace which manifests CI/CD actually deploys (Helm templates, Kustomize overlays, Bicep) vs local-only (`dapr/components/`, `docker-compose.yml`) or unreferenced legacy files so local dev files are validated with `--mode local` and dead files are noted accurately.
+   - **Agent Hosting Mode**: Check whether `DurableAgent` runs via native `AgentRunner` workflow orchestration (`DAG-ORCH-*`, `DAG-HOOK-*`, `DAG-MEM-*` apply) or is invoked inside a custom parent Dapr Workflow activity (`registry=None` / custom state store, where native `AgentRunner` workflow/registry rules do not apply).
+   - **Pod Network Isolation**: When `daprd` listens strictly on loopback (`127.0.0.1` / Unix Domain Socket) inside a single-tenant pod protected by Kubernetes `NetworkPolicy`, treat `DAPR_API_TOKEN` as optional defense-in-depth (`suggestion`), not a critical vulnerability.
+1. **Run Automated YAML / Manifest & Code Validation** — Whenever YAML manifests (`components/`, `resources/`, `dapr.yaml`, Helm charts, Kubernetes `Deployment`s, or ACA Dapr YAML/JSON) or application code exist in scope, run [`scripts/validate_dapr.py`](./scripts/validate_dapr.py) and [`scripts/validate_dapr_code.py`](./scripts/validate_dapr_code.py):
    ```bash
-   # Auto-detects K8s vs local dapr.yaml vs ACA manifests across files or directories:
+   # Auto-detects K8s vs local dapr.yaml vs Helm templates vs ACA manifests (scoped per folder/namespace):
    python skills/dapr-review-and-validate/scripts/validate_dapr.py <file-or-directory> --mode auto
 
-   # Force strict Kubernetes production checks (explicit namespace, secretKeyRef, scopes, sidecar limits):
+   # Force strict Kubernetes production checks (or pipe rendered Helm templates via '-' stdin!):
    python skills/dapr-review-and-validate/scripts/validate_dapr.py ./k8s --mode k8s
+   helm template ./chart | python skills/dapr-review-and-validate/scripts/validate_dapr.py - --mode k8s
 
-   # Validate local dapr run setup (allows localhost empty passwords & envRef):
+   # Validate local dapr run setup (allows localhost/Compose empty passwords & envRef):
    python skills/dapr-review-and-validate/scripts/validate_dapr.py . --mode local
 
-   # Run AST & polyglot application-code determinism / SDK / dependency validator:
+   # Run version-aware AST & polyglot application-code determinism / SDK / dependency validator:
    python skills/dapr-review-and-validate/scripts/validate_dapr_code.py .
    ```
 2. **Load Targeted Code-Review Rule Checklists** — Based on what exists in the repository, read only the relevant checklist(s):

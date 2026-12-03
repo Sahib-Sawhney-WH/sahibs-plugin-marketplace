@@ -38,8 +38,8 @@ Single source of truth for open-source CNCF Dapr runtime, CLI, SDK, Helm, MCP, a
 
 | Do NOT Use | Use Instead | Reason |
 | :--- | :--- | :--- |
-| `dapr-ext-workflow` | `"dapr[workflow]>=1.19.0"` | Retired in Dapr 1.19; mixing `dapr>=1.19.0` with `dapr-ext-*` causes duplicate module path collisions. |
-| `dapr-ext-fastapi` | `"dapr[fastapi]>=1.19.0"` | Retired in Dapr 1.19. |
-| `dapr-ext-grpc` | `"dapr[grpc]>=1.19.0"` | Retired in Dapr 1.19. |
+| `dapr-ext-workflow` *(on Dapr `>=1.19.0`)* | `"dapr[workflow]>=1.19.0"` | Folded into `dapr[workflow]` in Dapr `1.19.0`; mixing `dapr>=1.19.0` with `dapr-ext-*` causes duplicate module path collisions. *(Note: On legacy clusters intentionally pinned to Dapr `1.15–1.18`, e.g., AKS `Microsoft.Dapr` `1.17.x`, keep matching `dapr==1.17.x` + `dapr-ext-workflow==1.17.x` until upgrading runtime + SDK together.)* |
+| `dapr-ext-fastapi` *(on Dapr `>=1.19.0`)* | `"dapr[fastapi]>=1.19.0"` | Folded into `dapr[fastapi]` in Dapr `1.19.0` (matching `<1.19` pins remain valid on `1.15–1.18` runtimes). |
+| `dapr-ext-grpc` *(on Dapr `>=1.19.0`)* | `"dapr[grpc]>=1.19.0"` | Folded into `dapr[grpc]` in Dapr `1.19.0` (matching `<1.19` pins remain valid on `1.15–1.18` runtimes). |
 | `from dapr_agents import Agent, AssistantAgent, WorkflowApp` | `from dapr_agents import DurableAgent, AgentRunner` | Legacy pre-1.0 `dapr-agents` classes removed/deprecated in v1.0 GA. |
 | `diagrid[...]` / `Diagrid.AI.*` | `dapr-agents` (Python) / `Dapr.AI` + `Dapr.Workflow` (.NET) | Proprietary BUSL-1.1 packages with external telemetry; this plugin targets 100% open-source CNCF Dapr. |
