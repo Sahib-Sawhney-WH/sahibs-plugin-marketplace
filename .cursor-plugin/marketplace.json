@@ -42,6 +42,13 @@
       "version": "1.0.0",
       "source": "./plugins/mcp-forge",
       "category": "development"
+    },
+    {
+      "name": "cloud-iac",
+      "description": "Zero-trust Azure Bicep, OpenTofu, and Terraform skills, Private DNS & CIDR planner CLI, OIDC federation patterns, and live PostToolUse security guardrails.",
+      "version": "1.0.0",
+      "source": "./plugins/cloud-iac",
+      "category": "development"
     }
   ]
 }

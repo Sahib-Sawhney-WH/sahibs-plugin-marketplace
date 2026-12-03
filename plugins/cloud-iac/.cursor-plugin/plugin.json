@@ -1,0 +1,21 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "cloud-iac",
+  "version": "1.0.0",
+  "description": "Zero-trust Azure Bicep, OpenTofu, and Terraform skills, Private DNS & CIDR planner CLI, OIDC federation patterns, and live PostToolUse security guardrails.",
+  "author": {
+    "name": "Sahib Sawhney",
+    "url": "https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace"
+  },
+  "homepage": "https://opentofu.org",
+  "repository": "https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace",
+  "license": "MIT",
+  "keywords": [
+    "bicep",
+    "terraform",
+    "opentofu",
+    "azure",
+    "aws",
+    "gcp"
+  ]
+}

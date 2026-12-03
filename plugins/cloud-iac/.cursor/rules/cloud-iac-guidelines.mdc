@@ -1,0 +1,15 @@
+---
+description: Zero-trust guardrails for Azure Bicep, OpenTofu/Terraform, Private Endpoints/DNS, and OIDC CI/CD federation.
+globs:
+  - "**/*.bicep"
+  - "**/*.bicepparam"
+  - "**/*.tf"
+  - "**/*.tfvars"
+alwaysApply: false
+---
+
+# Cloud IaC Guardrails
+
+1. **Private DNS**: Pair every Azure Private Endpoint with `privateDnsZoneGroups` (`privatelink.*`) and disable public network access on production PaaS stores.
+2. **Secrets & Ports**: Decorate sensitive Bicep params with `@secure()`, never hardcode credentials, forbid wildcard `*` IAM actions/resources, and never open SSH/RDP/DB ports (`22`, `3389`, `5432`, `3306`, `6379`, `1433`) to `0.0.0.0/0`.
+3. **OIDC & State Safety**: Pin OIDC `sub` claims to exact repo + environment/branch (never `repo:org/*`), pin Terraform/OpenTofu versions, use `moved`/`import` blocks for refactors, and enable deletion/purge protection on stateful stores.

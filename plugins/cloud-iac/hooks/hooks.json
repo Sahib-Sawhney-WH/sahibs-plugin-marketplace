@@ -1,0 +1,17 @@
+{
+  "description": "Real-time post-edit Azure Bicep, OpenTofu/Terraform, Private DNS, OIDC & IAM guardrail",
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/post-edit-guardrail.mjs\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

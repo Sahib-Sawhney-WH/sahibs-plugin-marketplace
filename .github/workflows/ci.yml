@@ -42,6 +42,7 @@ jobs:
           node plugins/dataverse/scripts/validate-plugin.mjs
           node plugins/otel/scripts/validate-plugin.mjs
           node plugins/mcp-forge/scripts/validate-plugin.mjs
+          node plugins/cloud-iac/scripts/validate-plugin.mjs
 
       - name: Run Apex CLI validator, decision logger & model-router self-tests
         run: |
@@ -75,6 +76,11 @@ jobs:
           python plugins/mcp-forge/skills/mcp-review-and-validate/scripts/validate_mcp_server.py --self-test
           python plugins/mcp-forge/skills/mcp-conformance-and-fuzzing/scripts/probe_mcp_server.py --self-test
 
+      - name: Run Cloud IaC validator & Private Network planner self-tests
+        run: |
+          python plugins/cloud-iac/skills/iac-review-and-validate/scripts/validate_iac.py --self-test
+          python plugins/cloud-iac/skills/iac-private-networking-and-dns/scripts/plan_private_network.py --self-test
+
       - name: Run Marketplace Pytest suites
         run: |
           python -m pytest plugins/apex/tests
@@ -82,3 +88,4 @@ jobs:
           python -m pytest plugins/dataverse/tests
           python -m pytest plugins/otel/tests
           python -m pytest plugins/mcp-forge/tests
+          python -m pytest plugins/cloud-iac/tests

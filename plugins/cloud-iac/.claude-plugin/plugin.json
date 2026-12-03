@@ -1,0 +1,23 @@
+{
+  "name": "cloud-iac",
+  "displayName": "Cloud IaC - Zero-Trust Bicep, OpenTofu/Terraform & Private Networking Plugin",
+  "version": "1.0.0",
+  "description": "Zero-trust Azure Bicep (AVM), OpenTofu, and Terraform plugin across Azure, AWS, and GCP. Includes 8 skills, 10 slash commands, 5 subagents, VNet/VPC CIDR & Private DNS planner CLI, and live PostToolUse IaC security & networking guardrails.",
+  "author": {
+    "name": "Sahib Sawhney",
+    "email": "sahibsawhneyprofessional@gmail.com"
+  },
+  "homepage": "https://opentofu.org",
+  "repository": "https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace",
+  "license": "MIT",
+  "keywords": [
+    "bicep",
+    "terraform",
+    "opentofu",
+    "azure",
+    "aws",
+    "gcp",
+    "private-networking",
+    "oidc"
+  ]
+}
