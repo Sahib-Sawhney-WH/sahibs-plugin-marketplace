@@ -1,21 +1,18 @@
 #!/usr/bin/env node
 /**
- * Apex Real-Time PostToolUse Lean Guardrail (`hooks/post-edit-lean-guard.mjs`)
- * ============================================================================
- * Runs after `Write`, `Edit`, and `MultiEdit`.
- * - Respects `activation="on-demand"` in `.apex/models.json` or `APEX_ACTIVATION=on-demand`
- *   so `/poteto-mode`-style explicit workspaces stay completely silent until invoked.
- * - Non-code files exit in <5ms with zero output.
- * - Code files run `lean_diff_check.py` and surface CRITICAL / high-signal slop
- *   (truncation stubs `SLOP-002`, silent exception swallowing `SLOP-003`,
- *   leftover `debugger;`/`breakpoint()` `SLOP-004`) immediately.
- * - Plan files under `docs/apex/plans/*.md` run `validate_plan.py`.
+ * Apex PostToolUse Edit Guardrail (`hooks/post-edit-lean-guard.mjs`)
+ * ==================================================================
+ * Runs in pure Node.js (~1ms, zero Python subprocess spawns) after
+ * `Write`, `Edit`, and `MultiEdit`:
+ * - Honors `activation="on-demand"` in `.apex/models.json` or `APEX_ACTIVATION=on-demand`.
+ * - Flags truncation stubs (`SLOP-002`), silent swallowed exceptions (`SLOP-003`),
+ *   and leftover debug traps (`SLOP-004`) on code edits.
+ * - Flags missing task structure, file paths, proof commands, or vague placeholders
+ *   (`PLAN-001..004`) on `docs/apex/plans/*.md` edits.
  */
 
-import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
-import { basename, dirname, extname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { basename, extname, join } from 'node:path';
 
 function resolveActivationMode() {
   const envMode = (process.env.APEX_ACTIVATION || '').trim().toLowerCase();
@@ -36,10 +33,6 @@ if (resolveActivationMode() === 'on-demand') {
   process.exit(0);
 }
 
-const pluginRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const leanChecker = join(pluginRoot, 'skills', 'apex-lean-and-unslop', 'scripts', 'lean_diff_check.py');
-const planChecker = join(pluginRoot, 'skills', 'apex-spec-and-plan', 'scripts', 'validate_plan.py');
-
 let rawStdin = '';
 try {
   rawStdin = readFileSync(0, 'utf8');
@@ -59,37 +52,190 @@ const toolInput = event?.tool_input || {};
 const filePath = toolInput.file_path || toolInput.path || '';
 if (!filePath || !existsSync(filePath)) process.exit(0);
 
+const base = basename(filePath);
+if (base === 'lean_diff_check.py' || base === 'post-edit-lean-guard.mjs') {
+  process.exit(0);
+}
+
 const normalized = filePath.replace(/\\/g, '/').toLowerCase();
 const ext = extname(filePath).toLowerCase();
 const codeExts = new Set(['.py', '.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs', '.cs', '.go', '.rs', '.java']);
+const jsLikeExts = new Set(['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs', '.cs', '.java']);
 
-function runPythonJson(script, target) {
-  for (const pyCmd of ['python3', 'python']) {
-    const res = spawnSync(pyCmd, [script, target, '--json'], {
-      encoding: 'utf8',
-      timeout: 8000,
-    });
-    if (!res.error && res.stdout) {
-      try {
-        return JSON.parse(res.stdout);
-      } catch {
-        return null;
-      }
+const TRUNCATION_STUB_RE =
+  /(?:(?:#|\/\/|\/\*)\s*\.\.\.\s*(?:existing|rest\s+of|previous|remaining|unchanged)\s+code|^\s*\.\.\.\s*(?:#|\/\/)\s*existing|\bpass\s*#\s*(?:todo|placeholder|implement\s+me)\b|\braise\s+NotImplementedError\s*\(\s*["']TODO|\bthrow\s+new\s+Error\s*\(\s*["']TODO:\s*implement)/i;
+
+const DEBUG_ARTIFACT_RE =
+  /(?:\bdebugger\s*;|\bbreakpoint\s*\(\s*\)|\bconsole\.log\s*\(\s*["'`]DEBUG\b|\bprint\s*\(\s*[f"']*DEBUG\b)/;
+
+const EMPTY_JS_CATCH_RE = /\bcatch\s*(?:\([^)]*\))?\s*\{\s*(?:\/\/[^\n]*\s*)?\}/gm;
+const INLINE_PY_EXCEPT_PASS_RE =
+  /^(\s*)except(?:\s+(?:Exception|BaseException)(?:\s+as\s+[A-Za-z_]\w*)?)?\s*:\s*pass\s*(?:#.*)?$/;
+const BLOCK_PY_EXCEPT_RE =
+  /^(\s*)except(?:\s+(?:Exception|BaseException)(?:\s+as\s+[A-Za-z_]\w*)?)?\s*:\s*(?:#.*)?$/;
+
+const TASK_HEADER_RE = /^#{2,4}\s+(?:Task|Step|Slice)\s+\d+/gim;
+const CHECKBOX_RE = /^\s*-\s*\[[ xX]\]\s+/m;
+const FILE_PATH_RE = /(?:\bFiles?\s*:|`[A-Za-z0-9_./\\-]+\.[a-zA-Z0-9]{1,6}`)/i;
+const VERIFY_CMD_RE = /(?:\b(?:Verify|Verification|Proof|Test\s+Command)\s*:|```(?:bash|sh|powershell|cmd))/i;
+const VAGUE_PHRASE_RE =
+  /\b(?:TBD|TODO:\s*fill\s+in|update\s+as\s+needed|handle\s+edge\s+cases\s+appropriately|adjust\s+accordingly|etc\.\s+as\s+necessary)\b/i;
+
+function scanPythonSwallowedExcept(lines, label, out) {
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i];
+    if (INLINE_PY_EXCEPT_PASS_RE.test(line)) {
+      out.push({
+        code: 'SLOP-003',
+        severity: 'CRITICAL',
+        location: `${label}:${i + 1}`,
+        message: 'Broad `except Exception: pass` or bare `except: pass` silently swallows failures',
+        fix: 'Catch only the narrow expected exception type or log/re-raise.',
+      });
+      continue;
+    }
+    const header = line.match(BLOCK_PY_EXCEPT_RE);
+    if (!header) continue;
+    const exceptIndent = header[1].length;
+    const bodyLines = [];
+    for (let j = i + 1; j < lines.length; j += 1) {
+      const trimmed = lines[j].trim();
+      if (!trimmed || trimmed.startsWith('#')) continue;
+      const indent = lines[j].match(/^(\s*)/)[1].length;
+      if (indent <= exceptIndent) break;
+      bodyLines.push(trimmed.replace(/\s+#.*$/, ''));
+    }
+    if (bodyLines.length === 1 && bodyLines[0] === 'pass') {
+      out.push({
+        code: 'SLOP-003',
+        severity: 'CRITICAL',
+        location: `${label}:${i + 1}`,
+        message: 'Broad `except Exception: pass` or bare `except: pass` silently swallows failures',
+        fix: 'Catch only the narrow expected exception type or log/re-raise.',
+      });
     }
   }
-  return null;
+}
+
+function scanCodeText(text, label, extension) {
+  const out = [];
+  const lines = text.split(/\r?\n/);
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i];
+    if (TRUNCATION_STUB_RE.test(line)) {
+      out.push({
+        code: 'SLOP-002',
+        severity: 'CRITICAL',
+        location: `${label}:${i + 1}`,
+        message: 'Truncation or unimplemented placeholder stub left in code',
+        fix: 'Write the complete implementation or delete the unused stub.',
+      });
+    }
+    const isComment = /^\s*(?:#|\/\/|\*|\/\*)/.test(line);
+    if (!isComment && DEBUG_ARTIFACT_RE.test(line)) {
+      out.push({
+        code: 'SLOP-004',
+        severity: 'WARNING',
+        location: `${label}:${i + 1}`,
+        message: 'Leftover interactive debug statement or `DEBUG` print',
+        fix: 'Remove interactive debug traps and `DEBUG` print statements.',
+      });
+    }
+  }
+  if (extension === '.py') {
+    scanPythonSwallowedExcept(lines, label, out);
+  } else if (jsLikeExts.has(extension)) {
+    EMPTY_JS_CATCH_RE.lastIndex = 0;
+    let m;
+    while ((m = EMPTY_JS_CATCH_RE.exec(text)) !== null) {
+      const lineno = text.slice(0, m.index).split('\n').length;
+      out.push({
+        code: 'SLOP-003',
+        severity: 'CRITICAL',
+        location: `${label}:${lineno}`,
+        message: 'Empty catch block silently swallows runtime exceptions',
+        fix: 'Propagate the error, handle a specific error code, or log context.',
+      });
+    }
+  }
+  return out;
+}
+
+function scanPlanText(text, label) {
+  const out = [];
+  TASK_HEADER_RE.lastIndex = 0;
+  const matches = [...text.matchAll(TASK_HEADER_RE)];
+  if (matches.length === 0 && !CHECKBOX_RE.test(text)) {
+    out.push({
+      code: 'PLAN-001',
+      severity: 'CRITICAL',
+      location: label,
+      message: 'Plan contains no structured task headings (`### Task N: ...`) or checklist items',
+      fix: 'Break the plan into numbered, file-scoped tasks (`### Task 1: ...`).',
+    });
+  }
+  if (!VERIFY_CMD_RE.test(text)) {
+    out.push({
+      code: 'PLAN-003',
+      severity: 'CRITICAL',
+      location: label,
+      message: 'Plan defines no `Verify:` / `Proof:` command block',
+      fix: 'Add exact test or CLI verification commands to each task.',
+    });
+  }
+  for (let i = 0; i < matches.length; i += 1) {
+    const start = matches[i].index;
+    const end = i + 1 < matches.length ? matches[i + 1].index : text.length;
+    const block = text.slice(start, end);
+    const lineno = text.slice(0, start).split('\n').length;
+    const title = matches[i][0].trim();
+    if (!FILE_PATH_RE.test(block)) {
+      out.push({
+        code: 'PLAN-002',
+        severity: 'WARNING',
+        location: `${label}:${lineno}`,
+        message: `\`${title}\` lists no explicit target file path`,
+        fix: 'List exact files to create or modify so subagents stay scoped.',
+      });
+    }
+    if (!VERIFY_CMD_RE.test(block)) {
+      out.push({
+        code: 'PLAN-003',
+        severity: 'CRITICAL',
+        location: `${label}:${lineno}`,
+        message: `\`${title}\` lists no \`Verify:\` command`,
+        fix: 'Include an exact runnable command proving the task works.',
+      });
+    }
+  }
+  const lines = text.split(/\r?\n/);
+  for (let i = 0; i < lines.length; i += 1) {
+    const vm = lines[i].match(VAGUE_PHRASE_RE);
+    if (vm) {
+      out.push({
+        code: 'PLAN-004',
+        severity: 'WARNING',
+        location: `${label}:${i + 1}`,
+        message: `Vague placeholder \`${vm[0]}\` leaves ambiguity for implementers`,
+        fix: 'State the exact behavior, edge condition, or file change.',
+      });
+    }
+  }
+  return out;
+}
+
+let text = '';
+try {
+  text = readFileSync(filePath, 'utf8');
+} catch {
+  process.exit(0);
 }
 
 let findings = [];
 if (normalized.includes('/plans/') && ext === '.md') {
-  const report = runPythonJson(planChecker, filePath);
-  findings = (report?.findings || []).filter((f) => f.severity === 'CRITICAL' || f.severity === 'WARNING');
-} else if (codeExts.has(ext) && basename(filePath) !== 'lean_diff_check.py') {
-  const report = runPythonJson(leanChecker, filePath);
-  // Surface critical stubs/swallowed errors + debug traps immediately; save soft style checks for /apex:unslop
-  findings = (report?.findings || []).filter(
-    (f) => f.severity === 'CRITICAL' || f.code === 'SLOP-004',
-  );
+  findings = scanPlanText(text, base);
+} else if (codeExts.has(ext)) {
+  findings = scanCodeText(text, base, ext);
 }
 
 if (findings.length === 0) process.exit(0);
@@ -100,7 +246,7 @@ const lines = findings.slice(0, 5).map(
 const out = {
   hookSpecificOutput: {
     hookEventName: 'PostToolUse',
-    additionalContext: `Apex Lean Guardrail flagged ${findings.length} issue(s) in ${basename(filePath)}:\n${lines.join('\n')}`,
+    additionalContext: `Apex edit check flagged ${findings.length} issue(s) in ${base}:\n${lines.join('\n')}`,
   },
 };
 process.stdout.write(JSON.stringify(out));

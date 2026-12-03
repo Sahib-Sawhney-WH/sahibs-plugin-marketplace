@@ -1,10 +1,10 @@
-# Apex Adaptive Engineering OS Compatibility (`v1.1.0`)
+# Apex Compatibility (`v1.1.1`)
 
-Language-agnostic, stack-agnostic engineering workflow plugin compatible with any codebase (Python, TypeScript/JavaScript, Rust, Go, C#/.NET, Java, C++, SQL, Terraform/Bicep/Kubernetes).
+Works with any codebase (Python, TypeScript/JavaScript, Rust, Go, C#/.NET, Java, C++, SQL, Terraform/Bicep/Kubernetes).
 
 ---
 
-## 1. Coding Agent & Harness Support
+## 1. Supported Coding Agents
 
 | Agent / IDE | Discovery & Enforcement Included |
 | :--- | :--- |
@@ -18,9 +18,9 @@ Language-agnostic, stack-agnostic engineering workflow plugin compatible with an
 
 ---
 
-## 2. Runtime Prerequisites for CLI Helpers & Hooks
+## 2. Runtime Prerequisites
 
 | Runtime | Version | Used By |
 | :--- | :--- | :--- |
-| **Node.js** | `>= 20.0` | `hooks/session-bootstrap.mjs`, `hooks/post-edit-lean-guard.mjs`, `scripts/validate-plugin.mjs` |
-| **Python** | `>= 3.10` (stdlib only) | `configure_models.py`, `log_decision.py`, `lean_diff_check.py`, `verify_evidence.py`, `validate_plan.py` (zero third-party pip packages required) |
+| **Node.js** | `>= 20.0` | `hooks/session-bootstrap.mjs` and `hooks/post-edit-lean-guard.mjs` (pure Node.js, zero Python subprocess overhead during edits), `scripts/validate-plugin.mjs` |
+| **Python** | `>= 3.10` (stdlib only) | CLI scripts: `configure_models.py`, `log_decision.py`, `lean_diff_check.py`, `verify_evidence.py`, `validate_plan.py` |

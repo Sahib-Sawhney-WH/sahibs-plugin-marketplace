@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/marketplace.schema.json",
   "name": "sahibs-plugin-marketplace",
-  "version": "2.1.0",
-  "description": "Cross-agent plugins for Adaptive Engineering OS workflows (Apex), open-source CNCF Dapr (v1.19+) & Dapr Agents (v1.x), and Microsoft Dataverse / Power Platform",
+  "version": "2.1.1",
+  "description": "Plugins for adaptive spec & verification workflows (Apex), open-source CNCF Dapr (v1.19+) & Dapr Agents (v1.x), and Microsoft Dataverse / Power Platform",
   "owner": {
     "name": "Sahib Sawhney",
     "email": "sahibsawhneyprofessional@gmail.com"
@@ -10,8 +10,8 @@
   "plugins": [
     {
       "name": "apex",
-      "description": "Primary Adaptive Engineering OS plugin combining 3-gear alignment (adaptive triage + opt-in Never-Block Autopilot), always-on or on-demand activation, multi-model cognitive routing (Scout/Builder/Judge/Arena), hard runtime verification, statechart invariants, and automated anti-slop lean diffs.",
-      "version": "1.1.0",
+      "description": "Scales spec and verification rigor to task size, with multi-model routing, anti-slop code checks, and an opt-in autopilot that logs every decision.",
+      "version": "1.1.1",
       "source": "./plugins/apex",
       "category": "development"
     },

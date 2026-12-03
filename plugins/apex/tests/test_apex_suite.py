@@ -203,29 +203,66 @@ class TestApexLifecycleHooks:
         assert proc_dormant.returncode == 0
         assert proc_dormant.stdout.strip() == ""
 
-    def test_post_edit_hook_catches_swallowed_exception_and_honors_on_demand(self, temp_dir):
+    def test_post_edit_hook_catches_code_and_plan_issues_in_pure_node_without_python(self, temp_dir):
+        node_bin = shutil.which("node")
+        assert node_bin is not None
+        node_only_env = {"PATH": str(Path(node_bin).parent), "SYSTEMROOT": os.environ.get("SYSTEMROOT", "")}
+
         bad_py = temp_dir / "worker.py"
         bad_py.write_text(
-            "def run():\n    try:\n        work()\n    except Exception:\n        pass\n",
+            "def run():\n    try:\n        # ... existing code ...\n        work()\n    except Exception:\n        pass\n",
             encoding="utf-8",
         )
-        proc_bad = subprocess.run(
-            ["node", str(POST_EDIT_HOOK)],
+        proc_py = subprocess.run(
+            [node_bin, str(POST_EDIT_HOOK)],
             cwd=str(temp_dir),
+            env=node_only_env,
             input=json.dumps({"tool_name": "Write", "tool_input": {"file_path": str(bad_py)}}),
             capture_output=True,
             text=True,
             timeout=10,
             check=False,
         )
-        assert proc_bad.returncode == 0
-        out_bad = json.loads(proc_bad.stdout)
-        assert "SLOP-003" in out_bad["hookSpecificOutput"]["additionalContext"]
+        assert proc_py.returncode == 0
+        ctx_py = json.loads(proc_py.stdout)["hookSpecificOutput"]["additionalContext"]
+        assert "SLOP-002" in ctx_py and "SLOP-003" in ctx_py
 
-        env_dormant = dict(os.environ)
+        bad_ts = temp_dir / "ui.ts"
+        bad_ts.write_text("export function go() { debugger; try { run(); } catch (e) {} }\n", encoding="utf-8")
+        proc_ts = subprocess.run(
+            [node_bin, str(POST_EDIT_HOOK)],
+            cwd=str(temp_dir),
+            env=node_only_env,
+            input=json.dumps({"tool_name": "Edit", "tool_input": {"file_path": str(bad_ts)}}),
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=False,
+        )
+        ctx_ts = json.loads(proc_ts.stdout)["hookSpecificOutput"]["additionalContext"]
+        assert "SLOP-003" in ctx_ts and "SLOP-004" in ctx_ts
+
+        plans_dir = temp_dir / "docs" / "apex" / "plans"
+        plans_dir.mkdir(parents=True)
+        bad_plan = plans_dir / "2026-12-03-auth.md"
+        bad_plan.write_text("# Plan\n### Task 1: Do auth\nUpdate as needed.\n", encoding="utf-8")
+        proc_plan = subprocess.run(
+            [node_bin, str(POST_EDIT_HOOK)],
+            cwd=str(temp_dir),
+            env=node_only_env,
+            input=json.dumps({"tool_name": "Write", "tool_input": {"file_path": str(bad_plan)}}),
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=False,
+        )
+        ctx_plan = json.loads(proc_plan.stdout)["hookSpecificOutput"]["additionalContext"]
+        assert "PLAN-002" in ctx_plan and "PLAN-003" in ctx_plan and "PLAN-004" in ctx_plan
+
+        env_dormant = dict(node_only_env)
         env_dormant["APEX_ACTIVATION"] = "on-demand"
         proc_dormant = subprocess.run(
-            ["node", str(POST_EDIT_HOOK)],
+            [node_bin, str(POST_EDIT_HOOK)],
             cwd=str(temp_dir),
             env=env_dormant,
             input=json.dumps({"tool_name": "Write", "tool_input": {"file_path": str(bad_py)}}),
@@ -240,8 +277,9 @@ class TestApexLifecycleHooks:
         clean_py = temp_dir / "ok.py"
         clean_py.write_text("def add(a: int, b: int) -> int:\n    return a + b\n", encoding="utf-8")
         proc_ok = subprocess.run(
-            ["node", str(POST_EDIT_HOOK)],
+            [node_bin, str(POST_EDIT_HOOK)],
             cwd=str(temp_dir),
+            env=node_only_env,
             input=json.dumps({"tool_name": "Write", "tool_input": {"file_path": str(clean_py)}}),
             capture_output=True,
             text=True,

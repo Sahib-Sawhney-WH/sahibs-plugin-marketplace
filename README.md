@@ -7,11 +7,11 @@
 [![GitHub stars](https://img.shields.io/github/stars/Sahib-Sawhney-WH/sahibs-plugin-marketplace?style=social)](https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace)
 [![Plugins](https://img.shields.io/badge/plugins-3-blue)](https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace)
 
-**Production-grade plugins for Claude Code, Antigravity, Cursor, Gemini CLI, Codex & Copilot**
+**Plugins for Claude Code, Antigravity, Cursor, Gemini CLI, Codex & Copilot**
 
-Adaptive Engineering OS (`Apex`) | Open-Source CNCF Dapr & Dapr Agents | Microsoft Dataverse & Power Platform
+Apex (Specs, Multi-Model Routing & Lean Code) | CNCF Dapr & Dapr Agents | Microsoft Dataverse & Power Platform
 
-[Get Started](#quick-start) · [Apex Plugin](#apex-plugin-primary-engineering-os) · [Dapr Plugin](#dapr-plugin) · [Dataverse Plugin](#dataverse-plugin) · [Contributing](#contributing)
+[Get Started](#quick-start) · [Apex Plugin](#apex-plugin) · [Dapr Plugin](#dapr-plugin) · [Dataverse Plugin](#dataverse-plugin) · [Contributing](#contributing)
 
 </div>
 
@@ -34,25 +34,23 @@ npx skills add Sahib-Sawhney-WH/sahibs-plugin-marketplace/plugins/dataverse
 
 ## Plugins
 
-### Apex Plugin (Primary Engineering OS)
+### Apex Plugin
 
-**v1.1.0** | 3-Gear Spec Alignment + Opt-In Autopilot + Multi-Model Routing + Hard Runtime Proof + Anti-Slop Lean Code
-
-Language-agnostic foundational workflow plugin synthesizing upfront **Socratic spec discovery** (so you never build the wrong thing, without slowing down small surgical fixes), **opt-in "Never Block on the Human" Autopilot** (`.apex/decisions.tsv`), **always-on or `on-demand` activation**, **role-based multi-model routing**, **proof-only adversarial interrogation**, **statechart invariant verification**, and **automated anti-slop guardrails**.
+**v1.1.1** | Scales spec and verification rigor to task size, with multi-model routing, anti-slop code checks, and an opt-in autopilot that logs every decision.
 
 | Capability | Details |
 |------------|---------|
-| 3-Gear Autonomy & Activation | Default `adaptive` triage (`Surgical` `<30 LOC` fast-track / `Tactical` 3-line contract / `Architectural` Socratic spec gate), opt-in `/apex:autopilot` (`scout` + `spec-challenger` + `.apex/decisions.tsv` + 4 Hard Gates), and `--activation always\|on-demand` |
-| Multi-Model & Arena | Cognitive role routing (`Scout` / `Builder` / `Judge`) via `/apex:setup` + parallel `/apex:arena` candidate bake-offs & grafting |
-| Verification & Forensics | 4-stage scientific `/apex:debug`, proof-only `/apex:interrogate`, `/apex:statechart` invariants, 7-Question Benchmark Vetting, and `verify_evidence.py` (blocks vacuous `0 tests` runs) |
-| Lean Code & Ratcheting | `lean_diff_check.py` + `deslopper` (`Subtract-Before-Add`, `MUST KILL` comment/workaround cleanup, prose `unslop`) + 4-level `/apex:codify` |
-| Skills, Commands & Hooks | 10 skills + 17 `/apex:*` slash commands + 6 subagents + live `SessionStart` & `PostToolUse` hooks |
+| Task-Sized Alignment | `Surgical` (`<30 LOC`) edits directly, `Tactical` (`2-6` files) states a 3-line contract, and `Architectural` aligns on a short spec before coding |
+| Opt-In Autopilot | `/apex:autopilot` runs end-to-end without blocking on Q&A, records choices in `.apex/decisions.tsv`, and pauses only on destructive, security, shared-deploy, or dead-end gates |
+| Multi-Model & Arena | Routes fast `Scout`, scoped `Builder`, and deep-reasoning `Judge` subagents via `/apex:setup`, plus parallel `/apex:arena` comparisons |
+| Verification & Lean Code | Root-cause `/apex:debug`, proof-only `/apex:interrogate`, `/apex:statechart` checks, `verify_evidence.py`, and `lean_diff_check.py` |
+| Footprint | 10 skills + 17 `/apex:*` commands + 6 subagents + pure-Node hooks (`always` by default, or `on-demand` per repo) |
 
 ```bash
 /plugin install apex
 ```
 
-[View Apex Documentation →](plugins/apex/README.md)
+[View Apex Documentation ->](plugins/apex/README.md)
 
 ---
 
@@ -77,7 +75,7 @@ Build, migrate, validate, diagram, and deploy polyglot microservices, determinis
 /plugin install dapr
 ```
 
-[View Documentation →](plugins/dapr/README.md)
+[View Documentation ->](plugins/dapr/README.md)
 
 </td>
 <td width="50%" valign="top">
@@ -99,7 +97,7 @@ Query, model, build, package, and audit enterprise Dataverse solutions across Py
 /plugin install dataverse
 ```
 
-[View Documentation →](plugins/dataverse/README.md)
+[View Documentation ->](plugins/dataverse/README.md)
 
 </td>
 </tr>
@@ -109,13 +107,13 @@ Query, model, build, package, and audit enterprise Dataverse solutions across Py
 
 ## Use Cases
 
-| Apex (`v1.1.0`) | Dapr (`v3.2.0`) | Dataverse (`v2.0.0`) |
+| Apex (`v1.1.1`) | Dapr (`v3.2.0`) | Dataverse (`v2.0.0`) |
 |-----------------|-----------------|----------------------|
-| Socratic spec discovery, domain reframing & trade-off matrices | Polyglot microservices, HTTP middleware & Pub/Sub | Dynamics 365, Standard/Elastic/Virtual tables & Alternate Key sync |
+| Short specs and trade-off comparisons before multi-file changes | Polyglot microservices, HTTP middleware & Pub/Sub | Dynamics 365, Standard/Elastic/Virtual tables & Alternate Key sync |
 | Opt-in `/apex:autopilot` (`.apex/decisions.tsv`) + `/apex:catchup` & `/apex:pause` | Deterministic Saga, HITL & Multi-App Dapr Workflows | Stateless C# `IPlugin` `.nupkg` packages, Custom APIs & Virtual PCF |
-| Multi-model `Scout` / `Builder` / `Judge` & `/apex:arena` bake-offs | Durable multi-agent AI (`dapr-agents` 1.x, `ClaudeAgentExecutor` & MCP) | 22-tool Dataverse MCP server, Copilot Studio (`/api/mcp`) & Fabric Link |
-| Proof-only `/apex:interrogate`, 7-Question Benchmark & `/apex:statechart` proof | Keyless K8s, ACA, AKS, EKS/ECS & Cloud Run + SRE alerts | `pac` CLI unpacked Solution ALM, Key Vault Env Vars & OIDC CI/CD |
-| `/apex:unslop` diff shrinking & `/apex:codify` structural ratcheting | Live `PostToolUse` YAML/AST guardrails & SVG/PNG diagrams | Live `PostToolUse` OData, `IPlugin`, `Xrm.WebApi` & `Solution.xml` guardrails |
+| Multi-model `Scout` / `Builder` / `Judge` routing & `/apex:arena` comparisons | Durable multi-agent AI (`dapr-agents` 1.x, `ClaudeAgentExecutor` & MCP) | 22-tool Dataverse MCP server, Copilot Studio (`/api/mcp`) & Fabric Link |
+| Proof-only `/apex:interrogate`, benchmark checks & `/apex:statechart` verification | Keyless K8s, ACA, AKS, EKS/ECS & Cloud Run + SRE alerts | `pac` CLI unpacked Solution ALM, Key Vault Env Vars & OIDC CI/CD |
+| `/apex:unslop` diff cleanup & `/apex:codify` structural fixes | Live `PostToolUse` YAML/AST guardrails & SVG/PNG diagrams | Live `PostToolUse` OData, `IPlugin`, `Xrm.WebApi` & `Solution.xml` guardrails |
 
 ---
 
@@ -124,20 +122,20 @@ Query, model, build, package, and audit enterprise Dataverse solutions across Py
 ```text
 sahibs-plugin-marketplace/
 ├── .claude-plugin/
-│   └── marketplace.json        # Claude Code marketplace manifest (v2.1.0)
+│   └── marketplace.json        # Claude Code marketplace manifest (v2.1.1)
 ├── .cursor-plugin/
-│   └── marketplace.json        # Cursor marketplace manifest (v2.1.0)
+│   └── marketplace.json        # Cursor marketplace manifest (v2.1.1)
 ├── .github/
 │   └── workflows/
 │       └── ci.yml              # Cross-OS validation & Pytest CI pipeline
 ├── plugins/
-│   ├── apex/                   # v1.1.0 Primary Adaptive Engineering OS Plugin
+│   ├── apex/                   # v1.1.1 Adaptive Spec, Verification & Lean Code Plugin
 │   │   ├── skills/             # 10 cross-agent skills + log_decision, lean_diff_check, verify_evidence & validate_plan
 │   │   ├── commands/           # 17 /apex:* slash commands (incl. autopilot, catchup, pause)
-│   │   ├── agents/             # 6 specialized subagents (scout, spec-challenger, slice-builder, spec-auditor, adversarial-judge, deslopper)
-│   │   ├── hooks/              # SessionStart bootstrap + PostToolUse real-time lean guardrail (always or on-demand)
+│   │   ├── agents/             # 6 subagents (scout, spec-challenger, slice-builder, spec-auditor, adversarial-judge, deslopper)
+│   │   ├── hooks/              # Pure-Node SessionStart + PostToolUse hooks (always or on-demand)
 │   │   ├── rules/              # Cross-agent rules (Antigravity, Cursor, Codex, Copilot, Gemini)
-│   │   ├── scripts/            # Plugin validator & configure_models.py multi-model/autonomy router
+│   │   ├── scripts/            # Plugin validator & configure_models.py router
 │   │   └── tests/              # Pytest validation suite
 │   ├── dapr/                   # v3.2.0 Open-Source Dapr & Dapr Agents Master Plugin
 │   │   ├── skills/             # 10 cross-agent skills + YAML/AST validators & SVG/PNG diagram engine

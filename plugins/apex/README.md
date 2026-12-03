@@ -1,83 +1,80 @@
-# Apex - Adaptive Engineering OS (`v1.1.0`)
+# Apex (`v1.1.1`)
 
 [![Validate Plugins](https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace/actions/workflows/ci.yml/badge.svg)](https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace/actions/workflows/ci.yml)
 
-**Primary engineering workflow plugin** for **Claude Code, Google Antigravity, Cursor, Gemini CLI, OpenAI Codex, GitHub Copilot, Windsurf, Cline, and OpenCode**.
+Scales spec and verification rigor to task size, with role-based multi-model routing, anti-slop code checks, and an opt-in autopilot that logs every decision.
 
-**Apex** fuses the best of two worlds into one conflict-free system:
-- **Never Build the Wrong Thing** (*Superpowers* lineage): `Look Before You Ask` Socratic discovery, domain-vocabulary reframing, `Goals / Non-Goals / Anti-Goals`, cold-reader `spec-challenger` Builder Checks, bite-sized plans with `Interfaces` & `Review Focus` failure modes, compaction-proof ledgers, and 4-stage scientific root-cause debugging, **scaled adaptively** so 5-line fixes never drown in ceremony.
-- **Autonomy, Multi-Model Rigor, Hard Proof & Lean Code** (*pstack* lineage): First-class opt-in **"Never Block on the Human" (`autopilot`)** gear with append-only `.apex/decisions.tsv` audit trails (`log_decision.py`), role-based cognitive model routing (`Scout` / `Builder` / `Judge` / `Arena`), 12 battle-tested playbooks (including `Figure-It-Out`, the **7 Performance Mantras**, **Hillclimb**, and the **5-Step Blast-Radius Proof Ladder**), **7-Question Benchmark Vetting**, proof-only `/apex:interrogate`, statechart invariant checking, `Subtract-Before-You-Add` (`lean_diff_check.py`), and 4-level structural ratcheting (`/apex:codify`).
+Built from [`obra/superpowers`](https://github.com/obra/superpowers) and [`cursor/plugins/pstack`](https://github.com/cursor/plugins/tree/main/pstack) for Claude Code, Antigravity, Cursor, Gemini CLI, Codex, Copilot, Windsurf, Cline, and OpenCode.
 
 ---
 
-## Installation Across Coding Agents
+## Install
 
-### Claude Code (Marketplace)
 ```bash
+# Claude Code Marketplace
 /plugin marketplace add Sahib-Sawhney-WH/sahibs-plugin-marketplace
 /plugin install apex
-```
 
-### Universal Skills CLI (Claude Code, Cursor, Codex, Antigravity, Windsurf, Cline, Copilot, OpenCode)
-```bash
+# Universal Skills CLI (Claude Code, Cursor, Codex, Antigravity, Copilot, Windsurf, Cline, OpenCode)
 npx skills add Sahib-Sawhney-WH/sahibs-plugin-marketplace/plugins/apex
+
+# Gemini CLI
+gemini extensions install https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace --path plugins/apex
 ```
 
-### Cursor Marketplace / Gemini CLI
-- **Cursor**: Add `Sahib-Sawhney-WH/sahibs-plugin-marketplace` via `.cursor-plugin/marketplace.json`.
-- **Gemini CLI**: `gemini extensions install https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace --path plugins/apex`
+For Cursor marketplace installs, add `Sahib-Sawhney-WH/sahibs-plugin-marketplace` via `.cursor-plugin/marketplace.json`.
 
 ---
 
-## What's Inside (`v1.1.0`)
+## How It Works (`v1.1.1`)
 
-### 1. Three-Gear Autonomy, Adaptive Triage & On-Demand Activation
+Small changes should not get stuck in a 20-minute spec loop, and large changes should not start coding on a guess. By default (`adaptive`), Apex sizes the workflow to the task:
 
-Configure persistently per repo via `/apex:setup --activation <always|on-demand> --autonomy <adaptive|autopilot|collaborative>` (default: `always` + `adaptive`; switch to `--activation on-demand` for `poteto-mode`-style explicit `/apex:*` activation only) or invoke per-session:
-
-| Gear / Tier | Scope | What Happens |
+| Tier / Mode | When It Runs | What Happens |
 | :--- | :--- | :--- |
-| **`adaptive` - `SURGICAL`** | `<30 LOC`, 1-2 files, clear fix | Zero ceremony -> minimal root-cause edit -> runtime proof -> unslop -> report |
-| **`adaptive` - `TACTICAL`** | `2-6` files, clear goal | 3-line **Inline Contract** (*Goal / Non-Goals / Proof*) -> playbook execution -> proof -> unslop |
-| **`adaptive` - `ARCHITECTURAL`** | Ambiguous why/scope, API/schema boundary, 6+ files | **Socratic Spec Gate** (`Look Before You Ask` -> domain reframing -> 2-3 approaches -> sign-off) -> **Plan** -> **Continuous Execution** (`Rulings, not stalls`) |
-| **`autopilot` (Opt-In)** | `/apex:autopilot`, `/apex:go --auto`, or *"don't block"* | **Never Block on the Human**: `scout` + falsifiable **Exit Predicate** + internal `spec-challenger` self-review + prototype empirical forks + `.apex/decisions.tsv` trail; pauses **only** on the **4 Hard Gates** |
-| **`collaborative` (Opt-In)** | `--autonomy collaborative` | Human sign-off on spec & verification contract before Tactical and Architectural edits |
+| `Surgical` | `<30 LOC`, 1-2 files, clear fix | Edit directly, run a real verification command, strip slop, report. |
+| `Tactical` | `2-6` files, clear goal | State a 3-line Goal / Non-Goals / Proof contract, run the matching playbook, verify. |
+| `Architectural` | Ambiguous scope, API/schema boundary, `6+` files | Read the repo first, align on a short spec and trade-offs, write a file-scoped plan, then execute without stopping on reversible steps. |
+| `Autopilot` (opt-in) | `/apex:autopilot`, `/apex:go --auto`, or *"don't block"* | Self-grounds in the repo, runs a cold `spec-challenger` pass on its own plan, prototypes empirical forks, logs every choice to `.apex/decisions.tsv`, and pauses only on destructive, security, shared-deploy, or 3-pivot dead-end gates. |
 
-### 2. 17 Slash Commands (`commands/`)
+Guardrails are active by default (`--activation always`), and the edit hook runs in pure Node.js (~1ms per edit, zero Python subprocess overhead). To keep Apex dormant in a repo until you type `/apex:*`, run `/apex:setup --activation on-demand`.
+
+---
+
+## Commands (`17`)
 
 | Command | Purpose |
 | :--- | :--- |
-| `/apex:go` | Master adaptive orchestrator (`--auto` switches directly into Never-Block Autopilot) |
-| `/apex:autopilot` | Opt-in "Never Block on the Human" end-to-end runner (`scout` + `spec-challenger` + `.apex/decisions.tsv` + 4 Hard Gates) |
-| `/apex:catchup` | Plain-English read-only summary since your last message (shipped outcomes, proof, `.apex/decisions.tsv` rulings, and open human calls) |
-| `/apex:pause` | Stop cleanly at an atomic boundary, cancel child tasks, log a `pause` marker, and write a cold-start resume note |
-| `/apex:setup` | Configure multi-model presets (`balanced`, `max-rigor`, `fast`, `inherit`) and `--autonomy` in `.apex/models.json` |
-| `/apex:spec` | Socratic requirements discovery, domain-vocabulary reframing, `Anti-Goals`, types-first options & Builder Check |
-| `/apex:plan` | Write & validate file-scoped plans with `Consumes/Produces` interfaces & `Review Focus` (`validate_plan.py`) |
-| `/apex:execute` | Run a plan continuously with `.apex/ledger/` compaction recovery, `.apex/decisions.tsv` logging & 2-stage reviews |
-| `/apex:arena` | Spawn 2-3 parallel candidates in isolated worktrees, score via Cross-Judge, and graft the winner |
-| `/apex:debug` | 4-stage scientific root-cause debugging + parallel independent-domain triage + 3-strike architecture reset |
-| `/apex:statechart` | Render Mermaid statecharts and verify deadlock, duplicate-event, race, and partial-failure invariants |
-| `/apex:interrogate` | Proof-only adversarial review where findings survive **only** when backed by a real failing execution |
-| `/apex:prove` | Run `verify_evidence.py` (blocks vacuous `0 tests` runs), vet perf claims via the 7-Question Benchmark Checklist, or scaffold `.apex/verify-app.md` |
-| `/apex:unslop` | Run `lean_diff_check.py` + `deslopper` (`Subtract-Before-Add`, `MUST KILL` comment cleanup, prose unslop) |
-| `/apex:how` | Context-guarded `scout` walkthrough of runtime architecture, data flow & module ownership |
-| `/apex:why` | Git blame/commit archaeology separating recorded author rationale from `[Inference]` |
-| `/apex:codify` | Eliminate recurring mistakes via the 4-level hierarchy (`Architecture -> Types -> Self-Fixing Lint -> Test`) |
-
-### 3. 10 Modular Skills (`skills/`) & 6 Specialized Subagents (`agents/`)
-
-- **Skills**: `apex-router`, `apex-spec-and-plan`, `apex-model-routing`, `apex-execute-and-tdd`, `apex-debug-and-forensics`, `apex-verify-and-prove`, `apex-lean-and-unslop`, `apex-review-and-arena`, `apex-understand-and-codify`, and `apex-shared`.
-- **Subagents**: `scout`, `spec-challenger`, `slice-builder`, `spec-auditor`, `adversarial-judge`, and `deslopper`.
-
-### 4. Dual Lifecycle Hooks & Zero-Dependency CLI Tools
-
-- `hooks/session-bootstrap.mjs` (`SessionStart`) + `hooks/post-edit-lean-guard.mjs` (`PostToolUse` real-time truncation stub, swallowed-exception & plan validator).
-- `configure_models.py`, `log_decision.py`, `lean_diff_check.py`, `verify_evidence.py`, `validate_plan.py`, and `validate-plugin.mjs`.
+| `/apex:go` | Triage task size, pick a playbook, route subagents, and verify (`--auto` runs autopilot) |
+| `/apex:autopilot` | Run end-to-end without blocking on Q&A, logging rulings to `.apex/decisions.tsv` |
+| `/apex:catchup` | Read-only plain-English summary of what changed, what passed, and any open calls |
+| `/apex:pause` | Stop at a clean boundary and write a cold-start resume note in `.apex/ledger/` |
+| `/apex:setup` | Configure model presets (`balanced`, `max-rigor`, `fast`, `inherit`), `--activation`, and `--autonomy` |
+| `/apex:spec` | Clarify goals, non-goals, domain terms, and competing designs before coding |
+| `/apex:plan` | Write and validate file-scoped task plans (`validate_plan.py`) |
+| `/apex:execute` | Execute a plan via scoped `slice-builder` workers and two-stage review |
+| `/apex:arena` | Compare 2-3 parallel implementations in isolated worktrees and keep the best parts |
+| `/apex:debug` | Reproduce, trace boundaries, binary-search root cause, and reset after 2 failed fixes |
+| `/apex:statechart` | Map Mermaid state transitions and check deadlocks, duplicate events, and partial failures |
+| `/apex:interrogate` | Adversarial review where findings survive only when proven by a real run |
+| `/apex:prove` | Run `verify_evidence.py` (rejects `0 tests` runs) and check benchmark claims |
+| `/apex:unslop` | Remove narration comments, dead wrappers, and swallowed errors (`lean_diff_check.py`) |
+| `/apex:how` | Trace runtime behavior and module boundaries via a read-only `scout` subagent |
+| `/apex:why` | Trace `git log` / blame history, separating commit evidence from inference |
+| `/apex:codify` | Turn recurring bugs or corrections into types, lint checks, or tests |
 
 ---
 
-## Verification & Self-Tests
+## Components
+
+- **10 skills (`skills/`)**: `apex-router`, `apex-spec-and-plan`, `apex-model-routing`, `apex-execute-and-tdd`, `apex-debug-and-forensics`, `apex-verify-and-prove`, `apex-lean-and-unslop`, `apex-review-and-arena`, `apex-understand-and-codify`, `apex-shared`.
+- **6 subagents (`agents/`)**: `scout`, `spec-challenger`, `slice-builder`, `spec-auditor`, `adversarial-judge`, `deslopper`.
+- **2 hooks (`hooks/`)**: `session-bootstrap.mjs` (`SessionStart`) and `post-edit-lean-guard.mjs` (`PostToolUse`, pure Node.js).
+- **5 stdlib Python CLI scripts**: `configure_models.py`, `log_decision.py`, `lean_diff_check.py`, `verify_evidence.py`, `validate_plan.py`.
+
+---
+
+## Verify Locally
 
 ```bash
 node scripts/validate-plugin.mjs
@@ -89,4 +86,4 @@ python skills/apex-spec-and-plan/scripts/validate_plan.py --self-test
 python -m pytest tests
 ```
 
-See [COMPATIBILITY.md](./COMPATIBILITY.md), [CONTRIBUTING.md](./CONTRIBUTING.md), and [LICENSE](./LICENSE) (MIT, with upstream inspiration credits to Jesse Vincent's `obra/superpowers` and Lauren Tan's `cursor/plugins/pstack`).
+See [COMPATIBILITY.md](./COMPATIBILITY.md), [CONTRIBUTING.md](./CONTRIBUTING.md), and [LICENSE](./LICENSE) (MIT, with credit to Jesse Vincent's `obra/superpowers` and Lauren Tan's `cursor/plugins/pstack`).

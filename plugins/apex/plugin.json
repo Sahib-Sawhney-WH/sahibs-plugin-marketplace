@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "apex",
-  "version": "1.1.0",
-  "description": "Primary Adaptive Engineering OS plugin synthesizing 3-gear alignment (adaptive triage, opt-in Never-Block Autopilot with .apex/decisions.tsv trails, and Socratic spec discovery) with cognitive multi-model routing, 7-question benchmark & runtime proof gates, statechart invariant checking, and automated anti-slop lean code guardrails across Claude Code, Cursor, Antigravity, Gemini CLI, Codex, and Copilot.",
+  "version": "1.1.1",
+  "description": "Scales spec and verification rigor to task size, with multi-model subagent routing, anti-slop code checks, and an opt-in autopilot that logs every decision.",
   "author": {
     "name": "Sahib Sawhney",
     "email": "sahibsawhneyprofessional@gmail.com"
@@ -20,8 +20,6 @@
     "debugging",
     "statechart",
     "anti-slop",
-    "code-review",
-    "subagents",
-    "productivity"
+    "code-review"
   ]
 }

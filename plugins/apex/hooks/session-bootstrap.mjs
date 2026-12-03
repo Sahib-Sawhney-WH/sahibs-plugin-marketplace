@@ -58,7 +58,7 @@ const alignmentByGear = {
 };
 
 const context = [
-  'Apex Adaptive Engineering OS active:',
+  'Apex active:',
   alignmentByGear[autonomy],
   `2. ${modelLine}`,
   '3. RIGOR & LEAN CODE: Fix root causes (never guess-and-patch; 3-strike architecture reset). Subtract before adding, strip AI narration comments & silent `catch`/`except: pass` (`lean_diff_check.py`), and NEVER claim completion without fresh non-vacuous runtime proof (`verify_evidence.py`). Candor over sycophancy.',

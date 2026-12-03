@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "apex",
-  "version": "1.1.0",
-  "description": "Adaptive Engineering OS combining 3-gear alignment (adaptive triage + opt-in Never-Block Autopilot), multi-model cognitive routing (Scout/Builder/Judge), deep runtime proof, statechart verification, and anti-slop lean diffs.",
+  "version": "1.1.1",
+  "description": "Scales spec and verification rigor to task size, with multi-model routing, anti-slop code checks, and an opt-in autopilot that logs every decision.",
   "author": {
     "name": "Sahib Sawhney",
     "url": "https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace"

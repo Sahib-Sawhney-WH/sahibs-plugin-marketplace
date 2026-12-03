@@ -1,13 +1,13 @@
-# Contributing to Apex (`v1.1.0`)
+# Contributing to Apex (`v1.1.1`)
 
-Thank you for contributing. Every change to Apex eats its own dogfood (`Subtract Before You Add`, `Prove It Works`, and `Encode Lessons in Structure`).
+Every change to Apex applies its own rules: subtract before adding, prove changes work, and encode recurring fixes in validators or tests.
 
 ## Authoring Standards
 
 1. **`agentskills.io` Frontmatter & Budget**: Every `skills/<name>/SKILL.md` requires `name: <name>` and a quoted `description` (<400 chars; total visible budget <4,500 chars across all skills).
-2. **Self-Contained Links & Zero Em Dashes**: Every Markdown relative link and backtick `references/...` path inside `skills/` must exist on disk and stay inside `skills/`. Never use em dashes (`U+2014`) in Markdown, JSON, or script output; `validate-plugin.mjs` enforces this automatically.
-3. **Zero External Runtime Dependencies**: Python CLI scripts under `scripts/` and `skills/*/scripts/` must use Python 3.10+ standard library only so hooks work out-of-the-box in every repo.
-4. **Version Parity**: Keep `plugin.json`, `.claude-plugin/plugin.json`, `.cursor-plugin/plugin.json`, `gemini-extension.json`, root marketplace manifests, `README.md`, `COMPATIBILITY.md`, `CONTRIBUTING.md`, `GEMINI.md`, and root `README.md` synchronized.
+2. **Self-Contained Links & Zero Em Dashes**: Every Markdown relative link and backtick `references/...` path inside `skills/` must exist on disk and stay inside `skills/`. Never use em dashes (`U+2014`); `validate-plugin.mjs` enforces this automatically.
+3. **Zero External Runtime Dependencies**: Hooks run in pure Node.js (`>= 20.0`), and Python CLI scripts under `scripts/` and `skills/*/scripts/` use Python 3.10+ standard library only.
+4. **Version Parity**: Keep `plugin.json`, `.claude-plugin/plugin.json`, `.cursor-plugin/plugin.json`, `gemini-extension.json`, root marketplace manifests, `README.md`, `COMPATIBILITY.md`, `CONTRIBUTING.md`, `GEMINI.md`, `AGENTS.md`, and root `README.md` synchronized.
 
 ## Required Pre-PR Checks
 
