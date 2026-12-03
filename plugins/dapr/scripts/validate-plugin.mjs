@@ -69,6 +69,7 @@ if (!isMarketplaceSubplugin) {
   requiredManifests.push('.claude-plugin/marketplace.json', '.cursor-plugin/marketplace.json');
 }
 
+let canonicalVersion = null;
 for (const rel of requiredManifests) {
   const full = join(root, rel);
   if (!existsSync(full)) {
@@ -76,8 +77,12 @@ for (const rel of requiredManifests) {
   } else if (rel.endsWith('.json')) {
     try {
       const parsed = JSON.parse(readFileSync(full, 'utf8'));
+      if (rel === 'plugin.json') canonicalVersion = parsed.version;
       if ((rel.endsWith('plugin.json') || rel === 'gemini-extension.json') && parsed.name !== expectedName) {
         manifestErrors.push(`${rel}: expected name "${expectedName}", got "${parsed.name}"`);
+      }
+      if (canonicalVersion && (rel.endsWith('plugin.json') || rel === 'gemini-extension.json') && parsed.version !== canonicalVersion) {
+        manifestErrors.push(`${rel}: version "${parsed.version}" does not match plugin.json version "${canonicalVersion}"`);
       }
     } catch (e) {
       manifestErrors.push(`${rel}: invalid JSON (${e.message})`);
@@ -94,10 +99,34 @@ if (isMarketplaceSubplugin) {
       try {
         const mp = JSON.parse(readFileSync(mfull, 'utf8'));
         const entry = (mp.plugins || []).find((p) => p.name === expectedName);
-        if (!entry) manifestErrors.push(`../../${mrel}: missing "${expectedName}" plugin entry`);
+        if (!entry) {
+          manifestErrors.push(`../../${mrel}: missing "${expectedName}" plugin entry`);
+        } else if (canonicalVersion && entry.version !== canonicalVersion) {
+          manifestErrors.push(`../../${mrel}: "${expectedName}" version "${entry.version}" != "${canonicalVersion}"`);
+        }
       } catch (e) {
         manifestErrors.push(`../../${mrel}: invalid JSON (${e.message})`);
       }
+    }
+  }
+}
+
+// Check documentation version parity (prevent mixed v3.0.0 / v3.1.0 headers)
+if (canonicalVersion) {
+  const docPaths = [
+    join(root, 'README.md'),
+    join(root, 'COMPATIBILITY.md'),
+    join(root, 'CONTRIBUTING.md'),
+    ...(isMarketplaceSubplugin ? [join(marketplaceRoot, 'README.md')] : []),
+  ];
+  for (const dp of docPaths) {
+    if (!existsSync(dp)) continue;
+    const dtext = readFileSync(dp, 'utf8');
+    if (!dtext.includes(`v${canonicalVersion}`)) {
+      manifestErrors.push(`${dp}: does not mention current version v${canonicalVersion}`);
+    }
+    if (dtext.includes('v3.0.0') && canonicalVersion !== '3.0.0') {
+      manifestErrors.push(`${dp}: contains stale version string "v3.0.0" (current is v${canonicalVersion})`);
     }
   }
 }

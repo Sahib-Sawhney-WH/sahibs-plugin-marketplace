@@ -1,150 +1,77 @@
-# Contributing to DAPR Plugin for Claude Code
+# Contributing to the Dapr & Dapr Agents Plugin (`v3.1.0`)
 
-Thank you for your interest in contributing to the DAPR Plugin! This document provides guidelines and instructions for contributing.
+Thank you for contributing! This guide covers local setup, repository layout, authoring rules, and validation checks.
 
-## Getting Started
+## Prerequisites
 
-### Prerequisites
+- **Node.js 20+** (for `validate-plugin.mjs`, `post-edit-guardrail.mjs`, and the `dapr-diagrams` SVG/PNG engine)
+- **Python 3.10+** with `pyyaml` and `pytest` (`pip install pyyaml pytest`)
+- **Git**
 
-- [Claude Code CLI](https://claude.ai/code) installed
-- Git
-- Python 3.9+ (for running tests)
-- pytest (`pip install pytest`)
+## Local Development Setup
 
-### Setup for Development
+1. Fork and clone the marketplace repository:
+   ```bash
+   git clone https://github.com/YOUR-USERNAME/sahibs-claude-plugin-marketplace.git
+   cd sahibs-claude-plugin-marketplace
+   ```
+2. Install locally in Claude Code (or via `npx skills add ./plugins/dapr` in other coding agents):
+   ```bash
+   /plugin marketplace add ./
+   /plugin install dapr
+   ```
 
-1. Fork the repository on GitHub
-2. Clone your fork locally:
+## Plugin Directory Layout (`plugins/dapr/`)
+
+```text
+plugins/dapr/
+├── .claude-plugin/plugin.json     # Claude Code plugin manifest
+├── .cursor-plugin/plugin.json     # Cursor plugin manifest
+├── .cursor/rules/                 # Cursor .mdc guardrails
+├── .github/copilot-instructions.md# GitHub Copilot instructions
+├── plugin.json                    # Antigravity / agent-plugins.org manifest
+├── gemini-extension.json          # Gemini CLI extension manifest
+├── AGENTS.md / CLAUDE.md / GEMINI.md
+├── rules/AGENTS.md                # Core Dapr 1.19+ & dapr-agents 1.x rules (<24 KB)
+├── skills/                        # 10 agentskills.io-compliant skills
+│   ├── dapr-shared/               # Shared CRD schemas, version pins, component templates & error codes
+│   ├── dapr-cli-and-local-dev/
+│   ├── dapr-building-blocks/
+│   ├── dapr-workflows/
+│   ├── dapr-agents/
+│   ├── dapr-cloud-and-kubernetes/
+│   ├── dapr-migrate/
+│   ├── dapr-review-and-validate/  # Includes validate_dapr.py, validate_dapr_code.py & generate_resource.py
+│   ├── dapr-mcp/
+│   └── dapr-diagrams/             # Apache-2.0 docs.dapr.io SVG/PNG engine
+├── commands/                      # 16 /dapr:* slash commands
+├── agents/                        # 11 specialized subagents
+├── hooks/                         # PostToolUse live YAML & AST code guardrail
+├── scripts/                       # validate-plugin.mjs, cloud auth checks & dependency-analyzer.py
+└── tests/                         # Pytest test suite
+```
+
+## Authoring Standards
+
+1. **100% Open Source Only**: Strictly target upstream CNCF Dapr (`v1.19+`) and `dapr-agents` (`v1.x`). Never add proprietary BUSL-1.1 `diagrid[...]` / `Diagrid.AI.*` wrappers or upsells.
+2. **Self-Contained `skills/` Links**: Relative markdown links inside `skills/` must stay within `skills/` (using `../dapr-shared/...` for shared assets) so `npx skills add` works standalone.
+3. **YAML Frontmatter & Description Budget**:
+   - Every `skills/<name>/SKILL.md` requires `name: <name>` and a concise `description` (<350 chars; total visible budget <4,500 chars across all skills; avoid unquoted `: `).
+   - Every `commands/<cmd>.md` requires `description:` frontmatter.
+   - Every `agents/<agent>.md` requires `name:`, `description:`, and `model: inherit` frontmatter.
+4. **Version Parity**: When bumping the plugin version, update `plugin.json`, `.claude-plugin/plugin.json`, `.cursor-plugin/plugin.json`, `gemini-extension.json`, root `.claude-plugin/marketplace.json`, root `.cursor-plugin/marketplace.json`, `README.md`, `COMPATIBILITY.md`, and root `README.md` together (`validate-plugin.mjs` enforces exact version parity).
+
+## Required Pre-PR Checks
+
+Run all four checks from `plugins/dapr/` before opening a pull request:
 
 ```bash
-git clone https://github.com/YOUR-USERNAME/dapr-claude-plugin.git
-cd dapr-claude-plugin
+node scripts/validate-plugin.mjs
+python skills/dapr-review-and-validate/scripts/validate_dapr.py --self-test
+python skills/dapr-review-and-validate/scripts/validate_dapr_code.py --self-test
+python -m pytest tests
 ```
-
-3. Add as a local marketplace and install:
-
-```bash
-claude plugin marketplace add ./
-claude plugin install dapr
-```
-
-4. Create a new branch for your feature or fix:
-
-```bash
-git checkout -b feature/your-feature-name
-```
-
-5. After making changes, update and reinstall:
-
-```bash
-claude plugin marketplace update sahib-claude-marketplace
-claude plugin uninstall dapr
-claude plugin install dapr
-```
-
-## Project Structure
-
-```
-dapr-plugin/
-├── .claude-plugin/
-│   └── plugin.json          # Plugin configuration
-├── agents/                   # Agent definitions
-├── commands/                 # Slash command definitions
-├── skills/                   # Skill definitions
-├── hooks/                    # Hook configurations
-├── templates/                # DAPR component templates
-│   ├── azure/               # Azure-specific templates
-│   ├── aws/                 # AWS-specific templates
-│   ├── gcp/                 # GCP-specific templates
-│   └── ...
-├── examples/                 # Example projects
-└── tests/                    # Plugin validation tests
-```
-
-## Types of Contributions
-
-### Adding New Templates
-
-1. Create the template YAML file in the appropriate `templates/` subdirectory
-2. Follow existing naming conventions: `{type}-{service}.yaml`
-3. Include comments explaining configuration options
-4. Add usage examples in the template file
-5. Update `commands/component.md` if adding a new component type
-
-### Adding New Agents
-
-1. Create a new markdown file in `agents/`
-2. Include clear role description and capabilities
-3. Define when the agent should be triggered
-4. Add relevant tool access
-
-### Adding New Skills
-
-1. Create a new markdown file in `skills/`
-2. Document the skill's purpose and usage
-3. Include example inputs and outputs
-
-### Improving Documentation
-
-- Fix typos or clarify existing documentation
-- Add examples for complex features
-- Update README with new features
-
-## Code Guidelines
-
-### Template Standards
-
-- Always use `secretKeyRef` for sensitive values (never plain text)
-- Include managed identity as primary auth method for cloud services
-- Add local development alternatives where applicable
-- Include Python SDK usage examples
-
-### Testing
-
-Run the plugin validation tests before submitting:
-
-```bash
-cd tests/
-pytest -v
-```
-
-### Commit Messages
-
-Use conventional commit format:
-
-- `feat:` New features
-- `fix:` Bug fixes
-- `docs:` Documentation changes
-- `refactor:` Code refactoring
-- `test:` Adding or updating tests
-
-Example:
-```
-feat: Add Azure Event Hubs binding template
-```
-
-## Pull Request Process
-
-1. Update documentation for any new features
-2. Ensure all tests pass
-3. Update the README if adding significant features
-4. Update COMPATIBILITY.md if adding version-specific features
-5. Reference any related issues in your PR description
-
-## Reporting Issues
-
-When reporting issues, please include:
-
-- Plugin version
-- DAPR version
-- Cloud provider (if applicable)
-- Steps to reproduce
-- Expected vs actual behavior
-
-## Questions?
-
-Feel free to open an issue for questions or discussions about potential contributions.
 
 ## License
 
-By contributing, you agree that your contributions will be licensed under the MIT License.
+By contributing, you agree that your contributions are licensed under the MIT License.

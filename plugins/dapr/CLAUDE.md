@@ -9,6 +9,8 @@ When editing skills, manifests, or shared references in this repository, run:
 ```bash
 node scripts/validate-plugin.mjs
 python skills/dapr-review-and-validate/scripts/validate_dapr.py --self-test
+python skills/dapr-review-and-validate/scripts/validate_dapr_code.py --self-test
+python -m pytest tests
 ```
 
 ## Authoring Standards

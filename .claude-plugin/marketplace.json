@@ -10,7 +10,7 @@
   "plugins": [
     {
       "name": "dapr",
-      "description": "100% open-source CNCF Dapr (v1.19+) and Dapr Agents (v1.x) master plugin across Python, .NET, TypeScript, Go, and Java. Includes 10 skills, 16 slash commands, 11 subagents, CRD/K8s/ACA/Middleware validator, MCP, SVG/PNG architecture diagrams, and multi-cloud deployments (Kubernetes, Azure Container Apps/AKS, AWS EKS/ECS, GCP GKE/Cloud Run).",
+      "description": "100% open-source CNCF Dapr (v1.19+) and Dapr Agents (v1.x) master plugin across Python, .NET, TypeScript, Go, and Java. Includes 10 skills, 16 slash commands, 11 subagents, live PostToolUse YAML & AST code guardrails, ClaudeAgentExecutor, multi-app workflows, Testcontainers, MCP, SVG/PNG diagrams, and multi-cloud deployments (Kubernetes, Azure Container Apps/AKS, AWS EKS/ECS, GCP GKE/Cloud Run).",
       "version": "3.1.0",
       "author": {
         "name": "Sahib Sawhney",
