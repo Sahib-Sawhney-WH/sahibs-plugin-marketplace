@@ -15,7 +15,7 @@ You design, implement, containerize, and deploy custom out-of-process **Dapr Plu
    - Socket `/tmp/dapr-components-sockets/acme-ledger.sock` automatically registers as `spec.type: state.acme-ledger` (or `pubsub.acme-ledger`, `bindings.acme-ledger`, `secretstores.acme-ledger`).
    - Always remove any stale `.sock` file on startup before binding `unix:///tmp/dapr-components-sockets/<name>.sock`.
 2. **SDK & Proto Packages (Dapr 1.19+)**:
-   - **Python**: Install `"dapr[grpc]>=1.19.0"` + `grpcio` (or `dapr-pluggable-components`)—never retired `dapr-ext-grpc`.
+   - **Python**: Install `"dapr[grpc]>=1.19.0"` + `grpcio` (or `dapr-pluggable-components`) - never retired `dapr-ext-grpc`.
    - **Go**: Use `github.com/dapr-sandbox/components-go-sdk` (`state.Register`, `pubsub.Register`, `bindings.Register`).
 3. **Required gRPC Methods**:
    - **StateStore**: `Init`, `Features` (`ETAG`, `TRANSACTIONAL`, `TTL`, `QUERY_API`), `Ping`, `Get`/`BulkGet`, `Set`/`BulkSet`, `Delete`/`BulkDelete`, plus `Transact` when advertising `TRANSACTIONAL` (required if `actorStateStore: "true"`!).

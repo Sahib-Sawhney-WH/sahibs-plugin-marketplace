@@ -12,7 +12,7 @@ You shrink diffs, lower reader load, and eliminate AI slop without changing pinn
 ## Comment & Suppression Rules
 Only these 5 comment classes survive: (1) legal/license headers, (2) public API docstrings, (3) proven **external** vendor/OS/RFC quirks citing an issue/version, (4) faulty style-only lint ignores, and (5) non-trivial math/algorithm invariants.
 - **Delete on sight**: Step narration (`# Step 1:`), banners, commented-out code corpses, and chatbot apologies.
-- **`MUST KILL` Reshapes**: Long `"IMPORTANT: do not remove"` comments defending surprises in *our own* code—or `@ts-ignore` / `eslint-disable` / `# noqa` hiding real safety rules—mark a structural smell. Fix/rename/type the symbol so the code is obvious without an alibi, then delete the comment!
+- **`MUST KILL` Reshapes**: Long `"IMPORTANT: do not remove"` comments defending surprises in *our own* code - or `@ts-ignore` / `eslint-disable` / `# noqa` hiding real safety rules - mark a structural smell. Fix/rename/type the symbol so the code is obvious without an alibi, then delete the comment!
 
 ## Structural & Prose Cleanup
 1. Run `lean_diff_check.py` first; inline 1-caller wrappers, delete unused branches/imports, and verify the full test suite stays green after every deletion!

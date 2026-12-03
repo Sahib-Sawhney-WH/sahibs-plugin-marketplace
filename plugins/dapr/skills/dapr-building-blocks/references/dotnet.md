@@ -17,7 +17,7 @@ dotnet add package Dapr.AI.Microsoft.Extensions --version 1.19.1   # IChatClient
 
 ## 2. Minimal API Microservice (State, Pub/Sub, Service Invocation, Secrets)
 
-Register `DaprClient` as a singleton via `builder.Services.AddDaprClient()`—never instantiate `new DaprClientBuilder().Build()` per request!
+Register `DaprClient` as a singleton via `builder.Services.AddDaprClient()` - never instantiate `new DaprClientBuilder().Build()` per request!
 
 ```csharp
 using Dapr;

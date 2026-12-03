@@ -1,33 +1,40 @@
 ---
 name: apex-execute-and-tdd
-description: "Executes implementation plans via compaction-proof ledgers, file-scoped slice-builder subagents, pragmatic Red-Green-Refactor TDD, continuous Rulings-Not-Stalls momentum, and opt-in git worktrees. Use on /apex:execute or multi-step implementation."
+description: "Executes implementation plans via compaction-proof ledgers, append-only decision trails (log_decision.py), file-scoped slice-builder subagents, pragmatic TDD, and provenance-safe opt-in worktrees. Use on /apex:execute or multi-step implementation."
 ---
 
-# Subagent Plan Execution, Compaction-Proof Ledgers & Pragmatic TDD
+# Subagent Plan Execution, Decision Trails & Pragmatic TDD
 
-## 1. Compaction-Proof Ledger (`.apex/ledger/<plan-slug>.md`)
+## 1. Compaction-Proof Ledger & Append-Only Decision Trail
 
-Context compaction erases chat memory; git commits and a disk ledger survive forever! Before starting Task 1 of any multi-task plan:
-1. Create `.apex/ledger/<plan-slug>.md` (gitignored scratch) recording `# Apex Ledger — Plan: <path>` and `BASE_SHA: <git rev-parse HEAD>`.
-2. **Continuous Execution (`Rulings, Not Stalls`)**: Do **not** pause between tasks to ask *"Should I continue?"*. Resolve minor plan ambiguities against the Spec, log `Ruling: <decision> — <why> — <cost if wrong>` in the ledger, and keep moving! Stop **only** for the 4 hard gates (destructive/irreversible, security boundary, shared push/deploy, or broken premise).
-3. **Opt-In Worktrees**: Execute in the current checkout by default so the user's IDE stays live. Only create `.worktrees/<branch>` when `--worktree` is requested or running parallel `/apex:arena` arms.
-
----
-
-## 2. Scoped Subagent Dispatch Protocol ([references/ledger-and-subagent-protocol.md](./references/ledger-and-subagent-protocol.md))
-
-1. **Zero Session-History Dumps**: Never paste accumulated chat history into a `slice-builder` prompt! Pass **only**: (a) 1-line project goal, (b) the single Task block (`Files`, `Consumes`, `Produces`, steps), (c) Global Constraints, and (d) report format.
-2. **Forbid Worker-Spawned Reviewers**: `slice-builder` workers implement, run tests, and return `DONE` / `DONE_WITH_CONCERNS` / `NEEDS_CONTEXT` / `BLOCKED`—they **never** spawn nested reviewers (you coordinate review centrally!).
-3. **Never Pre-Judge Reviewers**: Hand `spec-auditor` and `adversarial-judge` the exact `BASE..HEAD` diff (`git diff <task_base>..<task_head>`) and spec requirements. Never write `"do not flag X"` in a reviewer prompt!
+Context compaction erases chat memory; git commits, `.apex/ledger/<plan-slug>.md`, and `.apex/decisions.tsv` survive forever:
+1. Before Task 1 of any multi-task plan or `autopilot` run, create `.apex/ledger/<plan-slug>.md` recording `# Apex Ledger - Plan: <path>` and `BASE_SHA: <git rev-parse HEAD>`, and initialize `.apex/decisions.tsv`:
+   ```bash
+   python skills/apex-execute-and-tdd/scripts/log_decision.py --start "Exit Predicate: <exact checks>"
+   ```
+2. **Continuous Execution (`Rulings, Not Stalls`)**: Do **not** pause between tasks to ask *"Should I continue?"*. Resolve minor ambiguities against the Spec, log each ruling via [`./scripts/log_decision.py`](./scripts/log_decision.py), and keep moving. Stop **only** on the 4 Hard Gates (destructive/irreversible ops, security/credential exposure, unapproved shared push/deploy/merge, or 3-pivot dead-end).
+3. **Opt-In Worktrees & Provenance-Safe Finish**:
+   - Work in the current checkout by default so the user's IDE stays live. Create `.apex/worktrees/<branch>` only when `--worktree` is requested, running parallel `/apex:arena` arms, or isolating concurrent subagent writes.
+   - Before closing a branch or removing a worktree, verify the full test suite on the target commit and inspect `git status --porcelain`: **never** run `git worktree remove --force` or delete uncommitted user files without explicit permission.
 
 ---
 
-## 3. Pragmatic Red-Green-Refactor TDD
+## 2. Scoped Subagent Dispatch & Parallelism Protocol ([references/ledger-and-subagent-protocol.md](./references/ledger-and-subagent-protocol.md))
 
-- **Watch RED First**: Whenever a clean unit/component/integration test path exists, write the failing behavioral test **first** and run it to confirm it fails for the expected missing behavior (not a syntax typo!).
-- **Test Behavior, Never Mocks**: Assert observable outputs and side effects; a test that mocks the system under test and asserts `mock.toHaveBeenCalled()` proves nothing.
-- **No Dogmatic Bad Tests**: When a tiny UI/infra tweak has no practical unit harness without 300 lines of brittle mock scaffolding, prefer an executable CLI/HTTP/browser reproduction script over a fake mock test—and state the exact check run.
-- **Full Suite Gate**: Before marking any task complete, run the **project's full test command** (not just your single new test file!) so cross-module regressions are caught immediately.
+1. **Crisp Parallel Fan-Out Rule**:
+   - Dispatch multiple `slice-builder` workers in parallel **only** when their `Files Owned` sets are strictly disjoint (or isolated in separate `.apex/worktrees/`), and run the integrated test suite once all waves join.
+   - **Serialize** any tasks that touch shared files, shared schemas, or sequential producer/consumer contracts.
+2. **Zero Session-History Dumps**: Pass `slice-builder` **only**: (a) 1-line project goal, (b) its single Task block (`Files`, `Consumes`, `Produces`, steps), (c) Global Constraints, and (d) structured return format.
+3. **Forbid Worker-Spawned Reviewers & Never Pre-Judge**: `slice-builder` workers never spawn nested reviewers. Hand `spec-auditor` and `adversarial-judge` the exact `git diff <task_base>..<task_head>` without `"do not flag X"` coaching.
+
+---
+
+## 3. Pragmatic Behavioral TDD
+
+- **Watch RED First**: Whenever a clean unit/component/integration test path exists, write the failing behavioral test **first** and run it to confirm it fails for the expected missing behavior (not a syntax error).
+- **Test Behavior, Never Mocks**: Assert observable outputs and side effects; mocking the system under test and asserting `mock.toHaveBeenCalled()` proves nothing.
+- **No Dogmatic Fake Tests**: When a tiny UI/config/infra tweak has no practical unit harness without hundreds of lines of brittle mock scaffolding, run and cite an executable CLI/HTTP/browser reproduction check on the real surface instead of writing tautological mock slop.
+- **Full Suite Gate**: Before marking any task complete, run the **project's full test command** (not just your single new test file) so cross-module regressions are caught immediately.
 
 ## References
-- [references/ledger-and-subagent-protocol.md](./references/ledger-and-subagent-protocol.md) — Exact `slice-builder` dispatch brief, ledger format, and bounded 3-round fix loop
+- [references/ledger-and-subagent-protocol.md](./references/ledger-and-subagent-protocol.md) - Exact `slice-builder` dispatch brief, ledger format, and bounded 3-round fix loop

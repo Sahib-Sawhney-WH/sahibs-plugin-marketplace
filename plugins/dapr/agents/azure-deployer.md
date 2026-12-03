@@ -12,7 +12,7 @@ You design and deploy production Dapr 1.19+ architectures on **Azure Container A
 ## Critical Azure Dapr Rules
 
 1. **ACA Schema vs AKS Kubernetes CRD Schema (Never Mix Them!)**:
-   - **Azure Container Apps (`az containerapp env dapr-component set --yaml` or Bicep `Microsoft.App/managedEnvironments/daprComponents`)** uses ACA schema—**NOT** `apiVersion: dapr.io/v1alpha1 / kind: Component` (`DACA-001`), and uses `secretRef: <name>` against a top-level `secrets:` array—**NOT** `secretKeyRef` (`DACA-002`)!
+   - **Azure Container Apps (`az containerapp env dapr-component set --yaml` or Bicep `Microsoft.App/managedEnvironments/daprComponents`)** uses ACA schema - **NOT** `apiVersion: dapr.io/v1alpha1 / kind: Component` (`DACA-001`), and uses `secretRef: <name>` against a top-level `secrets:` array - **NOT** `secretKeyRef` (`DACA-002`)!
    ```yaml
    # ACA Dapr Component YAML (cosmos-state.aca.yaml)
    componentType: state.azure.cosmosdb

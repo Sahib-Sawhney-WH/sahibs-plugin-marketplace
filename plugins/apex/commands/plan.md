@@ -3,7 +3,7 @@ description: "Decompose an approved spec or feature into a bite-sized, file-scop
 argument-hint: "[spec_path_or_goal]"
 ---
 
-# `/apex:plan` — Write & Validate Implementation Plan
+# `/apex:plan` - Write & Validate Implementation Plan
 
 Create an unambiguous, subagent-ready implementation plan (`skills/apex-spec-and-plan/SKILL.md`):
 

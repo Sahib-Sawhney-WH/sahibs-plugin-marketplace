@@ -72,4 +72,4 @@ export class StatusTimeline implements ComponentFramework.ReactControl<IInputs, 
 ---
 
 ## References
-- [references/xrm-webapi-and-ribbon.md](./references/xrm-webapi-and-ribbon.md) — Strongly-typed `@types/xrm` TypeScript form handlers, async `OnSave` validation (`preventDefaultOnError`), and Command Bar / Power Fx visibility rules
+- [references/xrm-webapi-and-ribbon.md](./references/xrm-webapi-and-ribbon.md) - Strongly-typed `@types/xrm` TypeScript form handlers, async `OnSave` validation (`preventDefaultOnError`), and Command Bar / Power Fx visibility rules

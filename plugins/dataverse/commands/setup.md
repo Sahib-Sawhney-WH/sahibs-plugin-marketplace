@@ -3,16 +3,16 @@ description: "Configure Microsoft Dataverse connection settings (DefaultAzureCre
 argument-hint: "[environment_url]"
 ---
 
-# `/dataverse:setup` — Configure Dataverse Connection & Auth
+# `/dataverse:setup` - Configure Dataverse Connection & Auth
 
 Configure authentication and environment settings for Microsoft Dataverse.
 
 ## Workflow
-1. **Normalize Environment URL**: Ask for (or parse) the root org URL (`https://<org>.crm.dynamics.com`—strip any `/api/data/v9.2` suffix!).
+1. **Normalize Environment URL**: Ask for (or parse) the root org URL (`https://<org>.crm.dynamics.com` - strip any `/api/data/v9.2` suffix!).
 2. **Select Auth Strategy** (`skills/dataverse-sdk/references/auth-patterns.md`):
    - `default` / `managed_identity` / `azure_cli` (**Recommended keyless** via `DefaultAzureCredential` / `az login`)
    - `interactive` / `device_code` (Local developer browser or headless SSH)
-   - `certificate` / `client_secret` (Service Principal Application User—never commit secrets to Git!)
+   - `certificate` / `client_secret` (Service Principal Application User - never commit secrets to Git!)
    - Optional `DATAVERSE_READ_ONLY=true` toggle when auditing production environments.
 3. **Verify Live Connectivity**:
    - Run `python scripts/check-dataverse-env.py` to check local SDK & `pac` / `az` CLIs.

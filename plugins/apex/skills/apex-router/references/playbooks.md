@@ -1,10 +1,36 @@
 # Apex Execution Playbooks
 
-## 1. Feature Playbook (`feature`)
+## 1. Autopilot Playbook (`autopilot` - "Never Block on the Human")
+*Prevent building the wrong thing WITHOUT blocking on human Q&A.*
+1. **Self-Ground & State Falsifiable Exit Predicate**:
+   - Dispatch `scout` to trace affected files, conventions, and recent commits (`Look Before You Ask`).
+   - Log a `start` row in `.apex/decisions.tsv` (`log_decision.py --start "<Exit Predicate>"`) naming the exact commands/assertions that prove the goal is met.
+2. **Internal `spec-challenger` Check (No Dumb Shapes)**:
+   - Compare a **Minimal Baseline** vs **Clean Domain Shape**. On multi-file work, run `spec-challenger` cold against your draft approach to expose missing failure modes, then record explicit rulings in `.apex/decisions.tsv` instead of pausing.
+3. **Prototype Over Asking & Own Mid-Run Blockers**:
+   - When two approaches compete on speed, ergonomics, or compatibility, run a bounded spike or benchmark and let numbers decide.
+   - If a broken fixture, missing type stub, or local script blocker surfaces mid-run, fix it yourself and log the ruling.
+4. **Pause Only on the 4 Hard Gates**:
+   - (a) Destructive/irreversible data, schema, or git-history operations, (b) credential/auth/security exposure, (c) unapproved shared `git push`, deploy, or PR merge, or (d) genuine dead-end after 3 distinct approach pivots.
+5. **Prove, Unslop & Leave a Catch-Up Receipt**:
+   - Run `verify_evidence.py` and `lean_diff_check.py`, then present outcomes + `log_decision.py --summary` so the human can review every assumption in 30 seconds.
+
+---
+
+## 2. Figure-It-Out Meta-Playbook (`figure-it-out`)
+*When an open-ended migration, greenfield subsystem, or ambiguous research-to-prod run fits no standard playbook, design the workflow before touching code:*
+1. **Falsifiable Exit Predicate**: Write the exact automated check that must turn green at the end (never *"migrate auth"*; instead *"all 42 integration tests pass with JWT verifier and legacy session middleware is deleted"*).
+2. **Riskiest Unknown First**: Order phases so the highest-entropy unknown (wire compatibility, perf ceiling, third-party quirk) is tested in Phase 1 with a 20-line probe before investing in surrounding plumbing.
+3. **Baseline Harness Before Edits**: Capture current test pass counts, snapshots, or latency numbers before editing production files.
+4. **Append-Only Trail**: Log each phase's hypothesis, evidence, and keep/revert verdict in `.apex/decisions.tsv`.
+
+---
+
+## 3. Feature Playbook (`feature`)
 1. **Trace & Shape**: Trace touched subsystems via `scout`; sketch data shapes & boundaries first (`Model the Domain`: state machine over scattered booleans, table/registry over branching, narrow types at boundaries).
 2. **Throughput Checkpoint** (evaluate all 4; mark `n/a: <reason>` if single-file):
    - *Blocking first steps*: Types/contracts/migrations that must land before fan-out.
-   - *Independent workstreams*: Disjoint files/modules that can run in parallel vs shared files that must serialize.
+   - *Independent workstreams*: Strictly disjoint file sets that can run in parallel vs shared files that **must serialize**.
    - *Shared mutable state*: Split targets first (`Separate Before Serializing Shared State`).
    - *Smallest safe decomposition*: Why 1 vs N `slice-builder` workers is optimal.
 3. **Implement**: Execute TDD slices (or run `/apex:arena` if multiple competing shapes exist).
@@ -12,47 +38,53 @@
 
 ---
 
-## 2. Bug Fix Playbook (`bugfix`)
-1. **Reproduce on Matching Surface**: Trigger the failure deterministically yourself before touching code.
+## 4. Bug Fix Playbook (`bugfix`)
+1. **Reproduce on Matching Surface**: Trigger the failure deterministically yourself before touching code. (If 3+ unrelated test domains fail independently, dispatch one scoped agent per domain concurrently, then verify integrated.)
 2. **Binary-Search the Mechanism**: Seed hypotheses from code trace + `git log -S` (`/apex:why`), split the problem space in half with runtime observations/logs, and confirm the exact root mechanism. Revert refuted diagnostic edits.
 3. **Fail-First Pin -> Minimal Fix**: Add the narrowest regression test that fails for the right reason, then apply the smallest root-cause fix (`no belt-and-suspenders "might help" guards`).
 4. **Verify**: Confirm original repro passes AND the project's full test suite stays green.
 
 ---
 
-## 3. Refactoring Playbook (`refactor`)
-*Structure changes; observable behavior does NOT.* (If you uncover a real bug or missing feature, split it out—ship structural refactor against the pinned contract first.)
-1. **Pin Behavior Contract**: Write characterization tests, output snapshots, or an old-vs-new equivalence harness *before* moving structure (typecheck/lint alone is NOT a behavior pin!).
+## 5. Refactoring Playbook (`refactor`)
+*Structure changes; observable behavior does NOT.* (If you uncover a real bug or missing feature, split it out; ship structural refactor against the pinned contract first.)
+1. **Pin Behavior Contract**: Write characterization tests, output snapshots, or an old-vs-new equivalence harness *before* moving structure (typecheck/lint alone is NOT a behavior pin).
 2. **Subtract Before You Add**: Delete dead code, collapse 1-caller wrappers, and drop redundant internal validators first.
-3. **Migrate & Delete in One Wave**: Move callers to the new shape and delete the legacy API in the same wave—zero lingering compatibility shims or dual paths! Spot-check string/config references grep might miss.
+3. **Migrate & Delete in One Wave**: Move callers to the new shape and delete the legacy API in the same wave, leaving zero lingering compatibility shims or dual paths. Spot-check string/config references grep might miss.
 4. **Reader-Load Gate**: If the finished diff does not measurably reduce reader load or illegal states, revert it.
 
 ---
 
-## 4. Performance Playbook (`perf`)
-*Never optimize from code reading alone—own the measurement story.*
-1. **Baseline**: Capture a repeatable baseline number (median of N, plus work count & error count; rule out measurement noise).
-2. **Apply the 7 Performance Mantras (Cheapest First — Stop When Target Met!)**:
-   1. *Don't do it* — Drop work whose output nothing uses.
-   2. *Do it, but don't do it again* — Memoize, cache, or hoist invariants out of loops.
-   3. *Do it less* — Batch, coalesce, debounce, project fewer columns.
-   4. *Do it later* — Lazy-init or defer off the critical startup/render path.
-   5. *Do it when they're not looking* — Precompute or background-index.
-   6. *Do it concurrently* — Bounded parallelism across independent partitions.
-   7. *Do it cheaper* — Faster algorithm, zero-copy buffer, narrower data representation.
-3. **Verify Delta**: Re-run the exact benchmark + full regression suite; report baseline, post-fix, and `%` delta.
+## 6. Performance Playbook (`perf`)
+*Never optimize from code reading alone; own the measurement story.*
+1. **Baseline**: Capture a repeatable baseline number (alternating A/B or >=5 runs median + range, plus work count & error count).
+2. **Apply the 7 Performance Mantras (Cheapest First - Stop When Target Met)**:
+   1. *Don't do it* - Drop work whose output nothing uses.
+   2. *Do it, but don't do it again* - Memoize, cache, or hoist invariants out of loops.
+   3. *Do it less* - Batch, coalesce, debounce, project fewer columns.
+   4. *Do it later* - Lazy-init or defer off the critical startup/render path.
+   5. *Do it when they're not looking* - Precompute or background-index.
+   6. *Do it concurrently* - Bounded parallelism across independent partitions.
+   7. *Do it cheaper* - Faster algorithm, zero-copy buffer, narrower data representation.
+3. **Vet & Verify Delta**: Audit the win against [`../../apex-verify-and-prove/references/benchmark-checklist.md`](../../apex-verify-and-prove/references/benchmark-checklist.md) and run the full regression suite; report baseline, post-fix, and `%` delta.
 
 ---
 
-## 5. Hillclimb Playbook (`hillclimb`)
+## 7. Hillclimb Playbook (`hillclimb`)
 For sustained multi-iteration metric optimization:
 1. Freeze one repeatable benchmark script + green regression test gate + explicit stop predicate (e.g., `>=40% latency drop AND >=6 iterations`).
-2. Track every attempt in gitignored `.apex/decision.tsv`: `id | hypothesis | change | before | after | delta | tests | verdict (kept/reverted)`.
-3. **One hypothesis per iteration**: Measure -> keep *only* if metric improves past noise AND tests pass; otherwise `git checkout -- <files>` in full. Simplicity wins ties!
+2. Track every attempt in `.apex/decisions.tsv` (`log_decision.py`): hypothesis, evidence (`before -> after`), and `kept` vs `reverted`.
+3. **One hypothesis per iteration**: Measure -> keep *only* if metric improves past noise AND tests pass; otherwise `git checkout -- <files>` in full. Simplicity wins ties.
 
 ---
 
-## 6. Blast Radius Playbook (`blast-radius`)
-*Listing grep callers is worthless—find breakage grep misses (wire formats, DB schemas, teardown ordering, version skew) and prove the **one safety fact**.*
+## 8. Blast Radius Playbook (`blast-radius`)
+*Listing grep callers is worthless; find breakage grep misses (wire formats, DB schemas, teardown ordering, version skew) and prove the **one safety fact**.*
 Climb the **5-Step Safety Proof Ladder** as far as possible and state where you stopped:
 1. *Said so* (worthless alone) -> 2. *Pointed at `file:line`* -> 3. *Walked why failure path can't reach* -> 4. *Ran a real script/test importing real code that fails loud if wrong* -> 5. *Verified in the running app*.
+
+---
+
+## 9. Handoff & Session Continuity (`pause` / `catchup` / `pickup`)
+- **`/apex:pause`**: Stop at an atomic boundary, cancel child tasks, take zero external/destructive actions, record a `pause` row in `.apex/decisions.tsv`, and write `.apex/ledger/resume-<slug>.md` with current `HEAD`, dirty state, verified facts, and exact next command.
+- **`/apex:catchup`**: Read-only plain-English summary since the human's last message: lead with outcomes (what shipped/changed and what passed), summarize key rulings from `.apex/decisions.tsv`, and surface only genuine human-owned forks with recommended picks.

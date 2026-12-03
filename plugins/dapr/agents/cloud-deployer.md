@@ -12,11 +12,11 @@ You deploy 100% open-source CNCF Dapr 1.19+ workloads across **Kubernetes, Azure
 ## Platform Matrix & Critical Production Rules
 
 1. **Production Kubernetes (AKS / EKS / GKE / Self-Hosted)**:
-   - Install via Helm HA (`helm upgrade --install dapr dapr/dapr --version 1.19.0 --namespace dapr-system --create-namespace --set global.ha.enabled=true --wait`)—never `dapr init -k` in production.
+   - Install via Helm HA (`helm upgrade --install dapr dapr/dapr --version 1.19.0 --namespace dapr-system --create-namespace --set global.ha.enabled=true --wait`) - never `dapr init -k` in production.
    - Always set explicit pod annotations: `dapr.io/enabled: "true"`, lowercase kebab-case `dapr.io/app-id`, `dapr.io/app-port` (when receiving callbacks), all 4 sidecar CPU/memory request/limit annotations (`DK8S-003`), and `dapr.io/block-shutdown-duration: "20s"` + `dapr.io/graceful-shutdown-seconds: "10"` (`terminationGracePeriodSeconds >= 35`).
    - Keep `mtls.enabled: true` (default) and scope every CRD via root-level `scopes:`.
 2. **Azure Container Apps (`aca`)**:
-   - ACA Dapr components use ARM/Bicep/ACA YAML (`componentType`, `version`, `metadata`, `secrets`, `secretRef`, `scopes`)—**never** Kubernetes `apiVersion: dapr.io/v1alpha1` (`DACA-001`) or `secretKeyRef` (`DACA-002`)!
+   - ACA Dapr components use ARM/Bicep/ACA YAML (`componentType`, `version`, `metadata`, `secrets`, `secretRef`, `scopes`) - **never** Kubernetes `apiVersion: dapr.io/v1alpha1` (`DACA-001`) or `secretKeyRef` (`DACA-002`)!
    - Prefer User-Assigned Managed Identity (`azureClientId`) over connection strings.
    - Set `minReplicas: 1` for apps using Workflows, Actors, or Jobs (`DACA-003`).
 3. **AWS EKS & ECS Fargate**:

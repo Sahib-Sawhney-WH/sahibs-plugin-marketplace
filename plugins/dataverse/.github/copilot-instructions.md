@@ -1,4 +1,4 @@
-# GitHub Copilot Instructions — Microsoft Dataverse & Power Platform
+# GitHub Copilot Instructions - Microsoft Dataverse & Power Platform
 
 Follow [`AGENTS.md`](../AGENTS.md) and [`rules/AGENTS.md`](../rules/AGENTS.md), and consult the skills under [`skills/`](../skills/) when assisting with Microsoft Dataverse, Dynamics 365, or Power Platform:
 

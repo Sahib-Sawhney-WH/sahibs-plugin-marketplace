@@ -3,7 +3,7 @@ description: "Extract states, events, and guards into a Mermaid statechart and c
 argument-hint: "<module_or_flow>"
 ---
 
-# `/apex:statechart` — State Machine & Invariant Analyzer
+# `/apex:statechart` - State Machine & Invariant Analyzer
 
 Audit stateful workflows, UIs, protocols, or retry loops (`skills/apex-verify-and-prove/SKILL.md`):
 

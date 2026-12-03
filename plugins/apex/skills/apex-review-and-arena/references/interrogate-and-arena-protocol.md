@@ -20,7 +20,7 @@ git branch -D apex-arena-1 apex-arena-2
 ```markdown
 ### Arena Synthesis
 - **Rubric**: <3-6 graded criteria>
-- **Winner Base**: Candidate <K> — <why its boundary/types won>
+- **Winner Base**: Candidate <K> - <why its boundary/types won>
 - **Grafted Improvements**: <specific test/edge-handling ported from Candidate M>
 - **Rejected Approaches**: <what lost and why>
 - **Verification**: `<proof command>` -> `exit 0`
@@ -33,6 +33,6 @@ git branch -D apex-arena-1 apex-arena-2
 ### Interrogate Verdict
 - **Intent Tested**: <1-sentence contract>
 - **Verified Breaks**:
-  1. `<title>` — Repro: `<command>` -> Actual: `<output>` vs Expected: `<expected>`
+  1. `<title>` - Repro: `<command>` -> Actual: `<output>` vs Expected: `<expected>`
 - **Dropped Unproven Claims**: `<count>` (style/speculative items without failing execution proof)
 ```

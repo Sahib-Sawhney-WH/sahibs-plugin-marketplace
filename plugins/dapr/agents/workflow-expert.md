@@ -22,7 +22,7 @@ Orchestrator functions replay from history from line 1 at every checkpoint. Insi
 
 1. **Python (`"dapr[workflow]>=1.19.0"`)**:
    - Import `when_all` and `when_any` from `dapr.ext.workflow` (`results = yield when_all(tasks)`, NOT `ctx.when_all`).
-   - `WorkflowRuntime().start()` and `DaprWorkflowClient` in `dapr.ext.workflow` are **synchronous** (`with DaprWorkflowClient() as wf_client: wf_client.schedule_new_workflow(...)`)—do not `await` them directly unless running in `asyncio.to_thread(...)` or using `dapr.clients.aio.DaprClient` workflow APIs.
+   - `WorkflowRuntime().start()` and `DaprWorkflowClient` in `dapr.ext.workflow` are **synchronous** (`with DaprWorkflowClient() as wf_client: wf_client.schedule_new_workflow(...)`) - do not `await` them directly unless running in `asyncio.to_thread(...)` or using `dapr.clients.aio.DaprClient` workflow APIs.
 2. **Human-in-the-Loop Timeout Race**:
    - Always race `ctx.wait_for_external_event("approval")` against `ctx.create_timer(timedelta(hours=24))` via `when_any` so workflows never hang forever.
 3. **Zero-Downtime Versioning (Dapr 1.19+)**:

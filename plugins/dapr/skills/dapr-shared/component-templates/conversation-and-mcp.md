@@ -132,7 +132,7 @@ spec:
       value: "<USER_ASSIGNED_MI_CLIENT_ID>"
 ```
 
-### AWS Bedrock (`conversation.aws.bedrock`) — Keyless EKS Pod Identity / IRSA / ECS Task Role
+### AWS Bedrock (`conversation.aws.bedrock`) - Keyless EKS Pod Identity / IRSA / ECS Task Role
 ```yaml
 apiVersion: dapr.io/v1alpha1
 kind: Component

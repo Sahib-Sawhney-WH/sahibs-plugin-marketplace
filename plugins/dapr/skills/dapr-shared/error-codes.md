@@ -28,7 +28,7 @@ Lookup table of official `daprd` error codes returned across HTTP/gRPC responses
 | `ERR_ACTOR_INSTANCE_MISSING` | Actor ID missing or deactivated | Verify actor URL `/v1.0/actors/{actorType}/{actorId}/method/{methodName}`. |
 | `ERR_ACTOR_INVOKE_METHOD` | Target actor method failed or wrong signature | Inspect target app logs and registered actor type/method names. |
 | `ERR_ACTOR_STATE_GET` / `ERR_ACTOR_STATE_TRANSACT_SAVE` | State store error or ETag conflict | Verify state store supports transactional operations (`state.postgresql`, `state.redis`, `state.azure.cosmosdb`). |
-| `ERR_ACTOR_REMINDER_CREATE` / `GET` / `DELETE` | Scheduler or actor state store failure | In Dapr 1.15+, actor reminders use the **Scheduler** control-plane service—verify `dapr-scheduler` pods/container. |
+| `ERR_ACTOR_REMINDER_CREATE` / `GET` / `DELETE` | Scheduler or actor state store failure | In Dapr 1.15+, actor reminders use the **Scheduler** control-plane service - verify `dapr-scheduler` pods/container. |
 | `ERR_ACTOR_DRAIN_ONGOING` / `ERR_ACTOR_PLACED_ELSEWHERE` | Placement table rebalancing during rollout | Transient during pod scale/rollout; configure `kind: Resiliency` actor retries. |
 | `ERR_ACTOR_NO_HOST` | No healthy pod registered for actor type | Verify app exposes `GET /dapr/config` (or SDK actor registration) on `dapr.io/app-port`. |
 

@@ -20,4 +20,4 @@
 
 For enterprise BI (>100K rows, historical joins across D365 Finance & Operations + Dataverse + external data):
 1. Link your Dataverse environment to a **Microsoft Fabric Workspace** in the same Azure region (zero data movement shortcuts!).
-2. Dataverse maintains live **OneLake Delta tables** automatically—Power BI **Direct Lake** queries OneLake directly with zero impact on Dataverse operational SQL or the 6,000-request Service Protection API quota!
+2. Dataverse maintains live **OneLake Delta tables** automatically - Power BI **Direct Lake** queries OneLake directly with zero impact on Dataverse operational SQL or the 6,000-request Service Protection API quota!

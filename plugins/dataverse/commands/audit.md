@@ -3,7 +3,7 @@ description: "Audit Dataverse Python/C#/TS code, OData queries, C# IPlugin class
 argument-hint: "[path]"
 ---
 
-# `/dataverse:audit` — Full Dataverse Code, Plug-in & Solution Audit
+# `/dataverse:audit` - Full Dataverse Code, Plug-in & Solution Audit
 
 Run automated static validators and expert code review across a Dataverse / Dynamics 365 / Power Platform codebase (`skills/dataverse-review-and-validate/SKILL.md`).
 

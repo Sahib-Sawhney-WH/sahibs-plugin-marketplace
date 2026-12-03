@@ -1,37 +1,49 @@
-# Adaptive Triage Matrix, Proof Artifact Schema & Review Rubrics
+# Adaptive Triage Matrix, 3-Gear Autonomy, Proof Schema & Review Rubrics
 
-## 1. Adaptive Complexity Triage Matrix
+## 1. Adaptive Complexity Triage Matrix (`adaptive` Default Gear)
 
 | Dimension | Tier 0: `SURGICAL` | Tier 1: `TACTICAL` | Tier 2: `ARCHITECTURAL` |
 | :--- | :--- | :--- | :--- |
-| **Typical Size** | `<30 LOC`, 1–2 files | `30–250 LOC`, 2–6 files | `>250 LOC`, 6+ files, or cross-service |
+| **Typical Size** | `<30 LOC`, 1-2 files | `30-250 LOC`, 2-6 files | `>250 LOC`, 6+ files, or cross-service |
 | **Ambiguity** | Clear, single interpretation | Minor implementation choices | Product/UX trade-offs, new API/schema/state machine |
-| **Upfront Gate** | None — execute directly | 3-bullet **Inline Contract** | **Socratic Spec + Bite-Sized Plan + User Sign-Off** |
+| **Upfront Gate (`adaptive`)** | None - execute directly | 3-bullet **Inline Contract** | **Socratic Spec + Bite-Sized Plan + User Sign-Off** |
+| **Upfront Gate (`autopilot`)** | None - execute directly | Falsifiable Exit Predicate + `.apex/decisions.tsv` | `scout` + internal `spec-challenger` + `.apex/decisions.tsv` (zero human block unless Hard Gate) |
+| **Upfront Gate (`collaborative`)** | None - execute directly | Concise Spec + User Sign-Off | Full Spec + Plan + User Sign-Off |
 | **Subagents** | Direct in main context | Optional `scout` + 1-pass review | `scout` -> `slice-builder`(s) -> `spec-auditor` + `adversarial-judge` |
-| **Worktree** | Current checkout | Current checkout | Current checkout (or `--worktree` for `/apex:arena`) |
+| **Worktree** | Current checkout | Current checkout | Current checkout (or opt-in `.apex/worktrees/` for disjoint parallel/arena runs) |
 | **Exit Gate** | Proof command + zero-slop diff | Proof command + `lean_diff_check.py` | `verify_evidence.py` + `lean_diff_check.py` + 2-stage review |
 
 ---
 
-## 2. Canonical Proof Block (Required Before Declaring Completion)
+## 2. The 4 Hard Gates (Only Valid Reasons to Pause Mid-Execution or in `autopilot`)
+
+1. **Destructive / Irreversible Action**: Dropping tables/data, `git reset --hard` over user work, `git push --force`, or deleting untracked user files.
+2. **Security / Credential Boundary**: Secret rotation, authz relaxation, production keys, or opening public network/firewall surfaces.
+3. **Unapproved Shared Side Effect**: Pushing to a shared remote, publishing packages, merging PRs, messaging external channels, or deploying to shared environments.
+4. **3-Pivot Dead-End (`Attack the Premise`)**: Three distinct root-cause/architecture pivots have failed with concrete evidence and every remaining option changes core user intent.
+
+---
+
+## 3. Canonical Proof Block (Required Before Declaring Completion)
 
 ```markdown
 ### Verification Proof
-- **Commands Executed**: `<exact command(s)>` -> `exit 0` (`<N> passed`, `0 skipped/vacuous`)
-- **Runtime / Edge Check**: `<real CLI / HTTP / state transition verified>`
+- **Commands Executed**: `<exact command(s)>` -> `exit 0` (`<N> passed`, `0 vacuous`)
+- **Runtime / Edge Check**: `<real CLI / HTTP / state transition / 7-question benchmark verified>`
+- **Decision Trail**: `<.apex/decisions.tsv summary or key rulings>`
 - **Diff Footprint**: `+<added> / -<removed>` across `<F>` files (`lean_diff_check.py`: 0 critical, 0 warnings)
 ```
 
 ---
 
-## 3. Two-Stage Independent Review Rubric
+## 4. Two-Stage Independent Review Rubric
 
-### Stage A — `spec-auditor` (Did We Build the Right Thing?)
+### Stage A - `spec-auditor` (Did We Build the Right Thing?)
 1. Every explicit requirement and acceptance criterion from the prompt/spec is implemented and tested.
 2. Zero unrequested features, config knobs, or speculative abstractions crept into the diff.
 3. Backward-compatibility and error contracts match what callers expect.
 
-### Stage B — `adversarial-judge` (Is It Sound, Safe, and Lean?)
+### Stage B - `adversarial-judge` (Is It Sound, Safe, and Lean?)
 1. **State & Failure Invariants**: Timeouts, retries, empty inputs, concurrent races, partial failures, and rollback paths behave deterministically.
 2. **Security Boundaries**: Authz, path containment, secret handling, injection/SSRF surfaces checked.
 3. **Subtract-Before-Add**: Can any new helper, class, flag, or 30% of added lines be deleted while preserving clarity and behavior?

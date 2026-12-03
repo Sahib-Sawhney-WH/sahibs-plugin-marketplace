@@ -18,7 +18,7 @@ Never mount GCP Service Account JSON key files into pods!
    kubectl annotate serviceaccount orders-ksa -n production \
      iam.gke.io/gcp-service-account=orders-gsa@my-project.iam.gserviceaccount.com
    ```
-3. Set `serviceAccountName: orders-ksa` on your `Deployment`—both your app and the injected `daprd` sidecar automatically authenticate via the GKE metadata server!
+3. Set `serviceAccountName: orders-ksa` on your `Deployment` - both your app and the injected `daprd` sidecar automatically authenticate via the GKE metadata server!
 
 ### 2. GKE Autopilot Specifics
 - GKE Autopilot enforces explicit CPU and memory requests on **every** container (including injected sidecars!). Always set `dapr.io/sidecar-cpu-request`, `dapr.io/sidecar-memory-request`, `dapr.io/sidecar-cpu-limit`, and `dapr.io/sidecar-memory-limit` annotations on pods.
@@ -27,7 +27,7 @@ Never mount GCP Service Account JSON key files into pods!
 
 ---
 
-## Option 2: Google Cloud Run — Multi-Container Serverless Sidecar (No Kubernetes!)
+## Option 2: Google Cloud Run - Multi-Container Serverless Sidecar (No Kubernetes!)
 
 Cloud Run natively supports multi-container services where an ingress app container and a `daprd` sidecar container share `localhost`!
 
@@ -35,7 +35,7 @@ Cloud Run natively supports multi-container services where an ingress app contai
 1. **Startup Dependency**: Declare `run.googleapis.com/container-dependencies: '{"orders-api":["daprd"]}'` and configure a `startupProbe` on `daprd` hitting `GET /v1.0/healthz/outbound` on port `3500` so Cloud Run waits for Dapr components to initialize before routing traffic to `orders-api`!
 2. **Scale-to-Zero vs Background Workloads**:
    - Stateless HTTP APIs + Cloud Pub/Sub Push/Output + Firestore + Secret Manager scale to zero (`minScale: "0"`) cleanly!
-   - Do **not** use `minScale: "0"` for Dapr Workflows, Virtual Actors, Jobs, or streaming pull subscribers—Cloud Run throttles CPU to zero outside active HTTP requests unless CPU-always-allocated (`run.googleapis.com/cpu-throttling: "false"`) and `minScale: "1"` (plus external `placement`/`scheduler`) are configured. For heavy Workflow/Agent workloads on GCP, prefer **GKE Autopilot**.
+   - Do **not** use `minScale: "0"` for Dapr Workflows, Virtual Actors, Jobs, or streaming pull subscribers - Cloud Run throttles CPU to zero outside active HTTP requests unless CPU-always-allocated (`run.googleapis.com/cpu-throttling: "false"`) and `minScale: "1"` (plus external `placement`/`scheduler`) are configured. For heavy Workflow/Agent workloads on GCP, prefer **GKE Autopilot**.
 
 ### Cloud Run Service YAML (`cloudrun-dapr.yaml`)
 Deploy with `gcloud run services replace cloudrun-dapr.yaml`:

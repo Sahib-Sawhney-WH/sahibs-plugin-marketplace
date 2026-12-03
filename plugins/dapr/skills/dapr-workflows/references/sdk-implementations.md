@@ -113,7 +113,7 @@ async def purge_workflow(instance_id: str):
     purged = await asyncio.to_thread(app.state.wf_client.purge_workflow, instance_id)
     return {"instance_id": instance_id, "purged": purged}
 ```
-*(Note: `DaprWorkflowClient` methods in Python are synchronous blocking gRPC calls—always wrap them in `asyncio.to_thread(...)` inside `async def` FastAPI handlers so you do not block the event loop!)*
+*(Note: `DaprWorkflowClient` methods in Python are synchronous blocking gRPC calls - always wrap them in `asyncio.to_thread(...)` inside `async def` FastAPI handlers so you do not block the event loop!)*
 
 ---
 

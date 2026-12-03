@@ -1,4 +1,4 @@
-# GitHub Copilot Instructions — Open-Source Dapr & Dapr Agents
+# GitHub Copilot Instructions - Open-Source Dapr & Dapr Agents
 
 Follow the rules in [`AGENTS.md`](../AGENTS.md) and [`rules/AGENTS.md`](../rules/AGENTS.md), and consult the progressive-disclosure skills under [`skills/`](../skills/) when assisting with Dapr or Dapr Agents:
 

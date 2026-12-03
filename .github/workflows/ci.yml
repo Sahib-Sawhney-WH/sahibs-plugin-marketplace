@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   validate:
-    name: Validate Marketplace (Apex v1.0, Dapr v3.2 & Dataverse v2.0 — ${{ matrix.os }})
+    name: Validate Marketplace (Apex v1.1, Dapr v3.2 & Dataverse v2.0 - ${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -41,9 +41,10 @@ jobs:
           node plugins/dapr/scripts/validate-plugin.mjs
           node plugins/dataverse/scripts/validate-plugin.mjs
 
-      - name: Run Apex CLI validator & model-router self-tests
+      - name: Run Apex CLI validator, decision logger & model-router self-tests
         run: |
           python plugins/apex/scripts/configure_models.py --self-test
+          python plugins/apex/skills/apex-execute-and-tdd/scripts/log_decision.py --self-test
           python plugins/apex/skills/apex-lean-and-unslop/scripts/lean_diff_check.py --self-test
           python plugins/apex/skills/apex-verify-and-prove/scripts/verify_evidence.py --self-test
           python plugins/apex/skills/apex-spec-and-plan/scripts/validate_plan.py --self-test

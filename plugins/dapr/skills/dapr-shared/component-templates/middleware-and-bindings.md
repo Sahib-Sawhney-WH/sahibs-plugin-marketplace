@@ -200,7 +200,7 @@ spec:
 scopes:
   - billing-service
 ---
-# AWS S3 (EKS Pod Identity / IRSA — omit static keys)
+# AWS S3 (EKS Pod Identity / IRSA - omit static keys)
 apiVersion: dapr.io/v1alpha1
 kind: Component
 metadata:

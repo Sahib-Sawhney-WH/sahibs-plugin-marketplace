@@ -107,7 +107,7 @@ pac modelbuilder build --outdirectory ./Models --namespace Contoso.Dataverse.Mod
 ---
 
 ## References
-- [references/auth-patterns.md](./references/auth-patterns.md) — Keyless Managed Identity, Application Users, Client Certificates, `CallerObjectId` impersonation
-- [references/crud-examples.md](./references/crud-examples.md) — v1.x CRUD, `@odata.bind` lookups, Alternate Key `Upsert`, `CreateMultiple`, `$batch` transactions
-- [references/error-handling.md](./references/error-handling.md) — `HttpError`, `429 Retry-After` backoff, `x-ms-dop-hint`, and Service Protection limits
+- [references/auth-patterns.md](./references/auth-patterns.md) - Keyless Managed Identity, Application Users, Client Certificates, `CallerObjectId` impersonation
+- [references/crud-examples.md](./references/crud-examples.md) - v1.x CRUD, `@odata.bind` lookups, Alternate Key `Upsert`, `CreateMultiple`, `$batch` transactions
+- [references/error-handling.md](./references/error-handling.md) - `HttpError`, `429 Retry-After` backoff, `x-ms-dop-hint`, and Service Protection limits
 - [../dataverse-shared/versions-and-limits.md](../dataverse-shared/versions-and-limits.md) & [../dataverse-shared/error-codes.md](../dataverse-shared/error-codes.md)

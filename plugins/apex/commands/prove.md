@@ -3,7 +3,7 @@ description: "Execute concrete runtime verification commands, block vacuous 0-te
 argument-hint: "[command_or_feature]"
 ---
 
-# `/apex:prove` — Hard Runtime Verification Gate
+# `/apex:prove` - Hard Runtime Verification Gate
 
 Prove work is genuinely complete (`skills/apex-verify-and-prove/SKILL.md`):
 

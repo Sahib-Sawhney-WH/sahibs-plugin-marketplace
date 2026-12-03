@@ -4,7 +4,7 @@
 
 **100% Open-Source CNCF Dapr (`v1.19+`) & Dapr Agents (`v1.x`)** plugin for **Claude Code, Google Antigravity, Cursor, Gemini CLI, OpenAI Codex, GitHub Copilot, Windsurf, Cline, and OpenCode**.
 
-Covers polyglot microservices (**Python, .NET, TypeScript, Go, Java** + **Testcontainers**), deterministic & **Multi-Application Dapr Workflows**, durable **Dapr Agents** (including **`ClaudeAgentExecutor`**, **Durable Deep Agents**, and **Drasi**), **Model Context Protocol (`MCPServer` & `dapr-mcp-server`)**, **HTTP Middleware**, **Pluggable gRPC Components**, **Real-Time `PostToolUse` YAML + AST Code Guardrails**, **OpenTelemetry/Prometheus SRE Alerts**, **`docs.dapr.io` SVG/PNG Architecture Diagrams**, and keyless deployments to **Kubernetes (Helm HA), Azure Container Apps, AKS, AWS EKS, AWS ECS Fargate, GCP GKE, Google Cloud Run, and Docker Compose**—with zero proprietary vendor lock-in.
+Covers polyglot microservices (**Python, .NET, TypeScript, Go, Java** + **Testcontainers**), deterministic & **Multi-Application Dapr Workflows**, durable **Dapr Agents** (including **`ClaudeAgentExecutor`**, **Durable Deep Agents**, and **Drasi**), **Model Context Protocol (`MCPServer` & `dapr-mcp-server`)**, **HTTP Middleware**, **Pluggable gRPC Components**, **Real-Time `PostToolUse` YAML + AST Code Guardrails**, **OpenTelemetry/Prometheus SRE Alerts**, **`docs.dapr.io` SVG/PNG Architecture Diagrams**, and keyless deployments to **Kubernetes (Helm HA), Azure Container Apps, AKS, AWS EKS, AWS ECS Fargate, GCP GKE, Google Cloud Run, and Docker Compose** - with zero proprietary vendor lock-in.
 
 ---
 
@@ -71,13 +71,13 @@ npx skills add Sahib-Sawhney-WH/sahibs-plugin-marketplace/plugins/dapr
 
 ### 4. Real-Time `PostToolUse` Guardrail Hook (`hooks/`)
 
-- **`hooks/hooks.json` + `hooks/post-edit-guardrail.mjs`** — Automatically runs after `Write`, `Edit`, and `MultiEdit` in Claude Code. Non-Dapr files fast-exit in `<5ms`; edited Dapr YAML/JSON manifests run `validate_dapr.py` and edited Dapr/Workflow/Agent code runs `validate_dapr_code.py`, injecting immediate `additionalContext` fixes whenever a schema, security, or replay-determinism issue is introduced.
+- **`hooks/hooks.json` + `hooks/post-edit-guardrail.mjs`** - Automatically runs after `Write`, `Edit`, and `MultiEdit` in Claude Code. Non-Dapr files fast-exit in `<5ms`; edited Dapr YAML/JSON manifests run `validate_dapr.py` and edited Dapr/Workflow/Agent code runs `validate_dapr_code.py`, injecting immediate `additionalContext` fixes whenever a schema, security, or replay-determinism issue is introduced.
 
 ### 5. Utility & Cloud Verification Scripts (`scripts/`)
 
-- `scripts/validate-plugin.mjs` — Validates cross-agent manifests, version parity, `agentskills.io` frontmatter, description budget, commands/agents/hooks schemas, relative links, and open-source purity.
-- `scripts/dependency-analyzer.py` — Cross-file component `scopes:`, `auth.secretStore`, and cycle analyzer.
-- `scripts/check-azure-auth.py`, `scripts/check-aws-auth.py`, `scripts/check-gcp-auth.py` — Pre-deployment cloud CLI & IAM readiness validators.
+- `scripts/validate-plugin.mjs` - Validates cross-agent manifests, version parity, `agentskills.io` frontmatter, description budget, commands/agents/hooks schemas, relative links, and open-source purity.
+- `scripts/dependency-analyzer.py` - Cross-file component `scopes:`, `auth.secretStore`, and cycle analyzer.
+- `scripts/check-azure-auth.py`, `scripts/check-aws-auth.py`, `scripts/check-gcp-auth.py` - Pre-deployment cloud CLI & IAM readiness validators.
 
 ---
 

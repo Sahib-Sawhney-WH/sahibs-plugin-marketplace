@@ -3,7 +3,7 @@ description: "Uncover why code or thresholds were designed a specific way from g
 argument-hint: "<symbol_or_file>"
 ---
 
-# `/apex:why` — Git & Design Rationale Archaeology
+# `/apex:why` - Git & Design Rationale Archaeology
 
 Answer *"why is X built this way?"* from the historical record (`skills/apex-understand-and-codify/SKILL.md`):
 

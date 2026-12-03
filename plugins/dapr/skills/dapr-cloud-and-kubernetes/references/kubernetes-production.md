@@ -132,7 +132,7 @@ Derived from `dapr/dapr-agents/examples/04-multi-agent-workflow-k8s`:
    - `agent-workflow` (`state.postgresql` v2 or `state.redis` with `actorStateStore: "true"`)
    - `agent-registry` (`state.postgresql` or `state.redis` with **`keyPrefix: none`** and `actorStateStore: "false"`)
    - `agent-pubsub` (`pubsub.redis`, `pubsub.kafka`, etc.)
-   - `llm-provider` (`conversation.*` using `secretKeyRef`—never `envRef`, which is disabled in Kubernetes!)
+   - `llm-provider` (`conversation.*` using `secretKeyRef` - never `envRef`, which is disabled in Kubernetes!)
 3. Expose only the Coordinator via a Kubernetes `Service` / `Ingress` / `Gateway`; specialists communicate internally via Dapr child workflows and `agent-pubsub` over mTLS!
 
 ---

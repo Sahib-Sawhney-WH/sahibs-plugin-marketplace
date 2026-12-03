@@ -77,7 +77,7 @@ Content-Type: application/json
 
 ## 4. High-Throughput Bulk Operations (`CreateMultiple` / `UpdateMultiple` / `UpsertMultiple`)
 
-Prefer `CreateMultiple` / `UpdateMultiple` / `UpsertMultiple` (100–500 rows per request) over `ExecuteMultiple`—every item in `Targets` **must** include `"@odata.type": "Microsoft.Dynamics.CRM.<logical_name>"`:
+Prefer `CreateMultiple` / `UpdateMultiple` / `UpsertMultiple` (100–500 rows per request) over `ExecuteMultiple` - every item in `Targets` **must** include `"@odata.type": "Microsoft.Dynamics.CRM.<logical_name>"`:
 
 ```http
 POST /api/data/v9.2/contoso_telemetrylogs/Microsoft.Dynamics.CRM.CreateMultiple HTTP/1.1

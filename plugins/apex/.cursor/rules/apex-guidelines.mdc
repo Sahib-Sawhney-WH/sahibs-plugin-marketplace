@@ -1,12 +1,14 @@
 ---
-description: Apex Adaptive Engineering OS — adaptive spec triage, multi-model routing, root-cause debugging, hard runtime proof, and anti-slop lean code guardrails.
+description: Apex Adaptive Engineering OS - 3-gear autonomy (adaptive/autopilot/collaborative), multi-model routing, root-cause debugging, hard runtime proof, and anti-slop lean code guardrails.
 alwaysApply: true
 ---
 
 # Apex Adaptive Engineering Guardrails
 
-1. **Adaptive Triage**: Fast-track `Surgical` (`<30 LOC`, clear) edits without ceremony; state a 3-bullet Inline Contract on `Tactical` tasks; run Socratic spec & trade-off alignment before coding on `Architectural` or ambiguous requests, then execute autonomously on reversible steps. Keep work in the current checkout unless parallel `/apex:arena` worktrees are requested.
-2. **Guard Context & Route by Cognitive Role**: Delegate bulk repo tracing to fast `scout` subagents, bounded file-scoped implementation to `slice-builder`, 1:1 requirement checking to `spec-auditor`, and architecture/edge-case critique to high-reasoning `adversarial-judge` (honoring `.apex/models.json` when present).
-3. **Root-Cause First**: Never guess-and-patch. Reproduce -> trace -> test hypothesis -> fail-first regression test + minimal fix. Stop and re-evaluate architecture after 2 failed fix attempts.
+*(Note: If `.apex/models.json` sets `"activation": "on-demand"`, remain dormant on casual turns until an `/apex:*` command or Apex skill is explicitly invoked.)*
+
+1. **Adaptive Triage & Opt-In Autopilot**: In default `adaptive` mode, fast-track `Surgical` (`<30 LOC`, clear) edits without ceremony, state a 3-bullet Inline Contract on `Tactical` tasks, and run Socratic spec + trade-off alignment before coding on `Architectural` requests. When opted into `autopilot` (`/apex:autopilot`, `--auto`, or *"don't block"*), self-ground via `scout` + internal `spec-challenger`, define a falsifiable Exit Predicate, log choices to `.apex/decisions.tsv`, and pause **only** on the 4 Hard Gates (destructive ops, credentials/security, unapproved shared push/deploy, or 3-pivot dead-end). Stay in the current checkout unless parallel worktrees are needed, and never `--force` delete uncommitted worktrees.
+2. **Guard Context, Route by Role & Serialize Shared Writes**: Delegate bulk repo tracing to fast `scout` subagents, bounded implementation to `slice-builder` (parallelizing writes **only** across disjoint file sets), 1:1 requirement checking to `spec-auditor`, and architecture/edge-case critique to high-reasoning `adversarial-judge` (honoring `.apex/models.json` when present).
+3. **Root-Cause First & Pragmatic Behavioral TDD**: Never guess-and-patch. Reproduce -> trace -> test single hypothesis -> fail-first behavioral regression test (or real-surface repro when unit harnesses would only test mocks) + minimal fix. Stop and re-evaluate architecture after 2 failed fix attempts.
 4. **Subtract Before You Add**: Prefer deleting dead abstractions and tightening types over adding wrappers or flags. Never leave AI narration comments, truncation placeholders, `debugger;`, or silent `except Exception: pass` / empty `catch {}` blocks.
-5. **Prove It Works**: Never declare completion without running real verification commands and citing concrete terminal/runtime evidence (ensuring `>0` tests actually ran).
+5. **Prove It Works**: Never declare completion without running real verification commands (`verify_evidence.py`, ensuring `>0` tests ran) and vetting performance claims against the 7-Question Benchmark Checklist.

@@ -9,13 +9,13 @@ Guides installation, prerequisite verification, `dapr init` (containerized and D
 
 ## Workflow
 
-1. **Run Environment Check (Cross-Platform)** — Execute [`scripts/check_dapr_env.py`](./scripts/check_dapr_env.py) to inspect Dapr CLI, local `~/.dapr` runtime initialization, Docker/Podman containers (`dapr_redis`, `dapr_placement`, `dapr_scheduler`, `dapr_zipkin`), language runtimes, and port availability:
+1. **Run Environment Check (Cross-Platform)** - Execute [`scripts/check_dapr_env.py`](./scripts/check_dapr_env.py) to inspect Dapr CLI, local `~/.dapr` runtime initialization, Docker/Podman containers (`dapr_redis`, `dapr_placement`, `dapr_scheduler`, `dapr_zipkin`), language runtimes, and port availability:
    ```bash
    python skills/dapr-cli-and-local-dev/scripts/check_dapr_env.py
    ```
    *(Add `--json` for structured output or `--k8s` to also inspect `dapr status -k`.)*
-2. **Install or Initialize Dapr** — If missing or uninitialized, consult [`references/installation-and-slim-mode.md`](./references/installation-and-slim-mode.md) for OS-specific install commands (Windows `winget`/PowerShell, macOS Homebrew, Linux) and `dapr init` vs `dapr init --slim`.
-3. **Configure Local Multi-App Orchestration** — Consult [`references/multi-app-compose-and-aspire.md`](./references/multi-app-compose-and-aspire.md) to wire:
+2. **Install or Initialize Dapr** - If missing or uninitialized, consult [`references/installation-and-slim-mode.md`](./references/installation-and-slim-mode.md) for OS-specific install commands (Windows `winget`/PowerShell, macOS Homebrew, Linux) and `dapr init` vs `dapr init --slim`.
+3. **Configure Local Multi-App Orchestration** - Consult [`references/multi-app-compose-and-aspire.md`](./references/multi-app-compose-and-aspire.md) to wire:
    - `dapr.yaml` (`dapr run -f .`) with collision-free `appPort`, `daprHTTPPort`, `daprGRPCPort`, and `metricsPort`
    - Docker Compose sidecar networking (`network_mode: "service:<app>"`)
    - .NET Aspire AppHost (`CommunityToolkit.Aspire.Hosting.Dapr`)
@@ -34,7 +34,7 @@ Guides installation, prerequisite verification, `dapr init` (containerized and D
 
 ## References
 
-- [`references/installation-and-slim-mode.md`](./references/installation-and-slim-mode.md) — Windows, macOS, Linux CLI installation, Podman, and `--slim` mode without Docker.
-- [`references/multi-app-compose-and-aspire.md`](./references/multi-app-compose-and-aspire.md) — `dapr.yaml` reference, Docker Compose sidecar pattern, and .NET Aspire wiring.
-- [`../dapr-shared/dapr-versions.md`](../dapr-shared/dapr-versions.md) — Recommended Dapr 1.19+ CLI and SDK versions.
-- [`../dapr-shared/error-codes.md`](../dapr-shared/error-codes.md) — Official `daprd` error codes and troubleshooting lookup.
+- [`references/installation-and-slim-mode.md`](./references/installation-and-slim-mode.md) - Windows, macOS, Linux CLI installation, Podman, and `--slim` mode without Docker.
+- [`references/multi-app-compose-and-aspire.md`](./references/multi-app-compose-and-aspire.md) - `dapr.yaml` reference, Docker Compose sidecar pattern, and .NET Aspire wiring.
+- [`../dapr-shared/dapr-versions.md`](../dapr-shared/dapr-versions.md) - Recommended Dapr 1.19+ CLI and SDK versions.
+- [`../dapr-shared/error-codes.md`](../dapr-shared/error-codes.md) - Official `daprd` error codes and troubleshooting lookup.

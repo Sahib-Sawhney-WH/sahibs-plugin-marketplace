@@ -3,8 +3,8 @@
 Follow these production invariants whenever writing, querying, modeling, packaging, or reviewing Microsoft Dataverse, Dynamics 365, or Power Platform workloads. Load specialized `dataverse-*` skills on demand for templates, scripts, and deep reference patterns.
 
 ## 1. Authentication, Entra Scopes & Keyless Identity
-- **OAuth Scope**: The Entra ID token scope is **always** `https://<org>.crm.dynamics.com/.default` (root environment URL). **Never** append `/api/data/v9.2/.default`—that fails at runtime with `AADSTS500011`.
-- **Keyless First**: Prefer `DefaultAzureCredential` / `ManagedIdentityCredential` in Python and `Microsoft.PowerPlatform.Dataverse.Client.AzAuth` (`ServiceClient`) in .NET, mapped as an **Application User** in Power Platform Admin Center with a least-privilege Security Role. For outbound Azure calls from C# plug-ins, use **Managed Identity Federated Identity Credentials (`pac managed-identity`)**—never store secrets in unsecure plug-in config!
+- **OAuth Scope**: The Entra ID token scope is **always** `https://<org>.crm.dynamics.com/.default` (root environment URL). **Never** append `/api/data/v9.2/.default` - that fails at runtime with `AADSTS500011`.
+- **Keyless First**: Prefer `DefaultAzureCredential` / `ManagedIdentityCredential` in Python and `Microsoft.PowerPlatform.Dataverse.Client.AzAuth` (`ServiceClient`) in .NET, mapped as an **Application User** in Power Platform Admin Center with a least-privilege Security Role. For outbound Azure calls from C# plug-ins, use **Managed Identity Federated Identity Credentials (`pac managed-identity`)** - never store secrets in unsecure plug-in config!
 - **Impersonation**: When acting on behalf of a user from a service principal, pass `CallerObjectId: <entra-object-id>` (preferred) or `MSCRMCallerID: <systemuserid>` header rather than sharing user credentials.
 
 ## 2. SDK & Web API v9.2 Correctness
@@ -28,10 +28,10 @@ Follow these production invariants whenever writing, querying, modeling, packagi
 - **Incremental Sync**: Use **Dataverse Change Tracking** (`Prefer: odata.track-changes` + `@odata.deltaLink` token) instead of polling `modifiedon >= ...` timestamps.
 
 ## 4. Server-Side C# `IPlugin` & Custom API Rules
-- **Stateless Singleton**: Dataverse caches and shares `IPlugin` instances across concurrent threads and users. **Never** store `IOrganizationService`, `IPluginExecutionContext`, or per-request variables in class fields—use `private readonly` fields only for constructor configuration!
+- **Stateless Singleton**: Dataverse caches and shares `IPlugin` instances across concurrent threads and users. **Never** store `IOrganizationService`, `IPluginExecutionContext`, or per-request variables in class fields - use `private readonly` fields only for constructor configuration!
 - **Pipeline Stages & Loop Guards**: Use `PreValidation` (10) for fast rejections outside SQL transactions, `PreOperation` (20) to mutate `Target` attributes before SQL save (never call `service.Update(target)` in PreOperation!), and `PostOperation` (40) for related-entity cascades or async integration. Always guard self-triggering updates with `context.Depth` / attribute-change checks.
 - **2-Minute Sandbox**: Synchronous plug-ins hold SQL locks; enforce `<=15s` timeouts on outbound HTTP or offload external events to **Async PostOperation** / **Azure Service Bus `ServiceEndpoint`**. Throw `InvalidPluginExecutionException` for clean user/API error messages.
 
 ## 5. ALM (`pac` CLI), PCF & Model-Driven Client Scripts
 - **Solutions & Publishers**: Always develop inside an unmanaged solution with a custom publisher prefix (`contoso_`, **never** `new_`). Unpack into Git with `pac solution unpack --packagetype Both` and deploy **Managed** solutions to QA/UAT/Prod using Deployment Settings JSON (Connection References + Azure Key Vault-backed Environment Variables, never plaintext secret `<defaultvalue>`s).
-- **PCF & Client Scripts**: Build modern PCF controls as **Virtual controls** (`control-type="virtual"`) sharing host `React` (`16.14.0`) + `Fluent` (`9.46.2`) platform libraries. In model-driven JavaScript/TypeScript, always pass `executionContext` (`executionContext.getFormContext()`) and use async `Xrm.WebApi`—never removed `Xrm.Page` or synchronous `XMLHttpRequest`.
+- **PCF & Client Scripts**: Build modern PCF controls as **Virtual controls** (`control-type="virtual"`) sharing host `React` (`16.14.0`) + `Fluent` (`9.46.2`) platform libraries. In model-driven JavaScript/TypeScript, always pass `executionContext` (`executionContext.getFormContext()`) and use async `Xrm.WebApi` - never removed `Xrm.Page` or synchronous `XMLHttpRequest`.

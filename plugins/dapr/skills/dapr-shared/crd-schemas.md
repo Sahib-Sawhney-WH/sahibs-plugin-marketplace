@@ -295,4 +295,4 @@ scopes:
   - orders-api
   - billing-worker
 ```
-*(When secrets are needed instead of Managed Identity, define `secrets: [{ name: conn, keyVaultUrl: ..., identity: ... }]` and reference via `secretRef: conn` in `metadata`—note `secretRef` string, NOT `secretKeyRef` object!)*
+*(When secrets are needed instead of Managed Identity, define `secrets: [{ name: conn, keyVaultUrl: ..., identity: ... }]` and reference via `secretRef: conn` in `metadata` - note `secretRef` string, NOT `secretKeyRef` object!)*

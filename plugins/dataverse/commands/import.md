@@ -3,7 +3,7 @@ description: "Bulk import CSV or JSON data into Dataverse using Alternate Key Up
 argument-hint: "<table_name> <file_path>"
 ---
 
-# `/dataverse:import` — High-Throughput Idempotent Data Import
+# `/dataverse:import` - High-Throughput Idempotent Data Import
 
 Import CSV or JSON records safely into a Dataverse table (`skills/dataverse-sdk/references/crud-examples.md`).
 

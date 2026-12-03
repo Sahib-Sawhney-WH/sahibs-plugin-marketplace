@@ -298,7 +298,7 @@ def main() -> None:
         warn = [f for f in validator.findings if f.severity == "WARNING"]
         print(f"# Dataverse XML/ALM Validation Report\n\nFound: {len(crit)} critical, {len(warn)} warnings\n")
         for f in validator.findings:
-            print(f"- [{f.code}] ({f.severity}) `{f.location}` — {f.message}\n  Why: {f.why}\n  Fix: {f.fix}")
+            print(f"- [{f.code}] ({f.severity}) `{f.location}` - {f.message}\n  Why: {f.why}\n  Fix: {f.fix}")
     sys.exit(0 if passed else 1)
 
 

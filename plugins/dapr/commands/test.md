@@ -2,7 +2,7 @@
 description: "Scaffold and run unit, Testcontainers integration, workflow determinism, and manifest validation tests for Dapr applications"
 ---
 
-# `/dapr:test` — Dapr Test Runner & Scaffolding
+# `/dapr:test` - Dapr Test Runner & Scaffolding
 
 Scaffold or execute fast unit tests, Testcontainers / Dapr sidecar integration tests, workflow replay tests, and static manifest checks.
 

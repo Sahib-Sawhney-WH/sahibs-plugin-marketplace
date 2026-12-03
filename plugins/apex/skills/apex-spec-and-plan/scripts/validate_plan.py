@@ -160,7 +160,7 @@ def main() -> None:
         print(json.dumps({"passed": passed, "findings": [asdict(f) for f in findings]}, indent=2))
     else:
         for f in findings:
-            print(f"- [{f.code}] ({f.severity}) `{f.location}` — {f.message}\n  Fix: {f.fix}")
+            print(f"- [{f.code}] ({f.severity}) `{f.location}` - {f.message}\n  Fix: {f.fix}")
         if not findings:
             print(f"PASS  {target} is concrete, file-scoped, and verifiable.")
     sys.exit(0 if passed else 1)

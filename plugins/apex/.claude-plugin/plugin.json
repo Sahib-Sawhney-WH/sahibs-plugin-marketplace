@@ -1,8 +1,8 @@
 {
   "name": "apex",
-  "displayName": "Apex — Adaptive Engineering OS (Spec Alignment + Multi-Model Rigor + Lean Code)",
-  "version": "1.0.0",
-  "description": "Synthesizes upfront Socratic spec discovery & root-cause discipline with adaptive playbooks, cognitive multi-model routing (Scout/Builder/Judge/Arena), hard runtime proof gates, statechart analysis, and automated anti-slop diff checks. Includes 10 skills, 14 /apex:* commands, 6 subagents, and live hooks.",
+  "displayName": "Apex - Adaptive Engineering OS (Spec Alignment + Autopilot + Multi-Model Rigor + Lean Code)",
+  "version": "1.1.0",
+  "description": "Synthesizes Socratic spec discovery, domain reframing & root-cause discipline with opt-in Never-Block Autopilot (.apex/decisions.tsv), cognitive multi-model routing (Scout/Builder/Judge/Arena), hard runtime & 7-question benchmark proof gates, statechart analysis, and automated anti-slop diff checks. Includes 10 skills, 17 /apex:* commands, 6 subagents, and live hooks.",
   "author": {
     "name": "Sahib Sawhney",
     "email": "sahibsawhneyprofessional@gmail.com"
@@ -14,12 +14,12 @@
     "apex",
     "superpowers",
     "pstack",
+    "autopilot",
     "spec-driven",
     "multi-model",
     "verification",
     "tdd",
     "debugging",
-    "anti-slop",
-    "code-review"
+    "anti-slop"
   ]
 }

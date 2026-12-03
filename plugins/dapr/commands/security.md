@@ -2,7 +2,7 @@
 description: "Audit Dapr CRDs, Kubernetes/Cloud manifests, workflows, pub/sub handlers, middleware, and AI agents for security and schema bugs"
 ---
 
-# `/dapr:security` — Full Dapr Security & Best-Practice Audit
+# `/dapr:security` - Full Dapr Security & Best-Practice Audit
 
 Run a comprehensive static audit across Dapr YAML manifests and application code using `skills/dapr-review-and-validate/SKILL.md`.
 

@@ -2,7 +2,7 @@
 description: "Check Dapr CLI, local runtime containers, slim mode, Kubernetes control plane, manifest validity, and cloud CLI auth"
 ---
 
-# `/dapr:status` — Dapr Environment & Deployment Health Check
+# `/dapr:status` - Dapr Environment & Deployment Health Check
 
 Inspect local Dapr CLI/runtime health, project manifest validity, Kubernetes control-plane pods, and cloud CLI authentication.
 

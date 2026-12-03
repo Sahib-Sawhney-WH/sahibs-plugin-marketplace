@@ -27,7 +27,7 @@
 
 ---
 
-## 2. GitHub Actions Managed Solution Release Pipeline (Federated OIDC — Zero Secrets!)
+## 2. GitHub Actions Managed Solution Release Pipeline (Federated OIDC - Zero Secrets!)
 
 ```yaml
 name: Deploy Managed Solution to Production

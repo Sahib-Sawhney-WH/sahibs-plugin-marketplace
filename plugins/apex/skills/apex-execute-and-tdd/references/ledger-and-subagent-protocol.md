@@ -2,14 +2,14 @@
 
 ## 1. `.apex/ledger/<plan-slug>.md` Template
 ```markdown
-# Apex Ledger — Plan: docs/apex/plans/2026-12-02-feature.md
+# Apex Ledger - Plan: docs/apex/plans/2026-12-02-feature.md
 Initial BASE_SHA: a1b2c3d
 
 ## Rulings
-- Ruling: Use UTC ISO-8601 strings on wire — matches existing `orders.py:42` — low cost if changed.
+- Ruling: Use UTC ISO-8601 strings on wire - matches existing `orders.py:42` - low cost if changed.
 
 ## Task Log
-- [x] Task 1: Token parser (`a1b2c3d..f4e5d6c`) — Spec PASS, Judge PASS (pytest: 18 passed)
+- [x] Task 1: Token parser (`a1b2c3d..f4e5d6c`) - Spec PASS, Judge PASS (pytest: 18 passed)
 - [ ] Task 2: Refresh middleware (in progress, base `f4e5d6c`)
 ```
 
@@ -19,7 +19,7 @@ Initial BASE_SHA: a1b2c3d
 ```markdown
 Goal: <1-sentence project goal>
 Your Slice (Task <N>):
-- Files Owned: <exact file paths — do NOT edit outside these files without reporting NEEDS_CONTEXT>
+- Files Owned: <exact file paths - do NOT edit outside these files without reporting NEEDS_CONTEXT>
 - Interfaces Consumed: <signatures>
 - Interfaces Produced: <signatures>
 - Global Constraints: <verbatim constraints>

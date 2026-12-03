@@ -33,4 +33,4 @@ description: "Designs Microsoft Dataverse data models including Standard, Activi
 ---
 
 ## References
-- [references/elastic-virtual-and-security.md](./references/elastic-virtual-and-security.md) — Elastic table `partitionid` & `TTL`, Virtual Table providers, Modernized Business Units, Column-Level Security, and `POA` performance
+- [references/elastic-virtual-and-security.md](./references/elastic-virtual-and-security.md) - Elastic table `partitionid` & `TTL`, Virtual Table providers, Modernized Business Units, Column-Level Security, and `POA` performance

@@ -12,7 +12,7 @@
 
 ## 2. Tier 2 `ARCHITECTURAL` Spec Template (`docs/apex/specs/YYYY-MM-DD-<slug>.md`)
 ```markdown
-# <Feature / Change Title> — Design Spec
+# <Feature / Change Title> - Design Spec
 
 ## 1. Intent & Why
 <Problem being solved, who hits it, and observable end state.>

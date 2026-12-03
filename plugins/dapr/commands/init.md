@@ -2,7 +2,7 @@
 description: "Initialize a new Dapr 1.19+ microservice, durable workflow, actor, or AI agent project across Python, .NET, TypeScript, Go, or Java"
 ---
 
-# `/dapr:init` — Dapr Project Initializer (v1.19+)
+# `/dapr:init` - Dapr Project Initializer (v1.19+)
 
 Scaffold a production-ready, 100% open-source CNCF Dapr 1.19+ service using the `dapr-building-blocks`, `dapr-workflows`, `dapr-agents`, and `dapr-cli-and-local-dev` skills.
 

@@ -2,7 +2,7 @@
 description: "Configure and validate Dapr HTTP middleware pipelines (OAuth2, OIDC/Bearer, OPA Rego, Rate Limit, Sentinel, WASM)"
 ---
 
-# `/dapr:middleware` — HTTP Middleware & Pipeline Security
+# `/dapr:middleware` - HTTP Middleware & Pipeline Security
 
 Generate and audit Dapr `middleware.http.*` components and `Configuration` pipelines (`httpPipeline` & `appHttpPipeline`) using `skills/dapr-building-blocks/references/middleware-and-pluggable.md` and `skills/dapr-shared/component-templates/middleware-and-bindings.md`.
 

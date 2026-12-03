@@ -47,4 +47,4 @@ pac solution import --path ./out/ContosoCore_managed.zip \
 ---
 
 ## References
-- [references/github-actions-and-azure-devops.md](./references/github-actions-and-azure-devops.md) — Keyless Federated OIDC GitHub Actions & Azure DevOps YAML pipelines (`microsoft/powerplatform-actions`) and Deployment Settings JSON schema
+- [references/github-actions-and-azure-devops.md](./references/github-actions-and-azure-devops.md) - Keyless Federated OIDC GitHub Actions & Azure DevOps YAML pipelines (`microsoft/powerplatform-actions`) and Deployment Settings JSON schema

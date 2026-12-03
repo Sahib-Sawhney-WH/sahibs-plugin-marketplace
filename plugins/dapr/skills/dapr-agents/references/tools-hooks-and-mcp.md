@@ -4,10 +4,10 @@
 
 Every `@tool` runs as an **at-least-once** Dapr Workflow activity. Follow these five rules:
 1. Always validate inputs with a Pydantic `BaseModel` (`@tool(args_model=...)`) and `Field(description=...)`.
-2. Always include a clear docstring—`dapr_agents.tool` raises `ToolError` at import time if a docstring is missing!
+2. Always include a clear docstring - `dapr_agents.tool` raises `ToolError` at import time if a docstring is missing!
 3. Pass an `idempotency_key` on any mutating external call (`POST`, DB insert, `publish_event`).
-4. Bound return payload size (truncate/summarize or store large blobs in a Dapr state store and return the key—every tool output stays in workflow history and LLM context!).
-5. Guard outbound URLs against SSRF (host allowlist; block `169.254.169.254` & loopback) and file paths against traversal (`Path.resolve().is_relative_to(ROOT)`). Let transient exceptions raise so Dapr retries or reports them to the LLM—never write `except Exception: pass`!
+4. Bound return payload size (truncate/summarize or store large blobs in a Dapr state store and return the key - every tool output stays in workflow history and LLM context!).
+5. Guard outbound URLs against SSRF (host allowlist; block `169.254.169.254` & loopback) and file paths against traversal (`Path.resolve().is_relative_to(ROOT)`). Let transient exceptions raise so Dapr retries or reports them to the LLM - never write `except Exception: pass`!
 
 ```python
 import logging
@@ -67,7 +67,7 @@ lead = DurableAgent(
 Verified against `dapr_agents/hooks.py`:
 - **`before_tool_call`**: Executes in the **workflow orchestrator body** -> **MUST be deterministic** (no network/disk/random/clock calls!). Supports `Proceed()`, `Skip(result=...)`, `Mutate(payload=...)` (replaces tool args), `Deny(reason=...)`, and **`RequireApproval(...)`** (pauses workflow Durably until human responds or `timeout_seconds` expires!).
 - **`before_llm_call` / `after_llm_call`**: Execute inside the **`call_llm` activity** -> non-deterministic work (e.g. RAG retrieval) is safe because activity output is recorded! (`RequireApproval` is NOT supported on LLM hooks.)
-- **`after_tool_call`**: Reserved slot—not dispatched in current releases; do not put logic there.
+- **`after_tool_call`**: Reserved slot - not dispatched in current releases; do not put logic there.
 
 ```python
 from dapr_agents import AgentApprovalConfig, DurableAgent
@@ -99,7 +99,7 @@ agent = DurableAgent(
 
 ---
 
-## 4. Model Context Protocol (MCP) Integration — Two Open-Source Paths
+## 4. Model Context Protocol (MCP) Integration - Two Open-Source Paths
 
 ### Path A (Recommended): Zero-Config Sidecar `MCPServer` Auto-Discovery
 When `daprd` loads any `kind: MCPServer` YAML resource in `resources/` (see [`../../dapr-shared/component-templates/conversation-and-mcp.md`](../../dapr-shared/component-templates/conversation-and-mcp.md)), `DurableAgent` discovers its tools automatically via `DaprMCPClient` and runs every tool call as a durable child workflow (`dapr.internal.mcp.<server>.CallTool.<tool>`)!

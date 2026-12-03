@@ -7,9 +7,9 @@
 3. **Concurrent Requests**: `52` concurrent requests (`0x80072326`)
 
 Monitor live remaining budget on every response:
-- `x-ms-ratelimit-burst-remaining-xrm-requests` — Remaining requests in window
-- `x-ms-ratelimit-time-remaining-xrm-requests` — Remaining server execution seconds
-- **`x-ms-dop-hint`** — Recommended degree of parallelism for concurrent batch workers
+- `x-ms-ratelimit-burst-remaining-xrm-requests` - Remaining requests in window
+- `x-ms-ratelimit-time-remaining-xrm-requests` - Remaining server execution seconds
+- **`x-ms-dop-hint`** - Recommended degree of parallelism for concurrent batch workers
 
 ---
 

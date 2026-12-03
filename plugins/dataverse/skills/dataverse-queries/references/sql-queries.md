@@ -25,7 +25,7 @@ with DataverseClient("https://contoso.crm.dynamics.com", DefaultAzureCredential(
 
 ### Web API `?sql=` Limitations
 - **Read-only** (`INSERT`, `UPDATE`, `DELETE`, `DROP`, `EXEC` are rejected)
-- **Single-table only** (no `JOIN`s, CTEs, or subqueries—use OData `$expand`, FetchXML `<link-entity>`, or the TDS SQL Endpoint below when joining tables).
+- **Single-table only** (no `JOIN`s, CTEs, or subqueries - use OData `$expand`, FetchXML `<link-entity>`, or the TDS SQL Endpoint below when joining tables).
 
 ---
 

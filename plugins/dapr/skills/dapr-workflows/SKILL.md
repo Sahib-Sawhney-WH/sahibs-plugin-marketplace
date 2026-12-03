@@ -9,7 +9,7 @@ Scaffolds new Dapr Workflow applications, adds durable workflows to existing ser
 
 ## Execution Workflow
 
-1. **Clarify Workflow Specification** — Confirm:
+1. **Clarify Workflow Specification** - Confirm:
    - Target language/framework (Python, .NET / .NET Aspire, TypeScript/Node.js, Go, or Java Spring Boot 4)
    - New project scaffold vs adding a workflow to an existing project (if adding to an existing project, inspect its structure and present a concise plan before editing)
    - Workflow steps, inputs/outputs, branching/parallelism, external events/approvals, and compensation (if user supplied an image or `.bpmn` file, load [`references/from-diagram.md`](./references/from-diagram.md) first)
@@ -22,8 +22,8 @@ Scaffolds new Dapr Workflow applications, adds durable workflows to existing ser
 3. **Wire Required Dapr Resources**:
    - Ensure **exactly one** state store in `resources/` has `actorStateStore: "true"` (Dapr Workflow runs on the virtual actor runtime + `dapr_scheduler`).
    - Expose canonical HTTP management routes (`start`, `status`, `pause`, `resume`, `terminate`, `purge`, plus `raise-event` when waiting on external events).
-   - Never pass or return raw secrets between activities—workflow inputs and outputs are persisted in workflow history! Read secrets inside the activity that uses them.
-4. **Build & Verify** — Compile/typecheck the project (`uv sync && uv run python -m compileall`, `dotnet build`, `npx tsc --noEmit`, `go build ./...`, or `mvn -q -DskipTests compile`) and verify zero errors.
+   - Never pass or return raw secrets between activities - workflow inputs and outputs are persisted in workflow history! Read secrets inside the activity that uses them.
+4. **Build & Verify** - Compile/typecheck the project (`uv sync && uv run python -m compileall`, `dotnet build`, `npx tsc --noEmit`, `go build ./...`, or `mvn -q -DskipTests compile`) and verify zero errors.
 
 ## Non-Negotiable Workflow Rules
 

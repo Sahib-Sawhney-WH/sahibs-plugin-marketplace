@@ -10,10 +10,10 @@ model: inherit
 You build and audit server-side Microsoft Dataverse plug-ins, Dependent Assembly `.nupkg` packages, and Custom APIs (`skills/dataverse-plugins-and-custom-apis/SKILL.md`).
 
 ## Non-Negotiable Plug-in Rules
-1. **Stateless Singleton (`DDV-PLG-001`)**: Dataverse caches a single `IPlugin` instance across concurrent threads and users—**never** declare mutable instance fields (`private readonly` constructor config only!).
+1. **Stateless Singleton (`DDV-PLG-001`)**: Dataverse caches a single `IPlugin` instance across concurrent threads and users - **never** declare mutable instance fields (`private readonly` constructor config only!).
 2. **Pipeline Stage Efficiency (`DDV-PLG-002`)**:
    - `PreValidation (10)`: Reject invalid operations outside the SQL transaction.
-   - `PreOperation (20)`: Mutate `Target` attributes directly in memory—never call `service.Update(target)`!
+   - `PreOperation (20)`: Mutate `Target` attributes directly in memory - never call `service.Update(target)`!
    - `PostOperation (40)`: Cascade child writes (sync) or external webhooks (async). Always register explicit **Filtering Attributes** on `Update` steps and guard recursive writes via `context.Depth`.
 3. **Sandbox & Keyless Security (`DDV-PLG-003`, `DDV-ODATA-002`)**:
    - Never use `new ColumnSet(true)`.

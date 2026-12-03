@@ -3,7 +3,7 @@ description: "Run 4-stage scientific root-cause debugging (reproduce, boundary t
 argument-hint: "<bug_or_failing_test>"
 ---
 
-# `/apex:debug` — Scientific Root-Cause Forensics
+# `/apex:debug` - Scientific Root-Cause Forensics
 
 Eliminate guess-and-patch debugging (`skills/apex-debug-and-forensics/SKILL.md`):
 

@@ -1,4 +1,4 @@
-# GEMINI.md — Open-Source Dapr & Dapr Agents Extension
+# GEMINI.md - Open-Source Dapr & Dapr Agents Extension
 
 You have access to the **Dapr & Dapr Agents Master Plugin** (`dapr` `v3.2.0`), covering **100% open-source CNCF Dapr (v1.19+)** and **Dapr Agents (v1.x)** across Local, Kubernetes, Azure (Container Apps & AKS), AWS (EKS & ECS Fargate), and Google Cloud (GKE & Cloud Run).
 

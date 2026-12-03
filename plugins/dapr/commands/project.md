@@ -2,7 +2,7 @@
 description: "Scaffold a complete multi-service Dapr 1.19+ monorepo with collision-free dapr.yaml, shared components, resiliency, and cloud IaC"
 ---
 
-# `/dapr:project` — Multi-Service Dapr Monorepo Scaffolder
+# `/dapr:project` - Multi-Service Dapr Monorepo Scaffolder
 
 Create a polyglot or single-language multi-service Dapr 1.19+ system wired for `dapr run -f .` locally and Kubernetes / Cloud production.
 

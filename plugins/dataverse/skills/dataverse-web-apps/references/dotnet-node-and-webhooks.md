@@ -32,6 +32,6 @@ builder.Services.AddSingleton<ServiceClient>(_ =>
 
 ## 3. Event-Driven Outbound Integration (Zero Polling!)
 Instead of polling Dataverse tables from Azure microservices, register a **Service Endpoint** via Plug-in Registration (`pac tool prt` or solution package) to push `RemoteExecutionContext` events directly to:
-- **Azure Service Bus** (Queue or Topic — supports Managed Identity / SAS + dead-lettering!)
+- **Azure Service Bus** (Queue or Topic - supports Managed Identity / SAS + dead-lettering!)
 - **Azure Event Grid** / **Azure Event Hubs**
 - **Webhooks** (HTTPS endpoint validated via query/header secret)

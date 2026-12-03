@@ -1,4 +1,4 @@
-# GEMINI.md — Microsoft Dataverse & Power Platform Extension
+# GEMINI.md - Microsoft Dataverse & Power Platform Extension
 
 You have access to the **Microsoft Dataverse & Power Platform Master Plugin** (`dataverse` `v2.0.0`), covering **Dataverse Web API v9.2**, **Python (`PowerPlatform-Dataverse-Client` v1.x)**, **.NET (`ServiceClient` & C# `IPlugin`)**, **TypeScript (`Xrm.WebApi` & PCF Virtual React controls)**, **`pac` CLI ALM**, **Elastic Tables**, and **22 MCP tools**.
 

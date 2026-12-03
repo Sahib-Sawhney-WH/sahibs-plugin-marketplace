@@ -3,7 +3,7 @@ description: "Scaffold a production FastAPI microservice, DataFrame/Delta ETL pi
 argument-hint: "[project_name]"
 ---
 
-# `/dataverse:scaffold-app` — Production Project Scaffolder
+# `/dataverse:scaffold-app` - Production Project Scaffolder
 
 Scaffold a clean, keyless-auth Dataverse project following `rules/AGENTS.md`:
 

@@ -9,12 +9,12 @@ Performs read-only static code/configuration reviews across Dapr projects AND pr
 
 ## Workflow
 
-0. **Establish Repo Context, Live Deployment Scope & Pinned Versions First** — Before raising version or architecture findings, inspect build manifests (`pyproject.toml`, `requirements*.txt`, `*.csproj`, `package.json`, `go.mod`, `pom.xml`) and deployment pipelines (`charts/`, `k8s/`, `infra/`, `.github/workflows/`):
+0. **Establish Repo Context, Live Deployment Scope & Pinned Versions First** - Before raising version or architecture findings, inspect build manifests (`pyproject.toml`, `requirements*.txt`, `*.csproj`, `package.json`, `go.mod`, `pom.xml`) and deployment pipelines (`charts/`, `k8s/`, `infra/`, `.github/workflows/`):
    - **Pinned Version Floor**: Check whether the project targets Dapr `1.19+` or is intentionally pinned to `1.15`–`1.18` (e.g., matching an AKS `Microsoft.Dapr` extension `1.17.x-msft` or managed ACA runtime) or `dapr-agents <1.0.9`. Do **not** flag `dapr==1.17.x` + `dapr-ext-workflow==1.17.x` as retired on `<1.19` pins (`dapr-ext-*` merged into `dapr[...]` in `1.19.0`), and do not suggest `1.19+`-only CRDs (`MCPServer`, `WorkflowAccessPolicy`) or `dapr-agents>=1.0.9`-only `Hooks` without noting the version upgrade requirement.
    - **Live vs Unused Manifests**: Trace which manifests CI/CD actually deploys (Helm templates, Kustomize overlays, Bicep) vs local-only (`dapr/components/`, `docker-compose.yml`) or unreferenced legacy files so local dev files are validated with `--mode local` and dead files are noted accurately.
    - **Agent Hosting Mode**: Check whether `DurableAgent` runs via native `AgentRunner` workflow orchestration (`DAG-ORCH-*`, `DAG-HOOK-*`, `DAG-MEM-*` apply) or is invoked inside a custom parent Dapr Workflow activity (`registry=None` / custom state store, where native `AgentRunner` workflow/registry rules do not apply).
    - **Pod Network Isolation**: When `daprd` listens strictly on loopback (`127.0.0.1` / Unix Domain Socket) inside a single-tenant pod protected by Kubernetes `NetworkPolicy`, treat `DAPR_API_TOKEN` as optional defense-in-depth (`suggestion`), not a critical vulnerability.
-1. **Run Automated YAML / Manifest & Code Validation** — Whenever YAML manifests (`components/`, `resources/`, `dapr.yaml`, Helm charts, Kubernetes `Deployment`s, or ACA Dapr YAML/JSON) or application code exist in scope, run [`scripts/validate_dapr.py`](./scripts/validate_dapr.py) and [`scripts/validate_dapr_code.py`](./scripts/validate_dapr_code.py):
+1. **Run Automated YAML / Manifest & Code Validation** - Whenever YAML manifests (`components/`, `resources/`, `dapr.yaml`, Helm charts, Kubernetes `Deployment`s, or ACA Dapr YAML/JSON) or application code exist in scope, run [`scripts/validate_dapr.py`](./scripts/validate_dapr.py) and [`scripts/validate_dapr_code.py`](./scripts/validate_dapr_code.py):
    ```bash
    # Auto-detects K8s vs local dapr.yaml vs Helm templates vs ACA manifests (scoped per folder/namespace):
    python skills/dapr-review-and-validate/scripts/validate_dapr.py <file-or-directory> --mode auto
@@ -29,12 +29,12 @@ Performs read-only static code/configuration reviews across Dapr projects AND pr
    # Run version-aware AST & polyglot application-code determinism / SDK / dependency validator:
    python skills/dapr-review-and-validate/scripts/validate_dapr_code.py .
    ```
-2. **Load Targeted Code-Review Rule Checklists** — Based on what exists in the repository, read only the relevant checklist(s):
+2. **Load Targeted Code-Review Rule Checklists** - Based on what exists in the repository, read only the relevant checklist(s):
    - Workflows (`DWF-DET-*`, `DWF-ACT-*`, `DWF-MGT-*`) & Pub/Sub (`DPS-PUB-*`, `DPS-SUB-*`, `DPS-CFG-*`) -> [`references/workflow-and-pubsub-rules.md`](./references/workflow-and-pubsub-rules.md)
    - Dapr Agents (`DAG-TOOL-*`, `DAG-MEM-*`, `DAG-ORCH-*`, `DAG-OBS-*`, `DAG-HOOK-*`) -> [`references/agent-rules.md`](./references/agent-rules.md)
    - CRDs, Kubernetes, Cloud IAM, ACA, HTTP Middleware & Security (`DCRD-*`, `DK8S-*`, `DACA-*`, `DMW-*`, `DSEC-*`) -> [`references/k8s-cloud-security-rules.md`](./references/k8s-cloud-security-rules.md)
    - Runtime Error Codes (`ERR_*`, `DAPR_SCHEDULER_*`) -> [`../dapr-shared/error-codes.md`](../dapr-shared/error-codes.md)
-3. **Emit Canonical Audit Report** — Format all findings strictly using [`../dapr-shared/review-report-format.md`](../dapr-shared/review-report-format.md). Write the severity sections first, count the bullets, and place exact counts in `Found: <C> critical, <W> warnings, <S> suggestions, <V> to verify`. Never print credential values, and never modify user files unless explicitly asked to fix findings.
+3. **Emit Canonical Audit Report** - Format all findings strictly using [`../dapr-shared/review-report-format.md`](../dapr-shared/review-report-format.md). Write the severity sections first, count the bullets, and place exact counts in `Found: <C> critical, <W> warnings, <S> suggestions, <V> to verify`. Never print credential values, and never modify user files unless explicitly asked to fix findings.
 
 ## Generating Clean Dapr Manifests (`scripts/generate_resource.py`)
 

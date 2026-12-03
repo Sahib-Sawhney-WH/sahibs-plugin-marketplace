@@ -1,28 +1,27 @@
 ---
 name: apex-spec-and-plan
-description: "Prevents building the wrong thing on ambiguous or multi-file tasks via Socratic discovery, Goals/Non-Goals/Anti-Goals, types-first architecture options, single-round Builder Check, and bite-sized verifiable plans (validate_plan.py). Use on /apex:spec or /apex:plan."
+description: "Prevents building the wrong thing on ambiguous or multi-file tasks via Socratic discovery, domain-vocabulary reframing, Goals/Non-Goals/Anti-Goals, types-first options, Builder Check, and verifiable plans (validate_plan.py). Use on /apex:spec or /apex:plan."
 ---
 
-# Socratic Spec Discovery & Bite-Sized Verifiable Planning
+# Socratic Spec Discovery, Domain Reframing & Bite-Sized Verifiable Planning
 
-## Part 1: Socratic Spec Discovery (`/apex:spec`)
+## Part 1: Spec Discovery & Domain Reframing (`/apex:spec`)
 
-Your belief about what your human partner wants is usually thinner than it feels. On `Architectural` or ambiguous tasks, lock the *what* and *why* before touching code:
+Your first mental model of a feature is usually thinner than it feels. On `Architectural` or ambiguous tasks, lock the *what*, *why*, and *domain shape* before touching production code:
 
 1. **Look Before You Ask (`P-01`)**:
-   - Inspect the referenced files, existing patterns, and recent commits (`scout`) *before* your first question. Never ask what the repo already answers, and never reopen decisions the user already made.
-2. **Uncover the *Why* Without Steering**:
-   - Until you understand *why* they want it and what user outcome matters, ask **1–2 sharp open questions** (in plain language, zero process jargon) where the answer materially changes what gets built.
-   - Always offer a frictionless opt-out on unprompted triggers: *"Or if you'd rather I state my assumptions and dive straight in, say the word."*
-3. **Cover the Critical Territory**:
-   - **Goals**, **Non-Goals**, and **Anti-Goals** (*what would make this a failure even if it technically works—e.g. latency spikes, config bloat, breaking existing CLI callers*).
-4. **Sketch 2–3 Concrete Approaches (Types & Boundaries First)**:
-   - Include a **Minimal Baseline** (smallest change) vs **Clean Domain Shape** (making illegal states unrepresentable). State concrete trade-offs, name your recommended pick and why, and align with the user.
-5. **Play Back & Single-Round Builder Check**:
-   - Separate what *they* specified from defaults *you* proposed (so they can reject hidden defaults!).
-   - For large specs (`docs/apex/specs/YYYY-MM-DD-<topic>.md`), have a fresh `spec-challenger` subagent read it as an implementer: answer repo-solvable questions inline, settle minor implementation calls as yours, and surface truly human-owned forks in **one single round**.
-
-> **Hard Gate**: Do not write production code on an Architectural spec until the user approves the design (unless they explicitly opted out or requested a throwaway spike).
+   - Inspect referenced files, existing patterns, and recent commits (`scout`) *before* speaking. Never ask what the repo already answers, and never reopen decisions the user already made.
+2. **Reframe with Precise Domain Vocabulary**:
+   - Name the exact systems/CS concept behind the user's problem (e.g., *transactional outbox*, *idempotency key + lease fencing*, *parse-don't-validate boundary*, *hierarchical statechart*, *token-bucket backpressure*, *cursor pagination*) and pull proven invariants from neighboring prior art instead of inventing fragile ad-hoc abstractions.
+3. **Align According to Active Autonomy Gear**:
+   - **In `adaptive` (default) or `collaborative` mode**: Ask **1-2 sharp open questions** where the answer materially changes what gets built, and offer a frictionless opt-out on unprompted triggers (*"Or say 'autopilot' if you'd like me to state my rulings in `.apex/decisions.tsv` and build straight through"*).
+   - **In `autopilot` ("Never Block on the Human") mode**: Do **not** pause for human Q&A unless hitting one of the 4 Hard Gates. Instead, run `spec-challenger` cold against your draft spec, resolve `Answered by Repo` via citations, record explicit choices + trade-offs for `Minor` and product defaults in `.apex/decisions.tsv` (`log_decision.py`), and proceed directly to implementation.
+4. **Cover the Critical Territory**:
+   - **Goals**, **Non-Goals**, and **Anti-Goals** (*what would make this a failure even if it technically works, such as p99 latency regressions, config sprawl, or breaking existing CLI callers*).
+5. **Sketch 2-3 Concrete Approaches (Types & Boundaries First)**:
+   - Compare a **Minimal Baseline** (smallest change) against a **Clean Domain Shape** (making illegal states unrepresentable). State concrete trade-offs and name your recommended pick.
+6. **Single-Round Builder Check**:
+   - Separate what *the human* specified from defaults *you* proposed. For saved specs (`docs/apex/specs/YYYY-MM-DD-<topic>.md`), have a fresh `spec-challenger` subagent read it cold as tomorrow's implementer so every missing edge case is caught before code is written.
 
 ---
 
@@ -34,11 +33,11 @@ python skills/apex-spec-and-plan/scripts/validate_plan.py docs/apex/plans/YYYY-M
 ```
 
 ### Mandatory Plan Anatomy ([references/spec-and-plan-templates.md](./references/spec-and-plan-templates.md))
-1. **Header & Global Constraints**: Goal, 2–3 sentence Architecture, and exact version/platform/naming constraints copied verbatim from the spec.
+1. **Header & Global Constraints**: Goal, 2-3 sentence Architecture, Falsifiable Exit Predicate, and exact version/platform/naming constraints copied verbatim from the spec.
 2. **Review Focus (Top 5 Uncovered Failure Inputs)**:
-   - List the 5 realistic inputs, races, or failure conditions implied by the spec that naive happy-path tests miss—and **pin each one as a concrete test step inside its owning task**!
+   - List the 5 realistic inputs, races, or failure conditions implied by the spec that naive happy-path tests miss, and **pin each one as a concrete test step inside its owning task**.
 3. **Right-Sized Tasks with `Files` + `Interfaces (Consumes / Produces)` + `Verify`**:
-   - Each task names exact `Create:` / `Modify:` / `Test:` paths, exact function/type signatures it `Consumes` and `Produces`, a fail-first test assertion, and an exact runnable `Verify:` command. Zero `"TBD"` or `"handle edge cases appropriately"` hand-waving!
+   - Each task names exact `Create:` / `Modify:` / `Test:` paths (marking which tasks have strictly disjoint file sets vs shared files that must serialize), exact signatures it `Consumes` and `Produces`, a fail-first behavioral test assertion, and an exact runnable `Verify:` command. Zero `"TBD"` hand-waving.
 
 ## References
-- [references/spec-and-plan-templates.md](./references/spec-and-plan-templates.md) — Drop-in Markdown templates for Short Inline Contracts, Full Specs, and Verifiable Plans
+- [references/spec-and-plan-templates.md](./references/spec-and-plan-templates.md) - Drop-in Markdown templates for Short Inline Contracts, Full Specs, and Verifiable Plans

@@ -309,4 +309,26 @@ for (const file of allPluginMd) {
 check(`all relative links resolve inside skills/ (${skillMdFiles.length} markdown files scanned)`, linkErrors);
 check('100% open-source purity & zero removed pre-1.0 dapr-agents calls', lockinErrors);
 
+const EM_DASH = String.fromCharCode(0x2014);
+const TEXT_EXTS = new Set(['.md', '.json', '.py', '.mjs', '.js', '.ts', '.yml', '.yaml', '.mdc']);
+function walkTextFiles(dir, out = []) {
+  if (!existsSync(dir)) return out;
+  for (const entry of readdirSync(dir)) {
+    if (entry === '.git' || entry === '__pycache__' || entry === 'node_modules' || entry === '.pytest_cache') continue;
+    const full = join(dir, entry);
+    const st = statSync(full);
+    if (st.isDirectory()) walkTextFiles(full, out);
+    else if (TEXT_EXTS.has(entry.slice(entry.lastIndexOf('.')).toLowerCase())) out.push(full);
+  }
+  return out;
+}
+const styleFiles = walkTextFiles(root);
+const emDashErrors = [];
+for (const sf of styleFiles) {
+  if (readFileSync(sf, 'utf8').includes(EM_DASH)) {
+    emDashErrors.push(`${sf}: contains forbidden em dash (U+2014)`);
+  }
+}
+check(`zero em dashes across ${styleFiles.length} plugin files`, emDashErrors);
+
 process.exit(failures === 0 ? 0 : 1);

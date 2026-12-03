@@ -3,7 +3,7 @@
 ## 1. Backward Call-Stack Tracing (Fix at Source, Not Symptom)
 When an error explodes deep inside a helper (`TypeError: NoneType` at Layer 4):
 1. Do **not** slap `if x is None: return` at Layer 4 unless `None` is a documented valid domain state!
-2. Walk upward (`Layer 4 <- Layer 3 <- Layer 2 <- Boundary Layer 1`) to find the exact boundary where an unvalidated input, swallowed error, or uninitialized field introduced the illegal value—and enforce the invariant there (`P-05 Parse, Don't Validate`).
+2. Walk upward (`Layer 4 <- Layer 3 <- Layer 2 <- Boundary Layer 1`) to find the exact boundary where an unvalidated input, swallowed error, or uninitialized field introduced the illegal value - and enforce the invariant there (`P-05 Parse, Don't Validate`).
 
 ---
 

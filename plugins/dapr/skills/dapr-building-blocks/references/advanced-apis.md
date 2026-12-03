@@ -6,7 +6,7 @@ Exact HTTP endpoints and architectural patterns for Dapr 1.19+ building blocks.
 
 | Building Block | Method & Path | Critical Notes |
 | :--- | :--- | :--- |
-| **Healthz (Sidecar)** | `GET /v1.0/healthz` & `GET /v1.0/healthz/outbound` | Use `/v1.0/healthz/outbound` in startup gates when your app makes Dapr calls during startup! (Never `/v1.0/virtual-actors/runtime/healthz`—that does not exist.) |
+| **Healthz (Sidecar)** | `GET /v1.0/healthz` & `GET /v1.0/healthz/outbound` | Use `/v1.0/healthz/outbound` in startup gates when your app makes Dapr calls during startup! (Never `/v1.0/virtual-actors/runtime/healthz` - that does not exist.) |
 | **Metadata** | `GET /v1.0/metadata` | Lists loaded components, subscriptions, actor types, workflows, and `MCPServer` resources. |
 | **Service Invocation** | `ANY /v1.0/invoke/{appIdOrHttpEndpoint}/method/{methodPath}` | Works for both Dapr `app-id`s and named `kind: HTTPEndpoint` resources! |
 | **State Management** | `POST /v1.0/state/{store}` · `GET /v1.0/state/{store}/{key}` · `DELETE /v1.0/state/{store}/{key}` · `POST /v1.0/state/{store}/bulk` · `POST /v1.0/state/{store}/transaction` | Transactions require transactional stores (Redis, Postgres, Cosmos DB, MongoDB, SQLite). |
@@ -19,7 +19,7 @@ Exact HTTP endpoints and architectural patterns for Dapr 1.19+ building blocks.
 | **Configuration** | `GET /v1.0/configuration/{store}?key=k1&key=k2` | Subscribe via gRPC or HTTP `/v1.0/configuration/{store}/subscribe`. |
 | **Bindings** | `POST /v1.0/bindings/{bindingName}` (`{"operation": "create", "data": ..., "metadata": ...}`) | Input bindings `POST /{bindingName}` (or configured `route`) on your app port. |
 | **Distributed Lock** | `POST /v1.0-alpha1/lock/{store}` · `POST /v1.0-alpha1/unlock/{store}` | Body: `{"resourceId": "...", "lockOwner": "...", "expiryInSeconds": 60}`. Always check response `status` (`0` = UNLOCK_SUCCESS). |
-| **Cryptography** | `PUT /v1.0-alpha1/crypto/{component}/encrypt` · `PUT /v1.0-alpha1/crypto/{component}/decrypt` | Streams raw bytes using `dapr-key-name` and `dapr-key-wrap-algorithm` headers—raw keys never enter app memory! |
+| **Cryptography** | `PUT /v1.0-alpha1/crypto/{component}/encrypt` · `PUT /v1.0-alpha1/crypto/{component}/decrypt` | Streams raw bytes using `dapr-key-name` and `dapr-key-wrap-algorithm` headers - raw keys never enter app memory! |
 | **Conversation AI** | `POST /v1.0-alpha2/conversation/{llmComponent}/converse` | Supports `inputs`, `contextId`, `temperature`, `scrubPII`, `tools` (OpenAI function-calling schema), and `toolChoice`. |
 
 ---

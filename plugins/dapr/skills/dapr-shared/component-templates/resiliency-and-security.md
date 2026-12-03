@@ -1,6 +1,6 @@
 # Resiliency, Tracing, Security & Distributed Lock / Crypto Templates
 
-## 1. Tracing `Configuration` — Zipkin (Local `dapr init`) vs OTLP Collector (Jaeger / Grafana Tempo / Cloud)
+## 1. Tracing `Configuration` - Zipkin (Local `dapr init`) vs OTLP Collector (Jaeger / Grafana Tempo / Cloud)
 
 ### Local Zipkin (`dapr init` starts `dapr_zipkin` on `:9411`)
 ```yaml
@@ -82,7 +82,7 @@ spec:
 ## 3. Sidecar API Token Authentication (Kubernetes & Self-Hosted)
 
 > [!CAUTION]
-> Never invent `spec.authentication` inside `kind: Configuration`—that field does not exist in Dapr! Use Kubernetes secret annotations or `DAPR_API_TOKEN` / `APP_API_TOKEN` environment variables.
+> Never invent `spec.authentication` inside `kind: Configuration` - that field does not exist in Dapr! Use Kubernetes secret annotations or `DAPR_API_TOKEN` / `APP_API_TOKEN` environment variables.
 
 ### Kubernetes Pod Annotations + App Container Env
 ```yaml
@@ -130,7 +130,7 @@ spec:
       value: ""
 ```
 
-### Cryptography Local Storage (`crypto.dapr.localstorage` — Dev Only; use Azure Key Vault / AWS KMS / Vault in Prod)
+### Cryptography Local Storage (`crypto.dapr.localstorage` - Dev Only; use Azure Key Vault / AWS KMS / Vault in Prod)
 ```yaml
 apiVersion: dapr.io/v1alpha1
 kind: Component

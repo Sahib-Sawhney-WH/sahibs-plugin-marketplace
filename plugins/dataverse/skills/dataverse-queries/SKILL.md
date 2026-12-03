@@ -62,6 +62,6 @@ Never poll `modifiedon ge <timestamp>` for enterprise sync (misses hard deletes 
 ---
 
 ## References
-- [references/odata-syntax.md](./references/odata-syntax.md) — Complete OData v4 operators, functions, escaping, and collection `$expand`
-- [references/fetchxml-and-delta.md](./references/fetchxml-and-delta.md) — FetchXML aggregations, paging cookies, and Change Tracking delta sync
-- [references/sql-queries.md](./references/sql-queries.md) — Web API `?sql=` vs TDS `:5558` T-SQL reference
+- [references/odata-syntax.md](./references/odata-syntax.md) - Complete OData v4 operators, functions, escaping, and collection `$expand`
+- [references/fetchxml-and-delta.md](./references/fetchxml-and-delta.md) - FetchXML aggregations, paging cookies, and Change Tracking delta sync
+- [references/sql-queries.md](./references/sql-queries.md) - Web API `?sql=` vs TDS `:5558` T-SQL reference

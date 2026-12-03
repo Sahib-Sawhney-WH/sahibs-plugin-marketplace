@@ -132,7 +132,7 @@ func main() {
 ```
 
 ### Spring Boot Controller + Verified Java SDK Gotchas
-1. **Raw Payload Key**: In `@Topic(metadata = "{\"rawPayload\": \"true\"}")`, never write `isRawPayload`—`DaprBeanPostProcessor` forwards the JSON verbatim and `daprd` only reads `rawPayload`.
+1. **Raw Payload Key**: In `@Topic(metadata = "{\"rawPayload\": \"true\"}")`, never write `isRawPayload` - `DaprBeanPostProcessor` forwards the JSON verbatim and `daprd` only reads `rawPayload`.
 2. **`DaprMessagingTemplate` Default TTL**: `DaprMessagingTemplate` sets a short 10-second message TTL unless overridden; prefer `DaprClient.publishEvent(...)` when broker queue residency can exceed 10s.
 3. **Explicit `TopicEventResponse`**: Return `TopicEventResponseStatus.SUCCESS`, `RETRY`, or `DROP` (`DROP` routes to `deadLetterTopic`).
 

@@ -2,7 +2,7 @@
 
 Apply these rules statically across Python, .NET, TypeScript, Go, and Java codebases.
 
-## 1. Workflow Determinism Rules (`DWF-DET-*`) — Scope: Workflow Orchestrator Bodies Only
+## 1. Workflow Determinism Rules (`DWF-DET-*`) - Scope: Workflow Orchestrator Bodies Only
 
 | Rule ID | Severity | What to Detect in Workflow Orchestrator | Why It Matters | Fix |
 | :--- | :--- | :--- | :--- | :--- |

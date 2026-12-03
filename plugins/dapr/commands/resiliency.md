@@ -2,7 +2,7 @@
 description: "Analyze and generate Dapr Resiliency policies for retries, timeouts, circuit breakers, and dead-letter queues"
 ---
 
-# `/dapr:resiliency` — Dapr Resiliency Policy Manager
+# `/dapr:resiliency` - Dapr Resiliency Policy Manager
 
 Audit existing resiliency posture or generate production `kind: Resiliency` (`dapr.io/v1alpha1`) policies using `skills/dapr-shared/component-templates/resiliency-and-security.md` and `skills/dapr-review-and-validate/SKILL.md`.
 

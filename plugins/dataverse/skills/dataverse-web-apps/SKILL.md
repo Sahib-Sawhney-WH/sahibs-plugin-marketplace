@@ -10,7 +10,7 @@ description: "Integrates .NET, Node.js/TypeScript, and polyglot backends with Mi
 1. **Entra Token Scope (`DDV-AUTH-001`)**:
    - Token scope: **`https://<org>.crm.dynamics.com/.default`** (root URL!).
    - HTTP base URL: **`https://<org>.crm.dynamics.com/api/data/v9.2/`**.
-   - **Never** request scope `https://<org>.crm.dynamics.com/api/data/v9.2/.default`—Entra rejects it with `AADSTS500011`!
+   - **Never** request scope `https://<org>.crm.dynamics.com/api/data/v9.2/.default` - Entra rejects it with `AADSTS500011`!
 2. **Required Headers on Every Request**:
    ```http
    Authorization: Bearer <access_token>
@@ -65,4 +65,4 @@ export class DataverseRestClient {
 ---
 
 ## References
-- [references/dotnet-node-and-webhooks.md](./references/dotnet-node-and-webhooks.md) — ASP.NET Core `ServiceClient` DI, On-Behalf-Of (OBO) user delegation, and Azure Service Bus / Event Grid Dataverse webhooks
+- [references/dotnet-node-and-webhooks.md](./references/dotnet-node-and-webhooks.md) - ASP.NET Core `ServiceClient` DI, On-Behalf-Of (OBO) user delegation, and Azure Service Bus / Event Grid Dataverse webhooks

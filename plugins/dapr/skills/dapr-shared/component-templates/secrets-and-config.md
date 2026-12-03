@@ -37,7 +37,7 @@ spec:
 ### Kubernetes Secrets (`secretstores.kubernetes`)
 Built-in to Kubernetes mode; explicit Component needed only if customizing or running outside K8s with kubeconfig. Restrict access per app using `Configuration.spec.secrets.scopes`.
 
-### Azure Key Vault (`secretstores.azure.keyvault`) — Workload / Managed Identity
+### Azure Key Vault (`secretstores.azure.keyvault`) - Workload / Managed Identity
 Requires *Key Vault Secrets User* RBAC role.
 ```yaml
 apiVersion: dapr.io/v1alpha1
@@ -57,7 +57,7 @@ scopes:
   - orders-service
 ```
 
-### AWS Secrets Manager (`secretstores.aws.secretmanager`) — EKS Pod Identity / IRSA / ECS Role
+### AWS Secrets Manager (`secretstores.aws.secretmanager`) - EKS Pod Identity / IRSA / ECS Role
 ```yaml
 apiVersion: dapr.io/v1alpha1
 kind: Component
@@ -74,7 +74,7 @@ scopes:
   - orders-service
 ```
 
-### Google Cloud Secret Manager (`secretstores.gcp.secretmanager`) — GKE Workload Identity
+### Google Cloud Secret Manager (`secretstores.gcp.secretmanager`) - GKE Workload Identity
 ```yaml
 apiVersion: dapr.io/v1alpha1
 kind: Component
@@ -91,7 +91,7 @@ scopes:
   - orders-service
 ```
 
-### HashiCorp Vault (`secretstores.hashicorp.vault`) — Kubernetes Auth
+### HashiCorp Vault (`secretstores.hashicorp.vault`) - Kubernetes Auth
 ```yaml
 apiVersion: dapr.io/v1alpha1
 kind: Component

@@ -214,7 +214,7 @@ async def on_scheduled_job(job_name: str, request: Request) -> dict[str, str]:
 
 ## 5. Virtual Actors with FastAPI `lifespan` (`DaprActor`)
 
-Requires a state store with `actorStateStore: "true"`. Never call `ActorRuntimeConfig().register_actor(...)` (does not exist) or deprecated `@app.on_event("startup")`—register via `await actor.register_actor(...)` inside `lifespan`:
+Requires a state store with `actorStateStore: "true"`. Never call `ActorRuntimeConfig().register_actor(...)` (does not exist) or deprecated `@app.on_event("startup")` - register via `await actor.register_actor(...)` inside `lifespan`:
 
 ```python
 from abc import abstractmethod

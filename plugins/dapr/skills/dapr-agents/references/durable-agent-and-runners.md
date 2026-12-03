@@ -58,7 +58,7 @@ agent = DurableAgent(
 ```
 
 > [!IMPORTANT]
-> - `DurableAgent` contacts the Dapr sidecar at construction to discover metadata—always start via `dapr run -f .` or `dapr run --app-id ...`, not bare `python main.py`.
+> - `DurableAgent` contacts the Dapr sidecar at construction to discover metadata - always start via `dapr run -f .` or `dapr run --app-id ...`, not bare `python main.py`.
 > - Never compute `name=` dynamically (e.g. `uuid4()` or timestamps): Dapr registers the workflow as `dapr.agents.<name>.workflow`, so changing `name` strands in-flight runs.
 
 ---
@@ -67,7 +67,7 @@ agent = DurableAgent(
 
 Choose the hosting mode on `AgentRunner` without changing a single line of `DurableAgent`:
 
-### Mode A: HTTP Service (`runner.serve`) — Production REST API
+### Mode A: HTTP Service (`runner.serve`) - Production REST API
 Starts a FastAPI server exposing:
 - `POST /agent/run` (`{"task": "..."}` -> schedules durable workflow immediately, returns `instance_id` and `status_url`)
 - `GET /agent/instances/{instance_id}` (queries workflow status & final output)
@@ -77,7 +77,7 @@ runner = AgentRunner()
 runner.serve(agent, port=8001)  # Must match appPort in dapr.yaml!
 ```
 
-### Mode B: Headless Event-Driven Pub/Sub (`runner.subscribe`) — Ambient Background Agent
+### Mode B: Headless Event-Driven Pub/Sub (`runner.subscribe`) - Ambient Background Agent
 Subscribes to the agent's pub/sub topic (`AgentPubSubConfig`) and triggers an independent durable workflow run per incoming event:
 ```python
 from dapr_agents.agents.configs import AgentPubSubConfig
@@ -89,7 +89,7 @@ runner = AgentRunner()
 runner.subscribe(agent)  # Blocks until SIGINT/SIGTERM, or pair with custom loop + runner.shutdown(agent)
 ```
 
-### Mode C: Pure Workflow Worker (`runner.workflow`) — Invoked via `call_agent` or `trigger_agent`
+### Mode C: Pure Workflow Worker (`runner.workflow`) - Invoked via `call_agent` or `trigger_agent`
 Exposes no HTTP routes and no Pub/Sub subscriptions; waits for parent Dapr Workflows (`call_agent`) or scripts (`trigger_agent`):
 ```python
 runner = AgentRunner()
@@ -126,7 +126,7 @@ if __name__ == "__main__":
 ### Crash-and-Resume Pattern with Fixed `instance_id`
 For long-running autonomous research/coding jobs that survive `Ctrl+C` or pod eviction without restarting from scratch:
 1. Check `DaprWorkflowClient().get_workflow_state(RUN_ID, fetch_payloads=False)` on startup.
-2. Call `agent.start()` first—if `RUN_ID` is already `RUNNING` or `PENDING`, the worker automatically resumes it from its last recorded history event without rescheduling!
+2. Call `agent.start()` first - if `RUN_ID` is already `RUNNING` or `PENDING`, the worker automatically resumes it from its last recorded history event without rescheduling!
 3. Only call `runner.run(agent, payload={"task": ...}, instance_id=RUN_ID, wait=False)` when `previous is None`.
 
 ---

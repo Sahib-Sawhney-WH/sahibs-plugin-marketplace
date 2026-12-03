@@ -33,7 +33,7 @@ Most comments are confessions that the code's shape or naming is surprising. Kee
 4. Proven faulty/style-only lint suppressions
 5. Mathematical / algorithmic complexity invariants not expressible in types
 
-**Everything else dies** (narration banners, `# Step 1:`, commented-out code corpses, and long `"IMPORTANT: do not remove"` alibis for our own surprising code—reshape/rename the `MUST KILL` symbol so the surprise disappears instead of defending it in prose!). Audit every `@ts-ignore`, `@ts-expect-error`, `eslint-disable`, and `# noqa`—if the rule guards correctness or safety, fix the underlying code!
+**Everything else dies** (narration banners, `# Step 1:`, commented-out code corpses, and long `"IMPORTANT: do not remove"` alibis for our own surprising code - reshape/rename the `MUST KILL` symbol so the surprise disappears instead of defending it in prose!). Audit every `@ts-ignore`, `@ts-expect-error`, `eslint-disable`, and `# noqa` - if the rule guards correctness or safety, fix the underlying code!
 
 ---
 
@@ -42,4 +42,4 @@ Most comments are confessions that the code's shape or naming is surprising. Kee
 Apply [references/comment-and-prose-hygiene.md](./references/comment-and-prose-hygiene.md) to strip AI tells: zero chatbot openers (*"You're absolutely right!"*, *"Great question!"*), zero filler vocabulary (*"delve"*, *"crucial"*, *"pivotal"*, *"serves as"*, *"testament"*), active voice, concrete mechanisms, and real numbers.
 
 ## References
-- [references/comment-and-prose-hygiene.md](./references/comment-and-prose-hygiene.md) — Complete `comment-sicko` audit rules & `unslop` prose checklist
+- [references/comment-and-prose-hygiene.md](./references/comment-and-prose-hygiene.md) - Complete `comment-sicko` audit rules & `unslop` prose checklist

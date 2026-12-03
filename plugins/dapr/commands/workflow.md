@@ -2,7 +2,7 @@
 description: "Design, scaffold, version, or convert diagrams into deterministic Dapr 1.19+ durable workflows across Python, .NET, TypeScript, Go, and Java"
 ---
 
-# `/dapr:workflow` — Durable Dapr Workflows
+# `/dapr:workflow` - Durable Dapr Workflows
 
 Create or evolve deterministic Dapr Workflows using `skills/dapr-workflows/SKILL.md`.
 
@@ -15,7 +15,7 @@ Create or evolve deterministic Dapr Workflows using `skills/dapr-workflows/SKILL
 
 ## Non-Negotiable Determinism Rules
 
-1. **Zero I/O, `datetime.now()`, `uuid4()`, `random`, or `sleep` inside the orchestrator**—use `ctx.current_utc_datetime`, `ctx.create_timer(...)`, and move all I/O/LLM calls into Activities.
+1. **Zero I/O, `datetime.now()`, `uuid4()`, `random`, or `sleep` inside the orchestrator** - use `ctx.current_utc_datetime`, `ctx.create_timer(...)`, and move all I/O/LLM calls into Activities.
 2. **Serializable small payloads**: Pass single JSON-serializable dicts/records/DTOs; store blobs >64 KB in a state/object store and pass keys.
 3. **Python SDK**: Install `"dapr[workflow]>=1.19.0"` (never retired `dapr-ext-workflow`). Note that `DaprWorkflowClient` in `dapr.ext.workflow` is synchronous (`with DaprWorkflowClient() as client:`), or use `dapr.clients.aio.DaprClient` workflow methods in async handlers.
 

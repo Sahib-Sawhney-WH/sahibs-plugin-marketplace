@@ -1,15 +1,33 @@
 #!/usr/bin/env python3
 """
-Apex Cognitive Multi-Model Routing Configurator (`configure_models.py`)
-=======================================================================
+Apex Cognitive Multi-Model, Activation & Autonomy Configurator (`configure_models.py`)
+======================================================================================
 
 Generates `.apex/models.json` (and optional `.cursor/rules/apex-models.mdc` +
-`.claude/apex-models.md`) mapping cognitive engineering roles to optimal model tiers:
+`.claude/apex-models.md`) mapping cognitive engineering roles to optimal model
+tiers, configuring session activation (`always` vs `on-demand`), and setting
+the default human-autonomy gear (`adaptive`, `autopilot`, `collaborative`):
 
+Roles:
 - `scout`:   Fast, low-latency repo search & `/apex:how` / `/apex:why` tracing
 - `builder`: Balanced frontier coding model for file-scoped TDD & refactoring slices
 - `judge`:   Deep-reasoning model for architecture trade-offs, statecharts & `/apex:interrogate`
 - `arena`:   Diverse candidate generators for `/apex:arena` parallel bake-offs
+
+Activation Modes (`--activation`):
+- `always` (default): Lightweight `SessionStart` + `PostToolUse` guardrails active automatically.
+- `on-demand`: `poteto-mode`-style explicit activation; hooks stay dormant until `/apex:go`,
+  `/apex:autopilot`, or another `/apex:*` command is invoked.
+
+Autonomy Gears (`--autonomy`):
+- `adaptive` (default): Surgical (<30 LOC) runs immediately; Tactical states a 3-line
+  contract; Architectural runs Socratic spec + trade-offs before implementation.
+- `autopilot`: Opt-in "Never Block on the Human" mode: self-grounds via `scout` +
+  internal `spec-challenger`, states a falsifiable Exit Predicate, logs choices to
+  `.apex/decisions.tsv`, settles empirical forks via prototypes, and pauses ONLY on
+  the 4 Hard Gates.
+- `collaborative`: Always align with the human on specs & plans before Tactical or
+  Architectural edits.
 
 Run `python configure_models.py --self-test` to verify offline.
 """
@@ -17,11 +35,34 @@ Run `python configure_models.py --self-test` to verify offline.
 from __future__ import annotations
 
 import argparse
+import copy
 import json
 import sys
 import tempfile
 from pathlib import Path
 from typing import Any, Dict
+
+ACTIVATION_MODES: Dict[str, str] = {
+    "always": "Always-on lightweight guardrails (`SessionStart` adaptive triage + `PostToolUse` anti-slop checks active by default).",
+    "on-demand": "Explicit `/poteto-mode`-style activation: hooks and background rules stay dormant until you invoke `/apex:go`, `/apex:autopilot`, or another `/apex:*` command.",
+}
+
+AUTONOMY_MODES: Dict[str, str] = {
+    "adaptive": (
+        "3-tier adaptive alignment: Surgical (<30 LOC) executes immediately; Tactical (2-6 files) "
+        "states a 3-line contract; Architectural runs Socratic spec + trade-offs before coding."
+    ),
+    "autopilot": (
+        "Never Block on the Human: self-ground with `scout` + internal `spec-challenger`, define a "
+        "falsifiable Exit Predicate, prototype empirical forks, log choices to `.apex/decisions.tsv`, "
+        "and pause ONLY on the 4 Hard Gates (destructive/irreversible ops, security/credentials, "
+        "unapproved shared push/deploy/merge, or 3-pivot dead-end)."
+    ),
+    "collaborative": (
+        "Human-gated alignment: present a concise spec & verification contract and wait for explicit "
+        "approval before Tactical or Architectural implementation."
+    ),
+}
 
 PRESETS: Dict[str, Dict[str, Any]] = {
     "balanced": {
@@ -69,21 +110,41 @@ PRESETS: Dict[str, Dict[str, Any]] = {
 
 def render_markdown_rule(cfg: Dict[str, Any]) -> str:
     r = cfg["roles"]
+    activation = cfg.get("activation", "always")
+    autonomy = cfg.get("autonomy", "adaptive")
+    activation_desc = ACTIVATION_MODES.get(activation, ACTIVATION_MODES["always"])
+    autonomy_desc = AUTONOMY_MODES.get(autonomy, AUTONOMY_MODES["adaptive"])
     return (
-        f"# Apex Multi-Model Cognitive Routing (`{cfg['preset']}`)\n\n"
-        f"- **Scout (`scout` subagent — repo search, `/apex:how`, `/apex:why`)**: "
+        f"# Apex Multi-Model Routing & Autonomy (`{cfg['preset']}` | activation=`{activation}` | autonomy=`{autonomy}`)\n\n"
+        f"- **Activation Mode (`{activation}`)**: {activation_desc}\n"
+        f"- **Autonomy Gear (`{autonomy}`)**: {autonomy_desc}\n"
+        f"- **Scout (`scout` subagent - repo search, `/apex:how`, `/apex:why`)**: "
         f"Claude `{r['scout']['claude']}` | Antigravity `{r['scout']['antigravity']}` | Cursor `{r['scout']['cursor']}` (effort: `{r['scout']['reasoning_effort']}`)\n"
-        f"- **Builder (`slice-builder` & `deslopper` — TDD slices & lean diffs)**: "
+        f"- **Builder (`slice-builder` & `deslopper` - TDD slices & lean diffs)**: "
         f"Claude `{r['builder']['claude']}` | Antigravity `{r['builder']['antigravity']}` | Cursor `{r['builder']['cursor']}` (effort: `{r['builder']['reasoning_effort']}`)\n"
-        f"- **Judge (`spec-challenger`, `spec-auditor`, `adversarial-judge` — trade-offs & `/apex:interrogate`)**: "
+        f"- **Judge (`spec-challenger`, `spec-auditor`, `adversarial-judge` - trade-offs & `/apex:interrogate`)**: "
         f"Claude `{r['judge']['claude']}` | Antigravity `{r['judge']['antigravity']}` | Cursor `{r['judge']['cursor']}` (effort: `{r['judge']['reasoning_effort']}`)\n"
     )
 
 
-def write_routing_config(workspace: Path, preset: str, emit_harness_rules: bool = False) -> Path:
+def write_routing_config(
+    workspace: Path,
+    preset: str = "balanced",
+    emit_harness_rules: bool = False,
+    autonomy: str = "adaptive",
+    activation: str = "always",
+) -> Path:
     if preset not in PRESETS:
         raise ValueError(f"Unknown preset '{preset}'. Choose from: {', '.join(PRESETS)}")
-    cfg = PRESETS[preset]
+    if autonomy not in AUTONOMY_MODES:
+        raise ValueError(f"Unknown autonomy mode '{autonomy}'. Choose from: {', '.join(AUTONOMY_MODES)}")
+    if activation not in ACTIVATION_MODES:
+        raise ValueError(f"Unknown activation mode '{activation}'. Choose from: {', '.join(ACTIVATION_MODES)}")
+
+    cfg = copy.deepcopy(PRESETS[preset])
+    cfg["activation"] = activation
+    cfg["autonomy"] = autonomy
+
     apex_dir = workspace / ".apex"
     apex_dir.mkdir(parents=True, exist_ok=True)
     out_json = apex_dir / "models.json"
@@ -95,10 +156,12 @@ def write_routing_config(workspace: Path, preset: str, emit_harness_rules: bool 
         claude_rule.parent.mkdir(parents=True, exist_ok=True)
         claude_rule.write_text(md_body, encoding="utf-8")
 
+        always_apply = "true" if activation == "always" else "false"
         cursor_rule = workspace / ".cursor" / "rules" / "apex-models.mdc"
         cursor_rule.parent.mkdir(parents=True, exist_ok=True)
         cursor_rule.write_text(
-            "---\ndescription: Apex cognitive model routing configuration\nalwaysApply: true\n---\n\n" + md_body,
+            f"---\ndescription: Apex cognitive model routing and autonomy configuration\nalwaysApply: {always_apply}\n---\n\n"
+            + md_body,
             encoding="utf-8",
         )
     return out_json
@@ -108,19 +171,42 @@ def _run_self_test() -> int:
     with tempfile.TemporaryDirectory() as tmp:
         ws = Path(tmp)
         for name in PRESETS:
-            out = write_routing_config(ws, name, emit_harness_rules=True)
-            parsed = json.loads(out.read_text(encoding="utf-8"))
-            assert parsed["preset"] == name
-            assert {"scout", "builder", "judge"} == set(parsed["roles"].keys())
-        assert (ws / ".claude" / "apex-models.md").is_file()
-        assert (ws / ".cursor" / "rules" / "apex-models.mdc").is_file()
-    print("PASS  configure_models.py self-test (all 4 cognitive routing presets & Cursor/Claude rule writers succeeded)")
+            for mode in AUTONOMY_MODES:
+                for act in ACTIVATION_MODES:
+                    out = write_routing_config(ws, name, emit_harness_rules=True, autonomy=mode, activation=act)
+                    parsed = json.loads(out.read_text(encoding="utf-8"))
+                    assert parsed["preset"] == name
+                    assert parsed["autonomy"] == mode
+                    assert parsed["activation"] == act
+                    assert {"scout", "builder", "judge"} == set(parsed["roles"].keys())
+                    md_text = (ws / ".claude" / "apex-models.md").read_text(encoding="utf-8")
+                    assert f"Autonomy Gear (`{mode}`)" in md_text
+                    assert f"Activation Mode (`{act}`)" in md_text
+                    mdc_text = (ws / ".cursor" / "rules" / "apex-models.mdc").read_text(encoding="utf-8")
+                    expected_apply = "true" if act == "always" else "false"
+                    assert f"alwaysApply: {expected_apply}" in mdc_text
+    print(
+        "PASS  configure_models.py self-test "
+        "(all 4 presets x 3 autonomy gears x 2 activation modes & Cursor/Claude rule writers succeeded)"
+    )
     return 0
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Configure Apex cognitive multi-model routing")
-    parser.add_argument("--preset", choices=list(PRESETS.keys()), default="balanced")
+    parser = argparse.ArgumentParser(description="Configure Apex multi-model routing, activation mode, and autonomy gear")
+    parser.add_argument("--preset", choices=list(PRESETS.keys()), default=None, help="Model routing preset (default: balanced or existing)")
+    parser.add_argument(
+        "--activation",
+        choices=list(ACTIVATION_MODES.keys()),
+        default=None,
+        help="Session activation mode: always (default lightweight guardrails) or on-demand (/poteto-mode style explicit invocation)",
+    )
+    parser.add_argument(
+        "--autonomy",
+        choices=list(AUTONOMY_MODES.keys()),
+        default=None,
+        help="Default alignment/autonomy gear: adaptive (default), autopilot ('Never Block on the Human'), or collaborative",
+    )
     parser.add_argument("--workspace", default=".", help="Target project workspace root")
     parser.add_argument("--emit-rules", action="store_true", help="Also write .claude/apex-models.md and .cursor/rules/apex-models.mdc")
     parser.add_argument("--self-test", action="store_true")
@@ -129,8 +215,37 @@ def main() -> None:
     if args.self_test:
         sys.exit(_run_self_test())
 
-    out = write_routing_config(Path(args.workspace).resolve(), args.preset, emit_harness_rules=args.emit_rules)
-    print(f"Wrote Apex `{args.preset}` model routing profile to {out}")
+    ws = Path(args.workspace).resolve()
+    existing_preset = "balanced"
+    existing_autonomy = "adaptive"
+    existing_activation = "always"
+    existing_path = ws / ".apex" / "models.json"
+    if existing_path.is_file():
+        try:
+            existing_cfg = json.loads(existing_path.read_text(encoding="utf-8"))
+            if existing_cfg.get("preset") in PRESETS:
+                existing_preset = existing_cfg["preset"]
+            if existing_cfg.get("autonomy") in AUTONOMY_MODES:
+                existing_autonomy = existing_cfg["autonomy"]
+            if existing_cfg.get("activation") in ACTIVATION_MODES:
+                existing_activation = existing_cfg["activation"]
+        except json.JSONDecodeError as exc:
+            sys.stderr.write(f"Warning: ignoring malformed {existing_path} ({exc})\n")
+
+    chosen_preset = args.preset or existing_preset
+    chosen_autonomy = args.autonomy or existing_autonomy
+    chosen_activation = args.activation or existing_activation
+
+    out = write_routing_config(
+        ws,
+        chosen_preset,
+        emit_harness_rules=args.emit_rules,
+        autonomy=chosen_autonomy,
+        activation=chosen_activation,
+    )
+    print(
+        f"Wrote Apex `{chosen_preset}` profile (activation=`{chosen_activation}`, autonomy=`{chosen_autonomy}`) to {out}"
+    )
 
 
 if __name__ == "__main__":

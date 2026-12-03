@@ -31,12 +31,12 @@ Draws publication-grade Dapr and Dapr Agents architecture diagrams in the offici
 
 ### 2. Confirm Scene & Build
 1. Read [`REFERENCE.md`](REFERENCE.md) (Design rules, Scene contract, Worked example, Traps) and [`API.md`](API.md) (all builders & options). Open specialized guides when relevant:
-   - [`topics/mermaid.md`](topics/mermaid.md) — Converting a Mermaid flowchart
-   - [`topics/matching.md`](topics/matching.md) — Matching an existing sketch/image
-   - [`topics/api-blocks.md`](topics/api-blocks.md) — Showing HTTP calls or Dapr API blocks
-   - [`topics/brand-marks-custom.md`](topics/brand-marks-custom.md) — Custom brand marks
-   - [`topics/slides.md`](topics/slides.md) — Slide aspect ratios & PNGs
-   - [`examples/`](examples/) — Worked `.mjs` scenes (`orders-payments.mjs`, `checkout-components.mjs`)
+   - [`topics/mermaid.md`](topics/mermaid.md) - Converting a Mermaid flowchart
+   - [`topics/matching.md`](topics/matching.md) - Matching an existing sketch/image
+   - [`topics/api-blocks.md`](topics/api-blocks.md) - Showing HTTP calls or Dapr API blocks
+   - [`topics/brand-marks-custom.md`](topics/brand-marks-custom.md) - Custom brand marks
+   - [`topics/slides.md`](topics/slides.md) - Slide aspect ratios & PNGs
+   - [`examples/`](examples/) - Worked `.mjs` scenes (`orders-payments.mjs`, `checkout-components.mjs`)
 2. Write `<diagramsDir>/scenes/<name>.mjs` and register it in `<diagramsDir>/scenes/index.mjs`.
 
 ### 3. Export & Verify

@@ -15,4 +15,4 @@
 
 ## 2. Fix-Loop Escalation Rule
 - **Rounds 1–2**: Resume or dispatch `builder` with the exact reviewer finding and failing command.
-- **Round 3 (Breaker)**: Escalate one full model tier to `judge` (`opus` / `pro` / `xhigh`). If Round 3 still fails to converge, **stop looping**—the plan/interface boundary is structurally flawed; adjudicate from first principles!
+- **Round 3 (Breaker)**: Escalate one full model tier to `judge` (`opus` / `pro` / `xhigh`). If Round 3 still fails to converge, **stop looping** - the plan/interface boundary is structurally flawed; adjudicate from first principles!

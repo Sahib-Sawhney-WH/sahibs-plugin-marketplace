@@ -3,6 +3,8 @@
  * Apex Real-Time PostToolUse Lean Guardrail (`hooks/post-edit-lean-guard.mjs`)
  * ============================================================================
  * Runs after `Write`, `Edit`, and `MultiEdit`.
+ * - Respects `activation="on-demand"` in `.apex/models.json` or `APEX_ACTIVATION=on-demand`
+ *   so `/poteto-mode`-style explicit workspaces stay completely silent until invoked.
  * - Non-code files exit in <5ms with zero output.
  * - Code files run `lean_diff_check.py` and surface CRITICAL / high-signal slop
  *   (truncation stubs `SLOP-002`, silent exception swallowing `SLOP-003`,
@@ -14,6 +16,25 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+function resolveActivationMode() {
+  const envMode = (process.env.APEX_ACTIVATION || '').trim().toLowerCase();
+  if (envMode === 'on-demand' || envMode === 'always') return envMode;
+  const modelsPath = join(process.cwd(), '.apex', 'models.json');
+  if (existsSync(modelsPath)) {
+    try {
+      const cfg = JSON.parse(readFileSync(modelsPath, 'utf8'));
+      if (cfg.activation === 'on-demand') return 'on-demand';
+    } catch {
+      return 'always';
+    }
+  }
+  return 'always';
+}
+
+if (resolveActivationMode() === 'on-demand') {
+  process.exit(0);
+}
 
 const pluginRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const leanChecker = join(pluginRoot, 'skills', 'apex-lean-and-unslop', 'scripts', 'lean_diff_check.py');

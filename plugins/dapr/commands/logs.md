@@ -2,7 +2,7 @@
 description: "Stream, inspect, and diagnose Dapr application and daprd sidecar logs across Local, Kubernetes, Azure Container Apps, ECS, and Cloud Run"
 ---
 
-# `/dapr:logs` — Dapr Sidecar & Application Log Diagnostics
+# `/dapr:logs` - Dapr Sidecar & Application Log Diagnostics
 
 Inspect application and `daprd` sidecar logs across environments and cross-reference `ERR_*` / `DAPR_SCHEDULER_*` codes against `skills/dapr-shared/error-codes.md`.
 

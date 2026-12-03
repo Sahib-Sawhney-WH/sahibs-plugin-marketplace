@@ -2,7 +2,7 @@
 description: "Run single or multi-app Dapr applications locally with sidecar validation, slim mode, or Docker Compose"
 ---
 
-# `/dapr:run` — Local Dapr Runner
+# `/dapr:run` - Local Dapr Runner
 
 Validate local setup and run single-service (`dapr run`) or multi-app (`dapr run -f .`) topologies using `skills/dapr-cli-and-local-dev/SKILL.md`.
 

@@ -2,7 +2,7 @@
 description: "Check Microsoft Dataverse connectivity (WhoAmI), toolchain readiness, Service Protection rate limits, solutions, and tables"
 ---
 
-# `/dataverse:status` — Environment, Identity & Rate-Limit Status
+# `/dataverse:status` - Environment, Identity & Rate-Limit Status
 
 Inspect local toolchain readiness and live Dataverse environment health.
 

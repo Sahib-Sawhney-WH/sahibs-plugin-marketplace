@@ -2,9 +2,9 @@
 description: "Deploy Dapr applications to Kubernetes (Helm HA), Azure Container Apps, AKS, AWS EKS, AWS ECS Fargate, GCP GKE, Google Cloud Run, or Docker Compose"
 ---
 
-# `/dapr:deploy` — Multi-Cloud & Kubernetes Dapr Deployment
+# `/dapr:deploy` - Multi-Cloud & Kubernetes Dapr Deployment
 
-Generate infrastructure, keyless IAM bindings, and deployment manifests—or run validated deployments—using `skills/dapr-cloud-and-kubernetes/SKILL.md`.
+Generate infrastructure, keyless IAM bindings, and deployment manifests - or run validated deployments - using `skills/dapr-cloud-and-kubernetes/SKILL.md`.
 
 ## Supported Targets
 

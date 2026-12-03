@@ -2,7 +2,7 @@
 description: "Assess and incrementally migrate existing microservices, message consumers, cron jobs, or AI agents to open-source Dapr 1.19+"
 ---
 
-# `/dapr:migrate` — Incremental Dapr Migration
+# `/dapr:migrate` - Incremental Dapr Migration
 
 Perform a read-only codebase discovery, present a **Migration Assessment Report** for approval, and migrate integration sites incrementally to Dapr 1.19+ using `skills/dapr-migrate/SKILL.md`.
 

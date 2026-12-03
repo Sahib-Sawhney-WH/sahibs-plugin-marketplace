@@ -1,6 +1,6 @@
 ---
 name: apex-debug-and-forensics
-description: "Eliminates guess-and-patch thrashing on bugs, test failures, race conditions, and production incidents via 4-stage scientific root-cause forensics, boundary instrumentation, binary-search hypothesis splits, and a 3-strike architecture reset. Use on /apex:debug or any unexpected failure."
+description: "Eliminates guess-and-patch thrashing on bugs, test failures, race conditions, and multi-domain breakages via 4-stage scientific root-cause forensics, parallel independent-domain triage, and a 3-strike architecture reset. Use on /apex:debug or unexpected failures."
 ---
 
 # Systematic Root-Cause Debugging & Runtime Forensics
@@ -9,7 +9,13 @@ description: "Eliminates guess-and-patch thrashing on bugs, test failures, race 
 ```text
 NO PRODUCTION FIXES WITHOUT PROVEN ROOT CAUSE FIRST.
 ```
-Belt-and-suspenders guards that *"might help"* are unverified hypotheses—they do **not** ship!
+Belt-and-suspenders guards that *"might help"* are unverified hypotheses; they do **not** ship.
+
+## Parallel Triage When 3+ Unrelated Domains Fail
+When a test run exposes **3 or more independent failures** across unrelated subsystems/files (with no shared state or common root exception):
+1. Group failures by independent subsystem/file ownership.
+2. Dispatch one scoped agent per independent domain concurrently (each owning strictly disjoint files) to run the 4 phases below.
+3. Once all domain agents return, verify zero file overlap and run the **full integrated test suite** in the main workspace.
 
 ## The 4 Mandatory Phases
 
@@ -28,8 +34,8 @@ Belt-and-suspenders guards that *"might help"* are unverified hypotheses—they 
 2. Test **one** variable at a time. Never bundle 3 speculative tweaks into one run.
 
 ### Phase 4: Fail-First Regression Test & Minimal Source Fix
-1. Write a focused test reproducing the exact failure -> watch it **FAIL**.
-2. Fix the bug **at the source** where bad state originated (not a downstream symptom null-check!).
+1. Write a focused behavioral test reproducing the exact failure -> watch it **FAIL**.
+2. Fix the bug **at the source** where bad state originated (not a downstream symptom null-check).
 3. Verify the regression test **PASSES** and the full suite stays green (`verify_evidence.py`).
 
 ---
@@ -37,7 +43,7 @@ Belt-and-suspenders guards that *"might help"* are unverified hypotheses—they 
 ## 3-Strike Anti-Thrashing Breaker
 If **2 consecutive fix attempts** fail (or fix A breaks B):
 - **STOP PATCHING IMMEDIATELY.** Two failed fixes sharing a premise mean **the premise itself is false** (`Attack the Premise`).
-- Revert speculative edits, step back to question the data/ownership architecture from first principles, and present the evidence before attempting Fix #3.
+- Revert speculative edits, step back to question the data/ownership architecture from first principles, log the pivot in `.apex/decisions.tsv` if running on autopilot, and present evidence if all 3 approach pivots hit a dead end.
 
 ## References
-- [references/root-cause-and-bisect.md](./references/root-cause-and-bisect.md) — Backward data-flow tracing, `git bisect run`, and flaky/race condition forensics
+- [references/root-cause-and-bisect.md](./references/root-cause-and-bisect.md) - Backward data-flow tracing, `git bisect run`, and flaky/race condition forensics

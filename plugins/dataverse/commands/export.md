@@ -3,7 +3,7 @@ description: "Export Dataverse records via OData, FetchXML, or SQL to CSV or JSO
 argument-hint: "<table_name> [output_file]"
 ---
 
-# `/dataverse:export` — Paginated Dataverse Data Export
+# `/dataverse:export` - Paginated Dataverse Data Export
 
 Export filtered Dataverse data to CSV or JSON (`skills/dataverse-queries/SKILL.md`).
 

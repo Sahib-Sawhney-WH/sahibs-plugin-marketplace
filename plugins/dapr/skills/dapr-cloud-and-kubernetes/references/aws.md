@@ -11,7 +11,7 @@ Never store static `accessKey` / `secretKey` in Dapr `Component` YAMLs! When `ac
 
 - **EKS Pod Identity (Recommended for new EKS clusters)**:
   1. Enable the `eks-pod-identity-agent` add-on on the cluster.
-  2. Create a dedicated Kubernetes `ServiceAccount` per microservice (never share one ServiceAccount across all Dapr apps—`daprd` inherits the Pod's ServiceAccount permissions!).
+  2. Create a dedicated Kubernetes `ServiceAccount` per microservice (never share one ServiceAccount across all Dapr apps - `daprd` inherits the Pod's ServiceAccount permissions!).
   3. Create an IAM Role trusting `pods.eks.amazonaws.com` (`sts:AssumeRole`, `sts:TagSession`) with least-privilege policies (DynamoDB table ARN, SNS/SQS ARNs, Secrets Manager prefix ARN, or Bedrock `bedrock:InvokeModel`).
   4. Associate them:
      ```bash
@@ -32,16 +32,16 @@ Never store static `accessKey` / `secretKey` in Dapr `Component` YAMLs! When `ac
 
 ---
 
-## Option 2: Amazon ECS on Fargate — Serverless Sidecar Pattern (No Kubernetes!)
+## Option 2: Amazon ECS on Fargate - Serverless Sidecar Pattern (No Kubernetes!)
 
 In ECS Fargate (`awsvpc` network mode), containers inside the same **Task Definition** share `127.0.0.1`! Run your app container alongside a `daprd` sidecar container:
 
 ### Critical ECS Fargate Best Practices
-1. **Use Task IAM Role (`taskRoleArn`) — NOT `executionRoleArn`**: Put DynamoDB / SNS / SQS / Secrets Manager / Bedrock permissions on `taskRoleArn`. `daprd` automatically uses the ECS Task Metadata credential endpoint!
+1. **Use Task IAM Role (`taskRoleArn`) - NOT `executionRoleArn`**: Put DynamoDB / SNS / SQS / Secrets Manager / Bedrock permissions on `taskRoleArn`. `daprd` automatically uses the ECS Task Metadata credential endpoint!
 2. **Bind `daprd` Strictly to Loopback (`127.0.0.1`)**: Pass `"--dapr-listen-addresses", "127.0.0.1"` so other tasks in the VPC cannot hit your sidecar's HTTP/gRPC ports (`3500` / `50001`).
 3. **Startup Sequencing (`dependsOn` + HealthCheck)**: Add a container health check on `daprd` (`/v1.0/healthz` or `/v1.0/healthz/outbound`) and set `"dependsOn": [{"containerName": "daprd", "condition": "HEALTHY"}]` (or wait in code) so your app doesn't call Dapr before components initialize.
 4. **Bake or Mount Component YAMLs**: Bake non-secret component YAMLs (which need zero secrets thanks to `taskRoleArn`!) into a tiny read-only volume/layer or EFS mount at `/components`.
-5. **Service Discovery & Actors Caveat**: For State, Pub/Sub (`pubsub.aws.snssqs`), Secrets, Bindings, and Bedrock Conversation API, no control plane is needed—pass `"--placement-host-address", ""` and `"--scheduler-host-address", ""`! Only deploy standalone `placement` and `scheduler` ECS services (registered in AWS Cloud Map / Service Connect) if you require Virtual Actors, Workflows, or Jobs.
+5. **Service Discovery & Actors Caveat**: For State, Pub/Sub (`pubsub.aws.snssqs`), Secrets, Bindings, and Bedrock Conversation API, no control plane is needed - pass `"--placement-host-address", ""` and `"--scheduler-host-address", ""`! Only deploy standalone `placement` and `scheduler` ECS services (registered in AWS Cloud Map / Service Connect) if you require Virtual Actors, Workflows, or Jobs.
 
 ### ECS Fargate Task Definition Snippet (`task-def.json`)
 ```json

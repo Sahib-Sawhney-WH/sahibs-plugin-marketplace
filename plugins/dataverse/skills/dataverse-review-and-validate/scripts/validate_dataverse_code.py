@@ -349,7 +349,7 @@ class DataverseCodeValidator:
                         "CRITICAL",
                         f"{filepath}:{lineno}",
                         f"C# `IPlugin` `{cls_name}` declares mutable instance field `{fname}`",
-                        "Dataverse caches and reuses a single `IPlugin` instance across concurrent threads and different users—mutable fields cause race conditions and cross-user data leaks!",
+                        "Dataverse caches and reuses a single `IPlugin` instance across concurrent threads and different users - mutable fields cause race conditions and cross-user data leaks!",
                         "Make plug-in fields `private readonly` (set only in constructor for unsecure/secure config) and pass per-invocation state via local variables inside `Execute(IServiceProvider)`.",
                     )
 
@@ -551,7 +551,7 @@ def main() -> None:
         warn = [f for f in validator.findings if f.severity == "WARNING"]
         print(f"# Dataverse Code Validation Report\n\nFound: {len(crit)} critical, {len(warn)} warnings\n")
         for f in validator.findings:
-            print(f"- [{f.code}] ({f.severity}) `{f.location}` — {f.message}\n  Why: {f.why}\n  Fix: {f.fix}")
+            print(f"- [{f.code}] ({f.severity}) `{f.location}` - {f.message}\n  Why: {f.why}\n  Fix: {f.fix}")
     sys.exit(0 if passed else 1)
 
 

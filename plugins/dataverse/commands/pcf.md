@@ -3,7 +3,7 @@ description: "Scaffold or upgrade Power Apps Component Framework (PCF) Virtual R
 argument-hint: "[control_or_form_name]"
 ---
 
-# `/dataverse:pcf` — Virtual PCF Controls & Model-Driven TypeScript
+# `/dataverse:pcf` - Virtual PCF Controls & Model-Driven TypeScript
 
 Build modern PCF controls or Unified Interface TypeScript form/command scripts (`skills/dataverse-pcf-and-client-scripts/SKILL.md`).
 

@@ -1,7 +1,7 @@
 {
   "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
   "name": "sahibs-plugin-marketplace",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Cross-agent plugins for Adaptive Engineering OS workflows (Apex), open-source CNCF Dapr microservices & AI agents, and Microsoft Dataverse / Power Platform enterprise development",
   "owner": {
     "name": "Sahib Sawhney",
@@ -10,8 +10,8 @@
   "plugins": [
     {
       "name": "apex",
-      "description": "Primary Adaptive Engineering OS plugin synthesizing Socratic spec alignment (never build the wrong thing) with cognitive multi-model routing (Scout/Builder/Judge/Arena), hard runtime verification, statechart invariant checking, and automated anti-slop lean code guardrails. Includes 10 skills, 14 /apex:* commands, 6 subagents, and live hooks.",
-      "version": "1.0.0",
+      "description": "Primary Adaptive Engineering OS plugin synthesizing 3-gear alignment (adaptive triage, opt-in Never-Block Autopilot with .apex/decisions.tsv trails, and Socratic spec discovery) with on-demand or always-on activation, cognitive multi-model routing (Scout/Builder/Judge/Arena), 7-question benchmark & runtime proof gates, statechart invariant checking, and automated anti-slop lean code guardrails. Includes 10 skills, 17 /apex:* commands, 6 subagents, and live hooks.",
+      "version": "1.1.0",
       "author": {
         "name": "Sahib Sawhney",
         "email": "sahibsawhneyprofessional@gmail.com"

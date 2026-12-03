@@ -3,7 +3,7 @@ description: "Manage Power Platform ALM with pac CLI (solution init, export, unp
 argument-hint: "[init|unpack|pack|settings|cicd]"
 ---
 
-# `/dataverse:solution` — Enterprise Power Platform ALM & CI/CD
+# `/dataverse:solution` - Enterprise Power Platform ALM & CI/CD
 
 Automate Dataverse solution packaging, source control unpacking, and keyless OIDC deployments (`skills/dataverse-alm-and-pac-cli/SKILL.md`).
 

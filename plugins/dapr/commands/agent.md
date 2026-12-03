@@ -2,9 +2,9 @@
 description: "Build durable open-source AI agents and multi-agent systems with Dapr Agents v1.x (Python) or Dapr.AI (.NET)"
 ---
 
-# `/dapr:agent` — Open-Source Dapr Agents (v1.x)
+# `/dapr:agent` - Open-Source Dapr Agents (v1.x)
 
-Scaffold fault-tolerant, workflow-backed AI agents, tools, MCP integrations, and multi-agent topologies using `skills/dapr-agents/SKILL.md` (100% open-source CNCF `dapr-agents>=1.0.9` & `.NET Dapr.AI`—zero proprietary Diagrid wrappers).
+Scaffold fault-tolerant, workflow-backed AI agents, tools, MCP integrations, and multi-agent topologies using `skills/dapr-agents/SKILL.md` (100% open-source CNCF `dapr-agents>=1.0.9` & `.NET Dapr.AI` - zero proprietary Diagrid wrappers).
 
 ## Architecture & Verified v1.x APIs
 

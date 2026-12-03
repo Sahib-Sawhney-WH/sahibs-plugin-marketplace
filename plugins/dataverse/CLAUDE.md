@@ -1,4 +1,4 @@
-# CLAUDE.md — Microsoft Dataverse & Power Platform Master Plugin
+# CLAUDE.md - Microsoft Dataverse & Power Platform Master Plugin
 
 Follow the routing table and engineering invariants in [`AGENTS.md`](./AGENTS.md) and [`rules/AGENTS.md`](./rules/AGENTS.md).
 

@@ -12,6 +12,8 @@ _MOD = importlib.util.module_from_spec(_SPEC)
 sys.modules["_apex_configure_models"] = _MOD
 _SPEC.loader.exec_module(_MOD)
 
+ACTIVATION_MODES = _MOD.ACTIVATION_MODES
+AUTONOMY_MODES = _MOD.AUTONOMY_MODES
 PRESETS = _MOD.PRESETS
 render_markdown_rule = _MOD.render_markdown_rule
 write_routing_config = _MOD.write_routing_config

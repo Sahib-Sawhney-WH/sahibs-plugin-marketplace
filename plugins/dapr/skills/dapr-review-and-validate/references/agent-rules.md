@@ -24,7 +24,7 @@ Verified against upstream `github.com/dapr/dapr-agents` (`1.0.x` through `>=1.0.
 
 | Rule ID | Severity | What to Detect | Why It Matters | Fix |
 | :--- | :--- | :--- | :--- | :--- |
-| `DAG-HOOK-001` | critical | Non-deterministic I/O, HTTP, DB, random, or wall-clock calls inside `Hooks(before_tool_call=[...])` | `before_tool_call` runs directly inside the **workflow orchestrator body**—breaks replay determinism! | Keep `before_tool_call` pure/deterministic; move I/O into `before_llm_call` or an Activity |
+| `DAG-HOOK-001` | critical | Non-deterministic I/O, HTTP, DB, random, or wall-clock calls inside `Hooks(before_tool_call=[...])` | `before_tool_call` runs directly inside the **workflow orchestrator body** - breaks replay determinism! | Keep `before_tool_call` pure/deterministic; move I/O into `before_llm_call` or an Activity |
 | `DAG-HOOK-002` | warning | Returning `RequireApproval(...)` from `before_llm_call` or `after_llm_call`, OR registering `after_tool_call` expecting runtime execution | `RequireApproval` is unsupported on LLM hooks, and `after_tool_call` is reserved/undispatched in current `dapr-agents` | Use `RequireApproval` on `before_tool_call` only; move post-tool logic inside the tool or `MCPServer` `afterCallTool` workflow |
 
 ## 3. Memory, State & Packaging Rules (`DAG-MEM-*`)

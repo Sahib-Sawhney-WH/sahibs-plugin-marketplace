@@ -901,7 +901,7 @@ def print_report(passed: bool, findings: List[Finding], targets: List[str], as_j
             continue
         print(f"## {title}")
         for f in bucket:
-            print(f"- [{f.code}] `{f.location}` — {f.message}")
+            print(f"- [{f.code}] `{f.location}` - {f.message}")
             print(f"  Why: {f.why}")
             print(f"  Fix: {f.fix}")
         print()

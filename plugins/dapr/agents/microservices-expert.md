@@ -12,7 +12,7 @@ You design and implement Dapr 1.19+ microservices across **Python, .NET, TypeScr
 ## Critical SDK & Runtime Rules
 
 1. **Python Async vs Sync (`dapr>=1.19.0`)**:
-   - Install `"dapr[fastapi]>=1.19.0"`, `"dapr[workflow]>=1.19.0"`, `"dapr[grpc]>=1.19.0"`—**never** retired `dapr-ext-*` packages.
+   - Install `"dapr[fastapi]>=1.19.0"`, `"dapr[workflow]>=1.19.0"`, `"dapr[grpc]>=1.19.0"` - **never** retired `dapr-ext-*` packages.
    - Inside `async def` functions, ALWAYS import `from dapr.clients.aio import DaprClient` for `async with DaprClient() as client: await client....`! Using `from dapr.clients import DaprClient` inside `async with` raises `TypeError` at runtime.
 2. **.NET (`Dapr.* 1.19.1+`)**:
    - Register singleton `builder.Services.AddDaprClient()`, `AddDaprWorkflow(...)`, `AddDaprJobsClient()`, `AddActors(...)`, and `Dapr.AI` `AddDaprConversationClient()`.
@@ -24,7 +24,7 @@ You design and implement Dapr 1.19+ microservices across **Python, .NET, TypeScr
    - Use `rawPayload: "true"` when raw payloads are required (never `isRawPayload`, which `daprd` ignores).
 5. **Jobs API (`/v1.0/jobs/{name}`)**:
    - Prefer Dapr Jobs over `bindings.cron` for multi-replica HA scheduling.
-   - Mount the job callback handler at root **`POST /job/{name}`** on `app-port`—never under `/api/job/{name}` or `/dapr/job/{name}` (`DK8S-006`).
+   - Mount the job callback handler at root **`POST /job/{name}`** on `app-port` - never under `/api/job/{name}` or `/dapr/job/{name}` (`DK8S-006`).
 6. **Actors & Conversation AI**:
    - Actor HTTP path is `/v1.0/actors/{actorType}/{actorId}/method/{methodName}` and requires exactly one `actorStateStore: "true"`.
    - Use Conversation API (`v1alpha2` / `converse_alpha2`) with `conversation.*` components for provider-agnostic LLM calls, PII scrubbing, and tool calling.

@@ -5,7 +5,7 @@ All templates place `auth:` and `scopes:` at the **root** level (never inside `s
 > [!IMPORTANT]
 > **Actors & Workflows Requirement**: Set `actorStateStore: "true"` on **at most one** state store per application. For multi-agent `agent-registry` stores in `dapr-agents`, set `keyPrefix: none` and `actorStateStore: "false"`.
 
-## 1. Redis (`state.redis`) — Local Dev vs Production TLS
+## 1. Redis (`state.redis`) - Local Dev vs Production TLS
 
 ### Local Development (`dapr run`)
 ```yaml
@@ -52,7 +52,7 @@ scopes:
   - orders-service
 ```
 
-## 2. SQLite (`state.sqlite`) — Zero-Docker Local / Slim Mode
+## 2. SQLite (`state.sqlite`) - Zero-Docker Local / Slim Mode
 ```yaml
 apiVersion: dapr.io/v1alpha1
 kind: Component
@@ -68,7 +68,7 @@ spec:
       value: "true"
 ```
 
-## 3. PostgreSQL (`state.postgresql` v2) — Recommended Production SQL Store
+## 3. PostgreSQL (`state.postgresql` v2) - Recommended Production SQL Store
 Supports transactions, ETags, State Query API, and Transactional Outbox.
 ```yaml
 apiVersion: dapr.io/v1alpha1
@@ -94,7 +94,7 @@ scopes:
   - orders-service
 ```
 
-## 4. Azure Cosmos DB (`state.azure.cosmosdb`) — Keyless Managed / Workload Identity
+## 4. Azure Cosmos DB (`state.azure.cosmosdb`) - Keyless Managed / Workload Identity
 Requires *Cosmos DB Built-in Data Contributor* data-plane RBAC role on the app's Managed/Workload Identity.
 ```yaml
 apiVersion: dapr.io/v1alpha1
@@ -120,8 +120,8 @@ scopes:
   - orders-service
 ```
 
-## 5. AWS DynamoDB (`state.aws.dynamodb`) — Keyless EKS Pod Identity / IRSA / ECS Task Role
-Do **not** specify `accessKey` or `secretKey` in production—`daprd` inherits AWS IAM credentials from the Pod ServiceAccount or ECS Task Role automatically.
+## 5. AWS DynamoDB (`state.aws.dynamodb`) - Keyless EKS Pod Identity / IRSA / ECS Task Role
+Do **not** specify `accessKey` or `secretKey` in production - `daprd` inherits AWS IAM credentials from the Pod ServiceAccount or ECS Task Role automatically.
 ```yaml
 apiVersion: dapr.io/v1alpha1
 kind: Component
@@ -144,7 +144,7 @@ scopes:
   - orders-service
 ```
 
-## 6. Google Cloud Firestore (`state.gcp.firestore`) — Keyless GKE Workload Identity
+## 6. Google Cloud Firestore (`state.gcp.firestore`) - Keyless GKE Workload Identity
 *(Note: `state.gcp.firestore` v1 supports KV & ETags; for Actors/Workflows on GCP, prefer Cloud SQL PostgreSQL `state.postgresql` v2 or Memorystore Redis `state.redis` which support multi-item transactions.)*
 ```yaml
 apiVersion: dapr.io/v1alpha1

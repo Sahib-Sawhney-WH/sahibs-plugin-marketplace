@@ -85,4 +85,4 @@ with DataverseClient(os.environ["DATAVERSE_URL"], DefaultAzureCredential()) as c
 ---
 
 ## References
-- [references/fastapi-and-etl-patterns.md](./references/fastapi-and-etl-patterns.md) — Idempotent Alternate Key Upsert pipelines, Dapr Workflow + Dataverse activity patterns, and pytest mocking
+- [references/fastapi-and-etl-patterns.md](./references/fastapi-and-etl-patterns.md) - Idempotent Alternate Key Upsert pipelines, Dapr Workflow + Dataverse activity patterns, and pytest mocking

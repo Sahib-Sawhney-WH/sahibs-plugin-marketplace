@@ -306,7 +306,7 @@ def main() -> None:
             print(f"Diff Footprint: +{stats['added']} / -{stats['removed']} (net {stats.get('net_delta', 0):+d} lines across {len(stats['files'])} files)")
         print(f"Found: {len(crit)} critical, {len(warn)} warnings\n")
         for f in scanner.findings:
-            print(f"- [{f.code}] ({f.severity}) `{f.location}` — {f.message}\n  Fix: {f.fix}")
+            print(f"- [{f.code}] ({f.severity}) `{f.location}` - {f.message}\n  Fix: {f.fix}")
     sys.exit(0 if passed else 1)
 
 

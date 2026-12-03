@@ -3,7 +3,7 @@ description: "Generate strongly-typed Python (Pydantic v2 + AsyncDataverseClient
 argument-hint: "<table_name> [--lang python|dotnet|ts]"
 ---
 
-# `/dataverse:generate-client` — Typed Dataverse Client Generator
+# `/dataverse:generate-client` - Typed Dataverse Client Generator
 
 Generate strongly-typed models and repository clients from live Dataverse metadata or schema definitions.
 

@@ -5,7 +5,7 @@
 Combine **sidecar spans** (workflows, activities, state, pub/sub, conversation metrics) with **agent spans** (OpenInference LLM calls, token usage, tool executions):
 
 1. **Sidecar `Configuration` (`resources/tracing.yaml`)**: Point at Zipkin (`http://localhost:9411/api/v2/spans`, included in `dapr init`) or an OTel Collector / Jaeger (`localhost:4317`, `protocol: grpc`).
-2. **`DurableAgent` App Telemetry**: `AgentObservabilityConfig` is **off by default**. Both `enabled=True` AND `tracing_enabled=True` (plus a non-empty `endpoint` when using `ZIPKIN`, `OTLP_GRPC`, or `OTLP_HTTP`—omitting `endpoint` raises `ValueError` at startup!) are required:
+2. **`DurableAgent` App Telemetry**: `AgentObservabilityConfig` is **off by default**. Both `enabled=True` AND `tracing_enabled=True` (plus a non-empty `endpoint` when using `ZIPKIN`, `OTLP_GRPC`, or `OTLP_HTTP` - omitting `endpoint` raises `ValueError` at startup!) are required:
 
 ```python
 from dapr_agents.agents.configs import AgentObservabilityConfig, AgentTracingExporter
@@ -37,7 +37,7 @@ env:
 
 ## 2. Pure Open-Source Durable AI Agents in .NET (`Dapr.AI` + `Dapr.Workflow`)
 
-`dapr-agents` is a Python-native framework. In .NET, build **100% Apache-2.0 open-source** durable AI agents—without any proprietary BUSL-1.1 wrapper—by pairing official `Dapr.AI` + `Dapr.AI.Microsoft.Extensions` (`IChatClient`) with `Dapr.Workflow` (`1.19.1+`):
+`dapr-agents` is a Python-native framework. In .NET, build **100% Apache-2.0 open-source** durable AI agents - without any proprietary BUSL-1.1 wrapper - by pairing official `Dapr.AI` + `Dapr.AI.Microsoft.Extensions` (`IChatClient`) with `Dapr.Workflow` (`1.19.1+`):
 
 ```bash
 dotnet add package Dapr.Workflow --version 1.19.1

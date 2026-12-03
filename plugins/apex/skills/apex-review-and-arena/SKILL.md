@@ -8,8 +8,8 @@ description: "Runs two-stage independent code review (spec-auditor + adversarial
 ## 1. Two-Stage Independent Review
 
 Never collapse spec checking and code-quality critique into one rubber-stamp pass:
-- **Stage 1 — `spec-auditor`**: Compares `BASE..HEAD` diff against the Spec/Contract line-by-line. Flags missing requirements AND unrequested scope creep.
-- **Stage 2 — `adversarial-judge`** (`judge` high-reasoning tier): Probes concurrency races, partial-failure corruption, security trust boundaries, and `Subtract-Before-Add` deletions.
+- **Stage 1 - `spec-auditor`**: Compares `BASE..HEAD` diff against the Spec/Contract line-by-line. Flags missing requirements AND unrequested scope creep.
+- **Stage 2 - `adversarial-judge`** (`judge` high-reasoning tier): Probes concurrency races, partial-failure corruption, security trust boundaries, and `Subtract-Before-Add` deletions.
 
 ---
 
@@ -17,7 +17,7 @@ Never collapse spec checking and code-quality critique into one rubber-stamp pas
 
 When stress-testing a critical diff or contested design:
 1. Spawn 1–3 fresh `adversarial-judge` workers (across diverse model families when available) with a strict mandate:
-   > **"Try to break this change. A finding survives ONLY when you prove it with a real run—a failing test, a minimal repro script, or actual command output showing broken behavior. Omit style opinions, naming nits, and hypothetical future risks you did not execute. ' Zero verified findings' is a valid result."**
+   > **"Try to break this change. A finding survives ONLY when you prove it with a real run - a failing test, a minimal repro script, or actual command output showing broken behavior. Omit style opinions, naming nits, and hypothetical future risks you did not execute. ' Zero verified findings' is a valid result."**
 2. Re-run every reported repro command yourself; keep **only** findings whose command output proves a real contract break, merge duplicates sharing a root cause, and report dropped unverified claims count.
 
 ---
@@ -37,7 +37,7 @@ When a non-trivial design or implementation admits multiple valid shapes and pic
 
 When a human or bot reviewer posts comments:
 - **Never** reply *"You're absolutely right!"* or *"Great point!"* before checking the codebase!
-- Verify each comment against actual code, version targets, and callers. If a suggestion breaks compatibility or adds unused YAGNI bloat, push back concisely with `file:line` or test evidence; if valid, state the technical fix (`"Fixed in parser.py:48 — added empty-token guard"`) and test each item individually.
+- Verify each comment against actual code, version targets, and callers. If a suggestion breaks compatibility or adds unused YAGNI bloat, push back concisely with `file:line` or test evidence; if valid, state the technical fix (`"Fixed in parser.py:48 - added empty-token guard"`) and test each item individually.
 
 ## References
-- [references/interrogate-and-arena-protocol.md](./references/interrogate-and-arena-protocol.md) — Step-by-step prompts and worktree isolation cleanup for `/apex:interrogate` and `/apex:arena`
+- [references/interrogate-and-arena-protocol.md](./references/interrogate-and-arena-protocol.md) - Step-by-step prompts and worktree isolation cleanup for `/apex:interrogate` and `/apex:arena`

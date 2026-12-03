@@ -1,4 +1,4 @@
-# CLAUDE.md — Open-Source Dapr & Dapr Agents Master Plugin
+# CLAUDE.md - Open-Source Dapr & Dapr Agents Master Plugin
 
 See [`AGENTS.md`](./AGENTS.md) for the complete skill routing table and core engineering invariants, and [`rules/AGENTS.md`](./rules/AGENTS.md) for detailed CRD, SDK, Dapr Agents, and multi-cloud security rules.
 

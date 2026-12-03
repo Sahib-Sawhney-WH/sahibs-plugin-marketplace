@@ -1,10 +1,11 @@
 """
-End-to-End Tests for Apex CLI Tools & Lifecycle Hooks (`v1.0.0`)
-================================================================
+End-to-End Tests for Apex CLI Tools, Decision Trail & Lifecycle Hooks (`v1.1.0`)
+================================================================================
 """
 
 import importlib.util
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -16,6 +17,7 @@ PLUGIN_ROOT = Path(__file__).resolve().parent.parent
 LEAN_PATH = PLUGIN_ROOT / "skills" / "apex-lean-and-unslop" / "scripts" / "lean_diff_check.py"
 EVIDENCE_PATH = PLUGIN_ROOT / "skills" / "apex-verify-and-prove" / "scripts" / "verify_evidence.py"
 PLAN_PATH = PLUGIN_ROOT / "skills" / "apex-spec-and-plan" / "scripts" / "validate_plan.py"
+DECISION_PATH = PLUGIN_ROOT / "skills" / "apex-execute-and-tdd" / "scripts" / "log_decision.py"
 MODELS_PATH = PLUGIN_ROOT / "scripts" / "configure_models.py"
 SESSION_HOOK = PLUGIN_ROOT / "hooks" / "session-bootstrap.mjs"
 POST_EDIT_HOOK = PLUGIN_ROOT / "hooks" / "post-edit-lean-guard.mjs"
@@ -33,6 +35,7 @@ def _load_mod(name: str, path: Path):
 lean_mod = _load_mod("lean_diff_check", LEAN_PATH)
 evd_mod = _load_mod("verify_evidence", EVIDENCE_PATH)
 plan_mod = _load_mod("validate_plan", PLAN_PATH)
+decision_mod = _load_mod("log_decision", DECISION_PATH)
 models_mod = _load_mod("configure_models", MODELS_PATH)
 
 
@@ -86,7 +89,7 @@ export async function save() {
         assert "SLOP-005" in {x.code for x in s.findings}
 
 
-class TestVerifyEvidence:
+class TestVerifyEvidenceAndDecisionTrail:
     def test_detects_vacuous_zero_test_runs(self):
         assert evd_mod.inspect_output_for_vacuous_pass(0, "=== collected 0 items ===") is not None
         assert evd_mod.inspect_output_for_vacuous_pass(0, "No tests found, exiting 0") is not None
@@ -98,8 +101,28 @@ class TestVerifyEvidence:
         assert proof.exit_code == 0
         assert "12 passed" in proof.output_excerpt
 
+    def test_decision_trail_sanitizes_formulas_and_slices_latest_session(self, temp_dir):
+        tsv = temp_dir / ".apex" / "decisions.tsv"
+        decision_mod.append_decision(tsv, phase="start", decision="Old goal", result="proven")
+        decision_mod.append_decision(tsv, phase="start", decision="Exit Predicate: pytest green", result="active")
+        decision_mod.append_decision(
+            tsv,
+            phase="ruling",
+            decision="=EVIL()\tTabbed\nText",
+            why="@avoid-flaky-mocks",
+            evidence="14 passed",
+            result="kept",
+        )
+        rows = decision_mod.read_latest_session_rows(tsv)
+        assert len(rows) == 2
+        assert rows[1][2] == "'=EVIL() Tabbed Text"
+        assert rows[1][3] == "'@avoid-flaky-mocks"
+        summary = decision_mod.render_markdown_summary(tsv)
+        assert "Exit Predicate: pytest green" in summary
+        assert "Old goal" not in summary
 
-class TestPlanValidatorAndModelRouting:
+
+class TestPlanValidatorModelRoutingAndCommands:
     def test_valid_and_vague_plans(self):
         good = """# Cache Plan
 ### Task 1: Add LRU store
@@ -115,21 +138,34 @@ Update as needed and handle edge cases appropriately.
         codes = {f.code for f in plan_mod.validate_plan_text(bad)}
         assert {"PLAN-002", "PLAN-003", "PLAN-004"}.issubset(codes)
 
-    def test_configure_models_writes_all_presets_and_harness_rules(self, temp_dir):
+    def test_configure_models_writes_presets_autonomy_and_activation_modes(self, temp_dir):
         for preset in ("balanced", "max-rigor", "fast", "inherit"):
-            out = models_mod.write_routing_config(temp_dir, preset, emit_harness_rules=True)
+            out = models_mod.write_routing_config(
+                temp_dir,
+                preset,
+                emit_harness_rules=True,
+                autonomy="autopilot",
+                activation="on-demand",
+            )
             data = json.loads(out.read_text(encoding="utf-8"))
             assert data["preset"] == preset
+            assert data["autonomy"] == "autopilot"
+            assert data["activation"] == "on-demand"
             assert {"scout", "builder", "judge"} == set(data["roles"].keys())
-        assert (temp_dir / ".claude" / "apex-models.md").is_file()
-        assert (temp_dir / ".cursor" / "rules" / "apex-models.mdc").is_file()
+        mdc = (temp_dir / ".cursor" / "rules" / "apex-models.mdc").read_text(encoding="utf-8")
+        assert "alwaysApply: false" in mdc
+
+    def test_all_seventeen_commands_exist_including_autonomy_commands(self):
+        cmds = {p.stem for p in (PLUGIN_ROOT / "commands").glob("*.md")}
+        assert len(cmds) == 17
+        assert {"go", "autopilot", "catchup", "pause", "setup", "interrogate", "statechart", "codify"}.issubset(cmds)
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="Node.js required for hook tests")
 class TestApexLifecycleHooks:
-    def test_session_bootstrap_emits_triage_and_reads_models_json(self, temp_dir):
-        models_mod.write_routing_config(temp_dir, "max-rigor", emit_harness_rules=False)
-        proc = subprocess.run(
+    def test_session_bootstrap_supports_adaptive_autopilot_and_on_demand_modes(self, temp_dir):
+        models_mod.write_routing_config(temp_dir, "max-rigor", autonomy="adaptive", activation="always")
+        proc_adaptive = subprocess.run(
             ["node", str(SESSION_HOOK)],
             cwd=str(temp_dir),
             capture_output=True,
@@ -137,13 +173,37 @@ class TestApexLifecycleHooks:
             timeout=10,
             check=False,
         )
-        assert proc.returncode == 0
-        out = json.loads(proc.stdout)
-        ctx = out["hookSpecificOutput"]["additionalContext"]
-        assert "TRIAGE FIRST" in ctx
-        assert 'preset="max-rigor"' in ctx
+        assert proc_adaptive.returncode == 0
+        ctx_adaptive = json.loads(proc_adaptive.stdout)["hookSpecificOutput"]["additionalContext"]
+        assert "ADAPTIVE TRIAGE" in ctx_adaptive
+        assert 'preset="max-rigor"' in ctx_adaptive
 
-    def test_post_edit_hook_catches_swallowed_exception_and_stays_silent_on_clean_code(self, temp_dir):
+        models_mod.write_routing_config(temp_dir, "balanced", autonomy="autopilot", activation="always")
+        proc_auto = subprocess.run(
+            ["node", str(SESSION_HOOK)],
+            cwd=str(temp_dir),
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=False,
+        )
+        ctx_auto = json.loads(proc_auto.stdout)["hookSpecificOutput"]["additionalContext"]
+        assert "AUTOPILOT ACTIVE" in ctx_auto
+        assert "NEVER BLOCK ON THE HUMAN" in ctx_auto
+
+        models_mod.write_routing_config(temp_dir, "balanced", autonomy="adaptive", activation="on-demand")
+        proc_dormant = subprocess.run(
+            ["node", str(SESSION_HOOK)],
+            cwd=str(temp_dir),
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=False,
+        )
+        assert proc_dormant.returncode == 0
+        assert proc_dormant.stdout.strip() == ""
+
+    def test_post_edit_hook_catches_swallowed_exception_and_honors_on_demand(self, temp_dir):
         bad_py = temp_dir / "worker.py"
         bad_py.write_text(
             "def run():\n    try:\n        work()\n    except Exception:\n        pass\n",
@@ -151,6 +211,7 @@ class TestApexLifecycleHooks:
         )
         proc_bad = subprocess.run(
             ["node", str(POST_EDIT_HOOK)],
+            cwd=str(temp_dir),
             input=json.dumps({"tool_name": "Write", "tool_input": {"file_path": str(bad_py)}}),
             capture_output=True,
             text=True,
@@ -161,10 +222,26 @@ class TestApexLifecycleHooks:
         out_bad = json.loads(proc_bad.stdout)
         assert "SLOP-003" in out_bad["hookSpecificOutput"]["additionalContext"]
 
+        env_dormant = dict(os.environ)
+        env_dormant["APEX_ACTIVATION"] = "on-demand"
+        proc_dormant = subprocess.run(
+            ["node", str(POST_EDIT_HOOK)],
+            cwd=str(temp_dir),
+            env=env_dormant,
+            input=json.dumps({"tool_name": "Write", "tool_input": {"file_path": str(bad_py)}}),
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=False,
+        )
+        assert proc_dormant.returncode == 0
+        assert proc_dormant.stdout.strip() == ""
+
         clean_py = temp_dir / "ok.py"
         clean_py.write_text("def add(a: int, b: int) -> int:\n    return a + b\n", encoding="utf-8")
         proc_ok = subprocess.run(
             ["node", str(POST_EDIT_HOOK)],
+            cwd=str(temp_dir),
             input=json.dumps({"tool_name": "Write", "tool_input": {"file_path": str(clean_py)}}),
             capture_output=True,
             text=True,

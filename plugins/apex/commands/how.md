@@ -3,7 +3,7 @@ description: "Trace how a subsystem works at runtime (entry points, data shapes,
 argument-hint: "<question_or_subsystem>"
 ---
 
-# `/apex:how` — Runtime Architecture & Ownership Trace
+# `/apex:how` - Runtime Architecture & Ownership Trace
 
 Answer *"how does X work?"* or *"where should Y live?"* (`skills/apex-understand-and-codify/SKILL.md`):
 

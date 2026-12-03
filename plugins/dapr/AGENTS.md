@@ -1,4 +1,4 @@
-# AGENTS.md — Open-Source Dapr & Dapr Agents Master Plugin
+# AGENTS.md - Open-Source Dapr & Dapr Agents Master Plugin
 
 This plugin equips AI coding agents with comprehensive, source-verified capabilities for **100% open-source CNCF Dapr (v1.19+)** and **Dapr Agents (v1.x)** across **Python, .NET, TypeScript/Node.js, Go, and Java**, covering local development through production deployments on **Kubernetes, Azure (Container Apps & AKS), AWS (EKS & ECS Fargate), Google Cloud (GKE & Cloud Run), and Docker Compose**.
 

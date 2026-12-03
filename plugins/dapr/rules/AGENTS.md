@@ -27,7 +27,7 @@ Follow these core engineering invariants whenever creating, editing, migrating, 
 - **Workflow Evolution**: Protect in-flight workflow instances when changing activity order/count using `is_patched` / `IsPatched` or named workflow versioning (`@wfr.versioned_workflow`, `AddDaprWorkflowVersioning`, `AddVersionedWorkflowN`).
 - **Actor / Workflow State Store**: Workflows and Actors require **exactly one** state store per app with `actorStateStore: "true"`.
 - **Pub/Sub & Outbox Semantics**: Unwrap CloudEvents (`event.get("data")` unless `rawPayload: "true"`). Return `{"status": "SUCCESS"}` on success, `{"status": "RETRY"}` on transient failures, and `{"status": "DROP"}` on permanent poison/schema errors (paired with `deadLetterTopic` + inbound `Resiliency` retry policy). Never swallow exceptions with `SUCCESS`. Remember Transactional Outbox (`outboxPublishPubsub`) **only** publishes events on `execute_state_transaction`, never on `save_state`.
-- **Jobs API (`/v1.0/jobs/{name}`)**: Dapr Scheduler invokes `POST /job/{job_name}` at the **root** of your app port—never mount the job callback under an API router prefix like `/api/job/{name}` or `/dapr/job/{name}`, and never invent custom callback URL headers.
+- **Jobs API (`/v1.0/jobs/{name}`)**: Dapr Scheduler invokes `POST /job/{job_name}` at the **root** of your app port - never mount the job callback under an API router prefix like `/api/job/{name}` or `/dapr/job/{name}`, and never invent custom callback URL headers.
 - **Actors HTTP Path**: Actor method invocation is `/v1.0/actors/{actorType}/{actorId}/method/{methodName}` (never omit `/method/`). Sidecar health endpoints are `/v1.0/healthz` and `/v1.0/healthz/outbound`.
 
 ## 5. Dapr Agents (`dapr-agents>=1.0.9`, Python 3.11–3.14)
@@ -41,4 +41,4 @@ Follow these core engineering invariants whenever creating, editing, migrating, 
   - **Azure**: AKS Workload Identity / ACA Managed Identity (`azureClientId` for user-assigned MI; automatic for system-assigned MI + RBAC).
   - **AWS**: EKS Pod Identity (`pods.eks.amazonaws.com`) or IRSA (`eks.amazonaws.com/role-arn`); ECS Fargate Task IAM Role + `--dapr-listen-addresses=127.0.0.1`.
   - **GCP**: GKE Workload Identity Federation (`iam.gke.io/gcp-service-account`); Cloud Run multi-container sidecars with service identity.
-- **API Token Auth**: Configure via `DAPR_API_TOKEN` / `APP_API_TOKEN` (or K8s `dapr.io/api-token-secret` / `dapr.io/app-token-secret` annotations)—never via non-existent `Configuration` signingKey fields.
+- **API Token Auth**: Configure via `DAPR_API_TOKEN` / `APP_API_TOKEN` (or K8s `dapr.io/api-token-secret` / `dapr.io/app-token-secret` annotations) - never via non-existent `Configuration` signingKey fields.

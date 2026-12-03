@@ -13,9 +13,9 @@ This plugin targets **100% open-source CNCF Dapr (`v1.19+`, compatible with `1.1
 | **Python Dapr Agents** | `dapr-agents>=1.0.9` (`DurableAgent`, `AgentRunner`, `DaprChatClient`, `MCPClient`), optional `"dapr-agents[claude]"` (`ClaudeAgentExecutor`) & `"dapr-agents[drasi]"` | Removed pre-1.0 `AssistantAgent`, `AgentService`, `DurableAgent.from_context`, `MCPToolProvider`; proprietary BUSL-1.1 `diagrid[...]` wrappers |
 | **.NET 8 / 9 / 10** | `Dapr.Client`, `Dapr.AspNetCore`, `Dapr.Workflow`, `Dapr.Messaging`, `Dapr.Jobs`, `Dapr.AI` **`>= 1.19.1`** + Testcontainers | Proprietary `Diagrid.AI.Microsoft.AgentFramework` |
 | **TypeScript / Node.js 20+** | `@dapr/dapr` **`>= 3.19.0`** | Legacy callback-only SDKs |
-| **Go 1.22+** | `github.com/dapr/go-sdk` **`>= v1.13.0`** | — |
-| **Java 21+** | `io.dapr:dapr-spring-bom` **`>= 1.19.1`** + `dapr-spring-boot-4-starter-test` (`@Testcontainers`) | — |
-| **Dapr MCP Server** | `ghcr.io/dapr/dapr-mcp-server:latest` / `github.com/dapr/dapr-mcp-server` | — |
+| **Go 1.22+** | `github.com/dapr/go-sdk` **`>= v1.13.0`** | - |
+| **Java 21+** | `io.dapr:dapr-spring-bom` **`>= 1.19.1`** + `dapr-spring-boot-4-starter-test` (`@Testcontainers`) | - |
+| **Dapr MCP Server** | `ghcr.io/dapr/dapr-mcp-server:latest` / `github.com/dapr/dapr-mcp-server` | - |
 
 ---
 

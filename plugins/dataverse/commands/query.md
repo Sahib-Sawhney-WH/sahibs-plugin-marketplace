@@ -3,7 +3,7 @@ description: "Build, optimize, and execute Dataverse OData v4, FetchXML, or read
 argument-hint: "<natural_language_or_table_query>"
 ---
 
-# `/dataverse:query` — Smart OData, FetchXML & SQL Query Runner
+# `/dataverse:query` - Smart OData, FetchXML & SQL Query Runner
 
 Translate natural language or structured filters into an optimized Dataverse query (`skills/dataverse-queries/SKILL.md`).
 

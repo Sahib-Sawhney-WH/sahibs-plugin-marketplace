@@ -25,7 +25,7 @@ npx skills add Sahib-Sawhney-WH/sahibs-plugin-marketplace/plugins/dataverse
 - **Cursor**: Add `Sahib-Sawhney-WH/sahibs-plugin-marketplace` via `.cursor-plugin/marketplace.json`.
 - **Gemini CLI**: `gemini extensions install https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace --path plugins/dataverse`
 
-### MCP Server Dependencies (Optional — Required Only for Live Environment Queries)
+### MCP Server Dependencies (Optional - Required Only for Live Environment Queries)
 ```bash
 pip install -r plugins/dataverse/mcp/requirements.txt
 ```

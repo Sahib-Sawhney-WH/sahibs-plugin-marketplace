@@ -3,7 +3,7 @@ description: "Design or provision Dataverse Standard, Activity, or Elastic table
 argument-hint: "[domain_or_table_name]"
 ---
 
-# `/dataverse:schema` — Data Model Architect & Table Provisioner
+# `/dataverse:schema` - Data Model Architect & Table Provisioner
 
 Design enterprise Dataverse schemas (`skills/dataverse-schema-design/SKILL.md`) and optionally create them via MCP.
 

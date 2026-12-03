@@ -3,7 +3,7 @@ description: "Spawn 2-3 parallel candidate implementations in isolated worktrees
 argument-hint: "<problem_or_module>"
 ---
 
-# `/apex:arena` — Parallel Multi-Candidate Bake-Off & Grafting
+# `/apex:arena` - Parallel Multi-Candidate Bake-Off & Grafting
 
 Avoid locking into a suboptimal first shape (`skills/apex-review-and-arena/SKILL.md`):
 

@@ -19,7 +19,7 @@
 
 | Rule ID | Severity | What to Detect | Why It Matters | Fix |
 | :--- | :--- | :--- | :--- | :--- |
-| `DDV-PLG-001` | critical | Mutable non-`readonly` instance field on C# `IPlugin` class | `IPlugin` instances are cached singletons shared across concurrent threads & users—leaks data across users! | Keep fields `private readonly` (constructor config only); store per-request state in local variables |
+| `DDV-PLG-001` | critical | Mutable non-`readonly` instance field on C# `IPlugin` class | `IPlugin` instances are cached singletons shared across concurrent threads & users - leaks data across users! | Keep fields `private readonly` (constructor config only); store per-request state in local variables |
 | `DDV-PLG-002` | warning | `IPlugin` calls `service.Update`/`Create`/`Delete` with no `context.Depth` or delta guard, OR calls `service.Update(target)` in Stage 20 `PreOperation` | Causes extra SQL round-trips or infinite recursion (`0x80040251` at `Depth > 8`) | Mutate `Target` in-memory in `PreOperation`; check `context.Depth` & Filtering Attributes in `PostOperation` |
 | `DDV-PLG-003` | warning | `IPlugin` creates `new HttpClient()` without explicit short `Timeout` (`<=15s`) | Holds SQL locks inside synchronous transactions up to the 2-minute sandbox kill limit (`0x8004418d`) | Set `Timeout = TimeSpan.FromSeconds(15)` and offload webhooks to Async `PostOperation` or Service Bus |
 | `DDV-JS-001` | critical | `Xrm.Page` or synchronous `XMLHttpRequest(..., false)` in model-driven client scripts | `Xrm.Page` is removed and sync XHR freezes the browser UI | Pass `executionContext` (`executionContext.getFormContext()`) and await `Xrm.WebApi` |

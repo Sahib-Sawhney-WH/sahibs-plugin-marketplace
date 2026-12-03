@@ -1,4 +1,4 @@
-# Apex Adaptive Engineering OS Compatibility (`v1.0.0`)
+# Apex Adaptive Engineering OS Compatibility (`v1.1.0`)
 
 Language-agnostic, stack-agnostic engineering workflow plugin compatible with any codebase (Python, TypeScript/JavaScript, Rust, Go, C#/.NET, Java, C++, SQL, Terraform/Bicep/Kubernetes).
 
@@ -8,7 +8,7 @@ Language-agnostic, stack-agnostic engineering workflow plugin compatible with an
 
 | Agent / IDE | Discovery & Enforcement Included |
 | :--- | :--- |
-| **Claude Code** | `.claude-plugin/plugin.json` + root `.claude-plugin/marketplace.json`, 14 `/apex:*` `commands/`, 6 `agents/`, 10 `skills/`, `hooks/hooks.json` (`SessionStart` + `PostToolUse`), `CLAUDE.md` |
+| **Claude Code** | `.claude-plugin/plugin.json` + root `.claude-plugin/marketplace.json`, 17 `/apex:*` `commands/`, 6 `agents/`, 10 `skills/`, `hooks/hooks.json` (`SessionStart` + `PostToolUse`), `CLAUDE.md` |
 | **Cursor** | `.cursor-plugin/plugin.json` + root `.cursor-plugin/marketplace.json`, `.cursor/rules/apex-guidelines.mdc` (+ `/apex:setup` `.cursor/rules/apex-models.mdc`), `skills/*/SKILL.md` |
 | **Google Antigravity** | `plugin.json`, `rules/AGENTS.md`, `skills/*/SKILL.md` |
 | **Gemini CLI** | `gemini-extension.json`, `GEMINI.md`, `skills/*/SKILL.md` |
@@ -23,4 +23,4 @@ Language-agnostic, stack-agnostic engineering workflow plugin compatible with an
 | Runtime | Version | Used By |
 | :--- | :--- | :--- |
 | **Node.js** | `>= 20.0` | `hooks/session-bootstrap.mjs`, `hooks/post-edit-lean-guard.mjs`, `scripts/validate-plugin.mjs` |
-| **Python** | `>= 3.10` (stdlib only!) | `lean_diff_check.py`, `verify_evidence.py`, `validate_plan.py`, `configure_models.py` (zero third-party pip packages required!) |
+| **Python** | `>= 3.10` (stdlib only) | `configure_models.py`, `log_decision.py`, `lean_diff_check.py`, `verify_evidence.py`, `validate_plan.py` (zero third-party pip packages required) |

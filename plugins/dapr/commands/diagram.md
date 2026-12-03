@@ -2,7 +2,7 @@
 description: "Generate official docs.dapr.io-styled SVG/PNG architecture diagrams or Mermaid diagrams for Dapr systems"
 ---
 
-# `/dapr:diagram` — Dapr Architecture & Workflow Diagrams
+# `/dapr:diagram` - Dapr Architecture & Workflow Diagrams
 
 Render publication-quality light & dark SVG/PNG Dapr architecture diagrams (using the bundled Apache-2.0 `docs.dapr.io` Node diagram engine) or inline GitHub/Slidev Mermaid diagrams via `skills/dapr-diagrams/SKILL.md`.
 

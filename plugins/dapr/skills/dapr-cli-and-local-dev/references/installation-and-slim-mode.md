@@ -44,10 +44,10 @@ dapr init --container-runtime podman
 ```
 
 `dapr init` downloads `daprd`, `placement`, `scheduler`, and `dashboard` binaries into `~/.dapr/bin` (`%USERPROFILE%\.dapr\bin` on Windows) and starts **four** containers:
-1. `dapr_redis` (`localhost:6379`) — Default state store & pub/sub broker in `~/.dapr/components/`
-2. `dapr_placement` (`localhost:50005` Linux/macOS, `localhost:6050` Windows) — Virtual actor placement
-3. `dapr_scheduler` (`localhost:50006` Linux/macOS, `localhost:6060` Windows) — Workflows, Jobs, and Actor reminders
-4. `dapr_zipkin` (`http://localhost:9411`) — Distributed tracing UI
+1. `dapr_redis` (`localhost:6379`) - Default state store & pub/sub broker in `~/.dapr/components/`
+2. `dapr_placement` (`localhost:50005` Linux/macOS, `localhost:6050` Windows) - Virtual actor placement
+3. `dapr_scheduler` (`localhost:50006` Linux/macOS, `localhost:6060` Windows) - Workflows, Jobs, and Actor reminders
+4. `dapr_zipkin` (`http://localhost:9411`) - Distributed tracing UI
 
 > [!IMPORTANT]
 > When you pass `--resources-path ./resources` (or `resourcesPath: ./resources` in `dapr.yaml`), `daprd` loads **only** `./resources` and ignores `~/.dapr/components`. Always place your own `statestore.yaml` / `pubsub.yaml` inside `./resources` (pointing at `localhost:6379` if reusing `dapr_redis`).

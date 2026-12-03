@@ -105,11 +105,15 @@ if (isMarketplaceSubplugin) {
 }
 
 if (canonicalVersion) {
-  const docPaths = [
+  const pluginDocPaths = [
     join(root, 'README.md'),
     join(root, 'COMPATIBILITY.md'),
     join(root, 'CONTRIBUTING.md'),
     join(root, 'GEMINI.md'),
+    join(root, 'AGENTS.md'),
+  ];
+  const docPaths = [
+    ...pluginDocPaths.slice(0, 4),
     ...(isMarketplaceSubplugin ? [join(marketplaceRoot, 'README.md')] : []),
   ];
   for (const dp of docPaths) {
@@ -117,6 +121,15 @@ if (canonicalVersion) {
     const dtext = readFileSync(dp, 'utf8');
     if (!dtext.includes(`v${canonicalVersion}`)) {
       manifestErrors.push(`${dp}: does not mention current version v${canonicalVersion}`);
+    }
+  }
+  if (!canonicalVersion.startsWith('1.0.')) {
+    for (const dp of pluginDocPaths) {
+      if (!existsSync(dp)) continue;
+      const stale = readFileSync(dp, 'utf8').match(/\bv1\.0\.\d+\b/g);
+      if (stale) {
+        manifestErrors.push(`${dp}: contains stale version reference "${stale[0]}" (expected v${canonicalVersion})`);
+      }
     }
   }
 }
@@ -267,5 +280,37 @@ for (const file of skillMdFiles) {
   }
 }
 check(`all relative & reference links resolve inside skills/ (${skillMdFiles.length} markdown files scanned)`, linkErrors);
+
+// 5. Zero em-dash policy across plugin & root marketplace files
+const EM_DASH = String.fromCharCode(0x2014);
+const TEXT_EXTS = new Set(['.md', '.json', '.py', '.mjs', '.js', '.ts', '.yml', '.yaml', '.mdc']);
+function walkTextFiles(dir, out = []) {
+  if (!existsSync(dir)) return out;
+  for (const entry of readdirSync(dir)) {
+    if (entry === '.git' || entry === '__pycache__' || entry === 'node_modules' || entry === '.pytest_cache') continue;
+    const full = join(dir, entry);
+    const st = statSync(full);
+    if (st.isDirectory()) walkTextFiles(full, out);
+    else if (TEXT_EXTS.has(entry.slice(entry.lastIndexOf('.')).toLowerCase())) out.push(full);
+  }
+  return out;
+}
+const styleFiles = [
+  ...walkTextFiles(root),
+  ...(isMarketplaceSubplugin
+    ? [
+        join(marketplaceRoot, 'README.md'),
+        join(marketplaceRoot, '.claude-plugin', 'marketplace.json'),
+        join(marketplaceRoot, '.cursor-plugin', 'marketplace.json'),
+      ].filter(existsSync)
+    : []),
+];
+const emDashErrors = [];
+for (const sf of styleFiles) {
+  if (readFileSync(sf, 'utf8').includes(EM_DASH)) {
+    emDashErrors.push(`${sf}: contains forbidden em dash (U+2014)`);
+  }
+}
+check(`zero em dashes across ${styleFiles.length} plugin & marketplace files`, emDashErrors);
 
 process.exit(failures === 0 ? 0 : 1);

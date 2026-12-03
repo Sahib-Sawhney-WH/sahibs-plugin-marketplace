@@ -3,9 +3,9 @@ description: "Eliminate recurring agent or team mistakes permanently using the 4
 argument-hint: "[mistake_or_repo_history]"
 ---
 
-# `/apex:codify` — Encode Lessons in Structure
+# `/apex:codify` - Encode Lessons in Structure
 
-Stop repeating prose reminders—make recurring mistakes structurally impossible (`skills/apex-understand-and-codify/SKILL.md`):
+Stop repeating prose reminders - make recurring mistakes structurally impossible (`skills/apex-understand-and-codify/SKILL.md`):
 
 1. Scan recent user corrections, revert commits, review comments, or workaround notes to identify repeated mistake classes.
 2. Enforce the fix at the highest viable level:

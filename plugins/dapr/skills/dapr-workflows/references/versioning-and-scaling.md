@@ -34,7 +34,7 @@ Pins running instances to the version they started on while routing new starts t
 - **Java**: Uses Blue/Green drain or new workflow type name (`OrderWorkflowV2`) since Java SDK 1.19 has neither patching nor named versioning.
 
 > [!TIP]
-> **Recovering `STALLED` Instances (`VERSION_NAME_MISMATCH`)**: When a worker lacks an in-flight instance's version, Dapr puts the instance in `STALLED` rather than `FAILED`! Redeploying a worker with the missing version registered automatically heals and resumes the instance—never terminate it unless state loss is acceptable.
+> **Recovering `STALLED` Instances (`VERSION_NAME_MISMATCH`)**: When a worker lacks an in-flight instance's version, Dapr puts the instance in `STALLED` rather than `FAILED`! Redeploying a worker with the missing version registered automatically heals and resumes the instance - never terminate it unless state loss is acceptable.
 
 ---
 
@@ -74,4 +74,4 @@ spec:
 
 ## 3. Cross-App Workflow Authorization (`WorkflowAccessPolicy`, Dapr 1.18+)
 
-Lock down which caller `appID`s can schedule, query, raise events on, or terminate your workflows—and optionally require cryptographic propagated-history proof that a prerequisite step completed first (see [`../../dapr-shared/crd-schemas.md`](../../dapr-shared/crd-schemas.md)).
+Lock down which caller `appID`s can schedule, query, raise events on, or terminate your workflows - and optionally require cryptographic propagated-history proof that a prerequisite step completed first (see [`../../dapr-shared/crd-schemas.md`](../../dapr-shared/crd-schemas.md)).

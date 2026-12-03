@@ -9,11 +9,11 @@ Dapr intercepts HTTP traffic in two distinct pipelines configured inside `kind: 
 ### Pipeline Ordering Rules
 
 Always order `httpPipeline.handlers` so cheap validation and rate limiting execute **before** cryptographic token verification or policy evaluation:
-1. `middleware.http.routerchecker` — Regex path allowlist (`^[A-Za-z0-9/_.-]+$`)
-2. `middleware.http.ratelimit` or `middleware.http.sentinel` — Shed overload before auth endpoints can be DoS'd
-3. `middleware.http.bearer` or `middleware.http.oauth2` — Validate OIDC/JWT signature, `issuer`, and `audience`
-4. `middleware.http.opa` — Evaluate Rego authorization rules (`default allow = false` mandatory!)
-5. `middleware.http.routeralias` or `middleware.http.wasm` — Rewrite paths or mutate headers last
+1. `middleware.http.routerchecker` - Regex path allowlist (`^[A-Za-z0-9/_.-]+$`)
+2. `middleware.http.ratelimit` or `middleware.http.sentinel` - Shed overload before auth endpoints can be DoS'd
+3. `middleware.http.bearer` or `middleware.http.oauth2` - Validate OIDC/JWT signature, `issuer`, and `audience`
+4. `middleware.http.opa` - Evaluate Rego authorization rules (`default allow = false` mandatory!)
+5. `middleware.http.routeralias` or `middleware.http.wasm` - Rewrite paths or mutate headers last
 
 See [`../../dapr-shared/component-templates/middleware-and-bindings.md`](../../dapr-shared/component-templates/middleware-and-bindings.md) for copy-ready YAML manifests and attach the `Configuration` to pods via `dapr.io/config: "api-security-config"`.
 

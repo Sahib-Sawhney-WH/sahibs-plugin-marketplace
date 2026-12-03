@@ -3,7 +3,7 @@ description: "Run lean_diff_check.py, Subtract-Before-Add refactoring, MUST-KILL
 argument-hint: "[path_or_--git]"
 ---
 
-# `/apex:unslop` — Lean Diff, Comment Sicko & Prose Cleanup
+# `/apex:unslop` - Lean Diff, Comment Sicko & Prose Cleanup
 
 Strip AI bloat, dead abstractions, and narration noise (`skills/apex-lean-and-unslop/SKILL.md`):
 
