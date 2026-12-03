@@ -196,6 +196,23 @@ if (existsSync(commandsDir) || existsSync(agentsDir)) {
   check('commands/*.md and agents/*.md frontmatter valid', cmdAgentErrors);
 }
 
+const hooksJson = join(root, 'hooks', 'hooks.json');
+if (existsSync(hooksJson)) {
+  const hookErrors = [];
+  try {
+    const parsedHooks = JSON.parse(readFileSync(hooksJson, 'utf8'));
+    if (!parsedHooks.hooks || !Array.isArray(parsedHooks.hooks.PostToolUse)) {
+      hookErrors.push('hooks/hooks.json: expected PostToolUse array');
+    }
+    if (!existsSync(join(root, 'hooks', 'post-edit-guardrail.mjs'))) {
+      hookErrors.push('hooks/post-edit-guardrail.mjs missing');
+    }
+  } catch (e) {
+    hookErrors.push(`hooks/hooks.json: invalid JSON (${e.message})`);
+  }
+  check('hooks/hooks.json & post-edit-guardrail.mjs valid', hookErrors);
+}
+
 // 4. Walk markdown files for broken links & forbidden proprietary/outdated patterns
 function walkMd(dir, out = []) {
   if (!existsSync(dir)) return out;

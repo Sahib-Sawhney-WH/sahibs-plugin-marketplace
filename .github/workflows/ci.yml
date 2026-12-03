@@ -1,0 +1,58 @@
+name: Validate Plugins
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+    branches: [master, main]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Validate Marketplace & Dapr v3.1 Suite (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Python test dependencies
+        run: python -m pip install --upgrade pip pyyaml pytest
+
+      - name: Validate cross-agent manifests, skills, commands, agents & links
+        run: node plugins/dapr/scripts/validate-plugin.mjs
+
+      - name: Validate Dataverse plugin JSON manifests
+        run: |
+          node -e "
+            const fs = require('fs');
+            for (const p of ['.claude-plugin/marketplace.json', '.cursor-plugin/marketplace.json', 'plugins/dataverse/.claude-plugin/plugin.json', 'plugins/dataverse/.mcp.json']) {
+              JSON.parse(fs.readFileSync(p, 'utf8'));
+            }
+            console.log('PASS  Marketplace & Dataverse JSON manifests valid');
+          "
+
+      - name: Run Dapr YAML/CRD validator self-test
+        run: python plugins/dapr/skills/dapr-review-and-validate/scripts/validate_dapr.py --self-test
+
+      - name: Run Dapr AST & polyglot code validator self-test
+        run: python plugins/dapr/skills/dapr-review-and-validate/scripts/validate_dapr_code.py --self-test
+
+      - name: Run Dapr plugin Pytest suite
+        run: python -m pytest plugins/dapr/tests

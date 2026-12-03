@@ -19,7 +19,7 @@ Guides production deployment, zero-trust security, resiliency, autoscaling, and 
 
 ## Workflow
 
-1. **Identify Target Platform & Backing Services** — Load the matching reference file above plus [`../dapr-shared/crd-schemas.md`](../dapr-shared/crd-schemas.md) and [`../dapr-shared/component-templates/`](../dapr-shared/component-templates/statestores.md).
+1. **Identify Target Platform & Backing Services** — Load the matching reference file above, [`references/observability-sre-and-alerts.md`](./references/observability-sre-and-alerts.md) (for OpenTelemetry Collector, Prometheus `PodMonitor`, and `PrometheusRule` alerts), [`../dapr-shared/crd-schemas.md`](../dapr-shared/crd-schemas.md), and [`../dapr-shared/component-templates/`](../dapr-shared/component-templates/statestores.md).
 2. **Apply the 8 Production Non-Negotiables**:
    1. **Explicit Namespace** (never `default` in Kubernetes) & **Root-Level `scopes:`** on every `Component`, `Subscription`, `Resiliency`, `HTTPEndpoint`, `MCPServer`, and `WorkflowAccessPolicy`.
    2. **Zero Inline Credentials**: Use **Keyless Cloud Workload / Managed Identity** first, or `secretKeyRef` + `auth.secretStore` + `Configuration.spec.secrets.scopes`.

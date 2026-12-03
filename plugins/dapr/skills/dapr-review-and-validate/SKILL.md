@@ -19,6 +19,9 @@ Performs read-only static code/configuration reviews across Dapr projects AND pr
 
    # Validate local dapr run setup (allows localhost empty passwords & envRef):
    python skills/dapr-review-and-validate/scripts/validate_dapr.py . --mode local
+
+   # Run AST & polyglot application-code determinism / SDK / dependency validator:
+   python skills/dapr-review-and-validate/scripts/validate_dapr_code.py .
    ```
 2. **Load Targeted Code-Review Rule Checklists** — Based on what exists in the repository, read only the relevant checklist(s):
    - Workflows (`DWF-DET-*`, `DWF-ACT-*`, `DWF-MGT-*`) & Pub/Sub (`DPS-PUB-*`, `DPS-SUB-*`, `DPS-CFG-*`) -> [`references/workflow-and-pubsub-rules.md`](./references/workflow-and-pubsub-rules.md)

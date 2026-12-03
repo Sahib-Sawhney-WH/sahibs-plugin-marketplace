@@ -2,6 +2,7 @@
 
 <div align="center">
 
+[![Validate Plugins](https://github.com/Sahib-Sawhney-WH/sahibs-claude-plugin-marketplace/actions/workflows/ci.yml/badge.svg)](https://github.com/Sahib-Sawhney-WH/sahibs-claude-plugin-marketplace/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![GitHub stars](https://img.shields.io/github/stars/Sahib-Sawhney-WH/sahibs-claude-plugin-marketplace?style=social)](https://github.com/Sahib-Sawhney-WH/sahibs-claude-plugin-marketplace)
 [![Plugins](https://img.shields.io/badge/plugins-2-blue)](https://github.com/Sahib-Sawhney-WH/sahibs-claude-plugin-marketplace)
@@ -36,16 +37,16 @@ npx skills add Sahib-Sawhney-WH/sahibs-claude-plugin-marketplace/plugins/dapr
 <td width="50%" valign="top">
 
 ### Dapr Plugin
-**v3.0.0** | 100% Open-Source CNCF Dapr (`v1.19+`) & Dapr Agents (`v1.x`)
+**v3.1.0** | 100% Open-Source CNCF Dapr (`v1.19+`) & Dapr Agents (`v1.x`)
 
-Build, migrate, validate, diagram, and deploy polyglot microservices, deterministic workflows, and durable AI agents with zero vendor lock-in.
+Build, migrate, validate, diagram, and deploy polyglot microservices, deterministic multi-app workflows, and durable AI agents with live compiler-style guardrails and zero vendor lock-in.
 
 | Capability | Details |
 |------------|---------|
-| Languages | Python, .NET, TypeScript, Go, Java |
-| Building Blocks & AI | All Dapr 1.19+ APIs + `dapr-agents` 1.x + MCP |
-| Cloud & Containers | K8s (Helm HA), Azure ACA/AKS, AWS EKS/ECS, GCP GKE/Cloud Run, Compose |
-| Skills & Tooling | 10 skills + `validate_dapr.py` + `docs.dapr.io` SVG/PNG diagram engine |
+| Languages | Python, .NET, TypeScript, Go, Java (+ Testcontainers) |
+| Building Blocks & AI | All Dapr 1.19+ APIs + `dapr-agents` 1.x (`ClaudeAgentExecutor` & Deep Agents) + MCP |
+| Cloud, SRE & Containers | K8s (Helm HA), Azure ACA/AKS, AWS EKS/ECS, GCP GKE/Cloud Run + OTel/PromQL SRE Alerts |
+| Skills, Guardrails & Diagrams | 10 skills + YAML & AST code validators + live `PostToolUse` hook + SVG/PNG diagram engine |
 | Commands & Agents | 16 `/dapr:*` slash commands + 11 expert subagents |
 
 ```bash

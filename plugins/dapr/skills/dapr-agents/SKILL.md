@@ -20,7 +20,8 @@ Builds resilient, crash-recoverable single-agent and multi-agent AI systems usin
 2. **Load Focused References**:
    - `DurableAgent`, `AgentRunner` modes, `pyproject.toml`, crash-resume deep agents -> [`references/durable-agent-and-runners.md`](./references/durable-agent-and-runners.md)
    - `@tool`, Agents-as-Tools, `Hooks` & HITL `RequireApproval`, `MCPServer` & `MCPClient` -> [`references/tools-hooks-and-mcp.md`](./references/tools-hooks-and-mcp.md)
-   - Multi-agent coordinator/specialists, workflow patterns, memory, hot-reload, executors -> [`references/multi-agent-and-memory.md`](./references/multi-agent-and-memory.md)
+   - Multi-agent coordinator/specialists, workflow patterns, memory, hot-reload, extensions -> [`references/multi-agent-and-memory.md`](./references/multi-agent-and-memory.md)
+   - `ClaudeAgentExecutor` (`dapr-agents[claude]`), Durable Deep Agents (crash-and-resume), and all `dapr_agents.llm` clients -> [`references/executors-deep-agents-and-llms.md`](./references/executors-deep-agents-and-llms.md)
    - Open-source observability (Zipkin/Jaeger/Prometheus) & .NET `Dapr.AI` durable agents -> [`references/observability-and-dotnet.md`](./references/observability-and-dotnet.md)
    - Component YAMLs (`conversation.*`, `MCPServer`, `agent-registry`) -> [`../dapr-shared/component-templates/conversation-and-mcp.md`](../dapr-shared/component-templates/conversation-and-mcp.md) and [`../dapr-shared/component-templates/statestores.md`](../dapr-shared/component-templates/statestores.md)
 3. **Scaffold & Verify** — Create the project, `dapr.yaml`, `resources/*.yaml`, run `uv venv && uv sync && uv run python -m compileall -q .` (or `dotnet build`), and verify clean compilation.

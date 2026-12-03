@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "dapr",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "description": "Master 100% open-source CNCF Dapr (v1.19+) and Dapr Agents (v1.x) plugin across Python, .NET, TypeScript, Go, and Java. Covers all Dapr building blocks, durable workflows, AI agents, MCP, HTTP middleware, pluggable components, architecture diagrams, and deployments to Local, Kubernetes, Azure Container Apps/AKS, AWS EKS/ECS, and Google Cloud GKE/Cloud Run.",
   "author": {
     "name": "Sahib Sawhney",

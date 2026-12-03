@@ -1,6 +1,6 @@
 {
   "name": "dapr",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "description": "Open-source CNCF Dapr (v1.19+) and Dapr Agents (v1.x) extension for building, validating, diagramming, and deploying distributed apps and durable AI agents across Local, Kubernetes, Azure, AWS, and GCP.",
   "contextFileName": "GEMINI.md"
 }

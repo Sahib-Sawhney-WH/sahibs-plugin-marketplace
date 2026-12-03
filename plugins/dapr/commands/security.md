@@ -11,6 +11,7 @@ Run a comprehensive static audit across Dapr YAML manifests and application code
 1. **Automated Schema & Security Scan**:
    ```bash
    python skills/dapr-review-and-validate/scripts/validate_dapr.py . --mode auto
+   python skills/dapr-review-and-validate/scripts/validate_dapr_code.py .
    python scripts/dependency-analyzer.py --path .
    ```
    Checks all 7 Dapr CRDs (`DCRD-001..014`), Kubernetes pod annotations (`DK8S-001..006`), Azure Container Apps components (`DACA-001..003`), plaintext secrets & mTLS (`DSEC-001..005`), HTTP Middleware & pipeline ordering (`DMW-001..004`), `agent-registry` `keyPrefix: none` (`DAG-MEM-008`), and duplicate `actorStateStore` (`DAG-MEM-009`).

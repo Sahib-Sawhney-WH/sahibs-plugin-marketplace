@@ -1,8 +1,10 @@
-# Dapr & Dapr Agents Master Plugin (`v3.0.0`)
+# Dapr & Dapr Agents Master Plugin (`v3.1.0`)
+
+[![Validate Plugins](https://github.com/Sahib-Sawhney-WH/sahibs-claude-plugin-marketplace/actions/workflows/ci.yml/badge.svg)](https://github.com/Sahib-Sawhney-WH/sahibs-claude-plugin-marketplace/actions/workflows/ci.yml)
 
 **100% Open-Source CNCF Dapr (`v1.19+`) & Dapr Agents (`v1.x`)** plugin for **Claude Code, Google Antigravity, Cursor, Gemini CLI, OpenAI Codex, GitHub Copilot, Windsurf, Cline, and OpenCode**.
 
-Covers polyglot microservices (**Python, .NET, TypeScript, Go, Java**), deterministic **Dapr Workflows**, durable **Dapr Agents**, **Model Context Protocol (`MCPServer` & `dapr-mcp-server`)**, **HTTP Middleware**, **Pluggable gRPC Components**, **`docs.dapr.io` SVG/PNG Architecture Diagrams**, and keyless deployments to **Kubernetes (Helm HA), Azure Container Apps, AKS, AWS EKS, AWS ECS Fargate, GCP GKE, Google Cloud Run, and Docker Compose**—with zero proprietary vendor lock-in.
+Covers polyglot microservices (**Python, .NET, TypeScript, Go, Java** + **Testcontainers**), deterministic & **Multi-Application Dapr Workflows**, durable **Dapr Agents** (including **`ClaudeAgentExecutor`**, **Durable Deep Agents**, and **Drasi**), **Model Context Protocol (`MCPServer` & `dapr-mcp-server`)**, **HTTP Middleware**, **Pluggable gRPC Components**, **Real-Time `PostToolUse` YAML + AST Code Guardrails**, **OpenTelemetry/Prometheus SRE Alerts**, **`docs.dapr.io` SVG/PNG Architecture Diagrams**, and keyless deployments to **Kubernetes (Helm HA), Azure Container Apps, AKS, AWS EKS, AWS ECS Fargate, GCP GKE, Google Cloud Run, and Docker Compose**—with zero proprietary vendor lock-in.
 
 ---
 
@@ -78,7 +80,10 @@ node scripts/validate-plugin.mjs
 # 2. Run built-in Dapr CRD / K8s / ACA / Security / Middleware validator self-test
 python skills/dapr-review-and-validate/scripts/validate_dapr.py --self-test
 
-# 3. Run full Pytest suite
+# 3. Run built-in AST & polyglot application-code determinism / SDK validator self-test
+python skills/dapr-review-and-validate/scripts/validate_dapr_code.py --self-test
+
+# 4. Run full Pytest suite (YAML, AST, Middleware, Agents & PostToolUse Hook)
 python -m pytest tests
 ```
 
