@@ -1,0 +1,27 @@
+{
+  "name": "otel",
+  "displayName": "OpenTelemetry, Structured Logging & SRE Master Plugin",
+  "version": "1.0.0",
+  "description": "OpenTelemetry (SemConv v1.29+ & GenAI), polyglot structured logging hygiene, trace-log correlation, PII/secret redaction, OTel Collector pipelines, and burn-rate SLO alerts across Python, .NET, TypeScript, Go, and Java. Includes 9 skills, 12 slash commands, 6 subagents, SLO generator CLI, and live PostToolUse code & Collector guardrails.",
+  "author": {
+    "name": "Sahib Sawhney",
+    "email": "sahibsawhneyprofessional@gmail.com"
+  },
+  "homepage": "https://opentelemetry.io/docs/",
+  "repository": "https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace",
+  "license": "MIT",
+  "keywords": [
+    "opentelemetry",
+    "otel",
+    "logging",
+    "structured-logging",
+    "tracing",
+    "metrics",
+    "collector",
+    "genai",
+    "sre",
+    "slo",
+    "prometheus",
+    "grafana"
+  ]
+}

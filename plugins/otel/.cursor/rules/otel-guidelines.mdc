@@ -1,0 +1,25 @@
+---
+description: OpenTelemetry (SemConv v1.29+ & GenAI), polyglot structured logging, PII redaction, Collector pipeline, and SRE alert guardrails.
+globs:
+  - "**/*.py"
+  - "**/*.cs"
+  - "**/*.ts"
+  - "**/*.js"
+  - "**/*.go"
+  - "**/*.java"
+  - "**/otel*.yaml"
+  - "**/otel*.yml"
+  - "**/*collector*.yaml"
+  - "**/*collector*.yml"
+  - "**/*alerts*.yaml"
+  - "**/*prometheus*.yaml"
+alwaysApply: false
+---
+
+# OpenTelemetry & Structured Logging Guardrails
+
+1. **Structured Logging**: Never use `print()` in services or dynamic string interpolation (`f"..."` / `$"..."`) in log message templates. Pass structured fields (`structlog` kwargs, `extra={...}`, `{PropertyName}` templates, `pino` objects, `slog` attrs) and correlate `trace_id` + `span_id`.
+2. **Exceptions & Secrets**: Always include `exc_info=True` / `logger.exception(...)` when handling errors without re-raising; avoid duplicate log-and-rethrow across layers (use `span.record_exception(exc)` + `raise` and log once at the boundary); never swallow exceptions silently; never log tokens, API keys, passwords, or `Authorization`/`Cookie` headers.
+3. **Volume & Replay Safety**: Keep `/healthz` and tight per-item loops out of `INFO`, cap logged payload sizes, avoid module-level `logging.basicConfig()` in libraries, and guard logs inside replayable workflows (`if not ctx.is_replaying:`).
+4. **OpenTelemetry SDK & Metrics**: Use singleton `TracerProvider`/`MeterProvider` with `BatchSpanProcessor` + `shutdown()`, `SemConv v1.29+` names (`server.address`, `http.request.method`, `deployment.environment.name`), and never attach `user_id`, `request_id`, `trace_id`, or `email` to metric attributes.
+5. **Collector & Alerts**: Place `memory_limiter` first and `tail_sampling` before `batch` in Collector pipelines, use `${env:VAR}` for exporter headers, and use multi-window burn-rate SLO `PrometheusRule` alerts.

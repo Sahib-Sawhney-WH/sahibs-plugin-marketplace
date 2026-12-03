@@ -1,0 +1,344 @@
+#!/usr/bin/env python3
+"""
+OpenTelemetry Collector, Operator CRD & PrometheusRule Config Validator (v1.0)
+Validates:
+  - OCOL-001: Undeclared receiver/processor/exporter referenced in `service.pipelines.*`
+  - OCOL-002: Missing `memory_limiter` or `memory_limiter` not placed FIRST in pipeline processors
+  - OCOL-003: Missing `batch` processor or `batch` placed BEFORE `tail_sampling`
+  - OCOL-004: Inline plaintext API key/token in Collector `exporters.*.headers` instead of `${env:VAR}`
+  - OCOL-005: Orphaned receiver/processor/exporter never wired into any pipeline
+  - OCOL-006: Remote OTLP/HTTP exporter missing `retry_on_failure` or `sending_queue`
+  - OSRE-001: `PrometheusRule` alert missing `for:`, `labels.severity`, or `annotations.summary`
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+from dataclasses import asdict, dataclass
+from pathlib import Path
+from typing import Any, Dict, Iterable, List, Set
+
+import yaml
+
+SKIP_DIRS = {".git", ".venv", "venv", "node_modules", "__pycache__", "dist", "build"}
+SENSITIVE_HEADER_KEYS = {"authorization", "api-key", "x-api-key", "dd-api-key", "x-honeycomb-team", "api_key"}
+ENV_VAR_RE = re.compile(r"\$\{(?:env:)?[A-Za-z_][A-Za-z0-9_]*\}")
+
+
+@dataclass
+class ConfigFinding:
+    code: str
+    severity: str  # CRITICAL | WARNING
+    location: str
+    message: str
+    why: str
+    fix: str
+
+
+class OTelConfigValidator:
+    def __init__(self) -> None:
+        self.findings: List[ConfigFinding] = []
+
+    def add(self, code: str, severity: str, location: str, message: str, why: str, fix: str) -> None:
+        self.findings.append(ConfigFinding(code, severity, location, message, why, fix))
+
+    def validate_paths(self, paths: Iterable[Path]) -> bool:
+        files: List[Path] = []
+        for p in paths:
+            if p.is_file():
+                files.append(p)
+            elif p.is_dir():
+                for item in sorted(p.rglob("*")):
+                    if item.is_file() and not any(part in SKIP_DIRS for part in item.parts):
+                        if item.suffix.lower() in {".yaml", ".yml"}:
+                            files.append(item)
+            else:
+                self.add("PARSE-000", "CRITICAL", str(p), "Path does not exist", "Missing target.", "Pass an existing YAML path.")
+
+        for f in files:
+            self._validate_yaml_file(f)
+        return not any(x.severity == "CRITICAL" for x in self.findings)
+
+    def _validate_yaml_file(self, filepath: Path) -> None:
+        try:
+            text = filepath.read_text(encoding="utf-8")
+            docs = list(yaml.safe_load_all(text))
+        except Exception as exc:  # noqa: BLE001
+            self.add("PARSE-001", "CRITICAL", str(filepath), f"YAML parse error: {exc}", "Invalid YAML.", "Fix YAML syntax.")
+            return
+
+        for idx, doc in enumerate(docs, start=1):
+            if not isinstance(doc, dict):
+                continue
+            loc = f"{filepath}#doc{idx}"
+            kind = str(doc.get("kind", ""))
+
+            if kind == "OpenTelemetryCollector":
+                raw_cfg = (doc.get("spec") or {}).get("config")
+                if isinstance(raw_cfg, str):
+                    try:
+                        parsed_cfg = yaml.safe_load(raw_cfg)
+                    except Exception as exc:  # noqa: BLE001
+                        self.add("PARSE-001", "CRITICAL", f"{loc}:spec.config", f"Invalid embedded Collector YAML: {exc}", "Operator cannot render config.", "Fix `spec.config` YAML.")
+                        continue
+                    if isinstance(parsed_cfg, dict):
+                        self._validate_collector_dict(parsed_cfg, f"{loc}:spec.config")
+                elif isinstance(raw_cfg, dict):
+                    self._validate_collector_dict(raw_cfg, f"{loc}:spec.config")
+            elif kind == "PrometheusRule":
+                self._validate_prometheus_rule(doc, loc)
+            elif "service" in doc and isinstance(doc.get("service"), dict) and "pipelines" in doc["service"]:
+                self._validate_collector_dict(doc, loc)
+
+    def _validate_collector_dict(self, cfg: Dict[str, Any], loc: str) -> None:
+        receivers = cfg.get("receivers") if isinstance(cfg.get("receivers"), dict) else {}
+        processors = cfg.get("processors") if isinstance(cfg.get("processors"), dict) else {}
+        exporters = cfg.get("exporters") if isinstance(cfg.get("exporters"), dict) else {}
+        connectors = cfg.get("connectors") if isinstance(cfg.get("connectors"), dict) else {}
+
+        valid_recv = set(receivers.keys()) | set(connectors.keys())
+        valid_proc = set(processors.keys())
+        valid_exp = set(exporters.keys()) | set(connectors.keys())
+
+        used_recv: Set[str] = set()
+        used_proc: Set[str] = set()
+        used_exp: Set[str] = set()
+
+        pipelines = ((cfg.get("service") or {}).get("pipelines")) or {}
+        if not isinstance(pipelines, dict) or not pipelines:
+            self.add("OCOL-001", "CRITICAL", f"{loc}:service.pipelines", "Collector config defines no `service.pipelines`", "Collector starts with zero active telemetry pipelines.", "Define at least one pipeline under `service.pipelines`.")
+            return
+
+        for pname, pdef in pipelines.items():
+            if not isinstance(pdef, dict):
+                continue
+            ploc = f"{loc}:service.pipelines.{pname}"
+            p_recv = pdef.get("receivers") or []
+            p_proc = pdef.get("processors") or []
+            p_exp = pdef.get("exporters") or []
+
+            for r in p_recv:
+                used_recv.add(r)
+                if r not in valid_recv:
+                    self.add("OCOL-001", "CRITICAL", ploc, f"Pipeline `{pname}` references undeclared receiver `{r}`", "Collector refuses to start when a pipeline component is missing.", f"Declare `{r}:` under top-level `receivers:`.")
+            for pr in p_proc:
+                used_proc.add(pr)
+                if pr not in valid_proc:
+                    self.add("OCOL-001", "CRITICAL", ploc, f"Pipeline `{pname}` references undeclared processor `{pr}`", "Collector refuses to start when a processor is missing.", f"Declare `{pr}:` under top-level `processors:`.")
+            for ex in p_exp:
+                used_exp.add(ex)
+                if ex not in valid_exp:
+                    self.add("OCOL-001", "CRITICAL", ploc, f"Pipeline `{pname}` references undeclared exporter `{ex}`", "Collector refuses to start when an exporter is missing.", f"Declare `{ex}:` under top-level `exporters:`.")
+
+            # Processor ordering checks (OCOL-002 & OCOL-003)
+            mem_indices = [i for i, x in enumerate(p_proc) if x == "memory_limiter" or x.startswith("memory_limiter/")]
+            if not mem_indices:
+                self.add("OCOL-002", "WARNING", ploc, f"Pipeline `{pname}` omits `memory_limiter` processor", "Sudden telemetry bursts can OOM-kill the Collector pod.", "Add `memory_limiter` as the first processor in the pipeline.")
+            elif mem_indices[0] != 0:
+                self.add("OCOL-002", "WARNING", ploc, f"Pipeline `{pname}` places `{p_proc[0]}` before `memory_limiter`", "`memory_limiter` must run first to shed load before downstream processors allocate memory.", "Move `memory_limiter` to index 0 of `processors:`.")
+
+            batch_indices = [i for i, x in enumerate(p_proc) if x == "batch" or x.startswith("batch/")]
+            tail_indices = [i for i, x in enumerate(p_proc) if x == "tail_sampling" or x.startswith("tail_sampling/")]
+            if not batch_indices:
+                self.add("OCOL-003", "WARNING", ploc, f"Pipeline `{pname}` omits `batch` processor", "Unbatched per-span/log network RPCs degrade throughput and overwhelm backends.", "Append `batch` as the final processor in the pipeline.")
+            elif tail_indices and batch_indices[0] < tail_indices[-1]:
+                self.add("OCOL-003", "WARNING", ploc, f"Pipeline `{pname}` runs `batch` before `tail_sampling`", "Batching before `tail_sampling` splits trace spans across batches and corrupts trace-level sampling.", "Place `tail_sampling` BEFORE `batch`.")
+
+        # Exporter secret & resilience checks (OCOL-004 & OCOL-006)
+        for ename, edef in exporters.items():
+            if ename in {"debug", "logging", "nop"} or ename.startswith(("debug/", "nop/")):
+                continue
+            if not isinstance(edef, dict):
+                continue
+            eloc = f"{loc}:exporters.{ename}"
+            headers = edef.get("headers")
+            if isinstance(headers, dict):
+                for hk, hv in headers.items():
+                    if str(hk).lower() in SENSITIVE_HEADER_KEYS and hv is not None:
+                        hv_str = str(hv).strip()
+                        if hv_str and not ENV_VAR_RE.search(hv_str):
+                            self.add(
+                                "OCOL-004",
+                                "CRITICAL",
+                                f"{eloc}.headers.{hk}",
+                                f"Plaintext credential in Collector exporter `{ename}` header `{hk}`",
+                                "Hardcoded secrets in Collector ConfigMaps leak to anyone with cluster read access or Git access.",
+                                f"Reference an environment variable (`${{env:OTEL_EXPORTER_TOKEN}}`) in `{hk}`.",
+                            )
+
+            endpoint = str(edef.get("endpoint", ""))
+            is_local = any(tok in endpoint for tok in ("localhost", "127.0.0.1"))
+            if ename.startswith("otlp") and not is_local:
+                if "retry_on_failure" not in edef or "sending_queue" not in edef:
+                    self.add(
+                        "OCOL-006",
+                        "WARNING",
+                        eloc,
+                        f"Remote OTLP exporter `{ename}` omits `retry_on_failure` or `sending_queue`",
+                        "Transient backend 503s or network blips will permanently drop telemetry batches.",
+                        "Configure both `retry_on_failure` and `sending_queue` on remote OTLP exporters.",
+                    )
+
+        # Orphaned component checks (OCOL-005)
+        for section_name, declared, used in (
+            ("receivers", set(receivers.keys()), used_recv),
+            ("processors", set(processors.keys()), used_proc),
+            ("exporters", set(exporters.keys()), used_exp),
+        ):
+            for unused in sorted(declared - used):
+                self.add(
+                    "OCOL-005",
+                    "WARNING",
+                    f"{loc}:{section_name}.{unused}",
+                    f"Declared `{unused}` in `{section_name}` is not wired into any `service.pipelines`",
+                    "Dead Collector components mislead operators into thinking redaction, sampling, or export is active.",
+                    f"Add `{unused}` to `service.pipelines.*` or remove the unused declaration.",
+                )
+
+    def _validate_prometheus_rule(self, doc: Dict[str, Any], loc: str) -> None:
+        groups = ((doc.get("spec") or {}).get("groups")) or []
+        for g in groups:
+            if not isinstance(g, dict):
+                continue
+            gname = g.get("name", "unnamed")
+            for r in g.get("rules") or []:
+                if not isinstance(r, dict) or "alert" not in r:
+                    continue
+                aname = r["alert"]
+                aloc = f"{loc}:alert.{aname}"
+                labels = r.get("labels") if isinstance(r.get("labels"), dict) else {}
+                ann = r.get("annotations") if isinstance(r.get("annotations"), dict) else {}
+                missing: List[str] = []
+                if "for" not in r:
+                    missing.append("for")
+                if "severity" not in labels:
+                    missing.append("labels.severity")
+                if "summary" not in ann and "description" not in ann:
+                    missing.append("annotations.summary")
+                if missing:
+                    self.add(
+                        "OSRE-001",
+                        "WARNING",
+                        f"{aloc} ({gname})",
+                        f"Prometheus alert `{aname}` omits `{', '.join(missing)}`",
+                        "Alerts without `for:` flap on single-scrape blips, and alerts without `severity`/`summary` stall incident triage.",
+                        f"Add `{', '.join(missing)}` to `{aname}`.",
+                    )
+
+
+def run_self_test() -> int:
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        good_cfg = root / "good-collector.yaml"
+        good_cfg.write_text(
+            """
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_percentage: 75
+  tail_sampling:
+    decision_wait: 5s
+    policies: []
+  batch:
+    timeout: 5s
+exporters:
+  otlp/prod:
+    endpoint: https://otel.example.com:4317
+    headers:
+      Authorization: "Bearer ${env:OTEL_TOKEN}"
+    retry_on_failure:
+      enabled: true
+    sending_queue:
+      enabled: true
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, tail_sampling, batch]
+      exporters: [otlp/prod]
+""",
+            encoding="utf-8",
+        )
+        v_good = OTelConfigValidator()
+        assert v_good.validate_paths([good_cfg]) and v_good.findings == [], f"Unexpected findings: {v_good.findings}"
+
+        bad_cfg = root / "bad-collector-and-rules.yaml"
+        bad_cfg.write_text(
+            """
+receivers:
+  otlp: {}
+  orphan_recv: {}
+processors:
+  batch: {}
+  tail_sampling: {}
+exporters:
+  otlp/prod:
+    endpoint: https://otel.example.com:4317
+    headers:
+      Authorization: "Bearer sk-hardcoded-secret-12345"
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [batch, tail_sampling]
+      exporters: [otlp/prod, missing_exp]
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: bad-alerts
+spec:
+  groups:
+    - name: api
+      rules:
+        - alert: HighErrors
+          expr: rate(http_errors_total[5m]) > 0.1
+""",
+            encoding="utf-8",
+        )
+        v_bad = OTelConfigValidator()
+        assert not v_bad.validate_paths([bad_cfg])
+        codes = {f.code for f in v_bad.findings}
+        for expected in ("OCOL-001", "OCOL-002", "OCOL-003", "OCOL-004", "OCOL-005", "OCOL-006", "OSRE-001"):
+            assert expected in codes, f"Missing {expected} in {codes}"
+
+    print("PASS  validate_otel_config.py self-test (OCOL-001..006 & OSRE-001 verified)")
+    return 0
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Validate OpenTelemetry Collector configs, Operator CRDs & PrometheusRules.")
+    parser.add_argument("paths", nargs="*", help="YAML files or directories to validate")
+    parser.add_argument("--json", action="store_true", help="Emit JSON report")
+    parser.add_argument("--self-test", action="store_true", help="Run built-in unit self-test")
+    args = parser.parse_args()
+
+    if args.self_test:
+        return run_self_test()
+    if not args.paths:
+        parser.print_help()
+        return 1
+
+    validator = OTelConfigValidator()
+    passed = validator.validate_paths([Path(p) for p in args.paths])
+    if args.json:
+        print(json.dumps({"passed": passed, "findings": [asdict(f) for f in validator.findings]}, indent=2))
+    else:
+        print(f"# OpenTelemetry Collector & Alert Config Audit ({'PASSED' if passed else 'BLOCKED'})\n")
+        for f in validator.findings:
+            print(f"- [{f.code}] ({f.severity}) `{f.location}`: {f.message}\n  Why: {f.why}\n  Fix: {f.fix}")
+    return 0 if passed else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,8 +1,8 @@
 {
   "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
   "name": "sahibs-plugin-marketplace",
-  "version": "2.4.0",
-  "description": "Plugins for adaptive spec & verification workflows (Apex), open-source CNCF Dapr microservices & AI agents, and Microsoft Dataverse / Power Platform development",
+  "version": "2.5.0",
+  "description": "Plugins for adaptive spec & verification workflows (Apex), open-source CNCF Dapr microservices & AI agents, Microsoft Dataverse / Power Platform, and OpenTelemetry & structured logging",
   "owner": {
     "name": "Sahib Sawhney",
     "email": "sahibsawhneyprofessional@gmail.com"
@@ -39,6 +39,17 @@
         "email": "sahibsawhneyprofessional@gmail.com"
       },
       "source": "./plugins/dataverse",
+      "category": "development"
+    },
+    {
+      "name": "otel",
+      "description": "OpenTelemetry (SemConv v1.29+ & GenAI), polyglot structured logging hygiene, trace-log correlation, PII/secret redaction, OTel Collector pipelines, and burn-rate SLO alerts across Python, .NET, TypeScript, Go, and Java. Includes 9 skills, 12 slash commands, 6 subagents, SLO generator CLI, and live PostToolUse code & Collector guardrails.",
+      "version": "1.0.0",
+      "author": {
+        "name": "Sahib Sawhney",
+        "email": "sahibsawhneyprofessional@gmail.com"
+      },
+      "source": "./plugins/otel",
       "category": "development"
     }
   ]

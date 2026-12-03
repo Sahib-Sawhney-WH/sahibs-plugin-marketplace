@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/marketplace.schema.json",
   "name": "sahibs-plugin-marketplace",
-  "version": "2.4.0",
-  "description": "Plugins for adaptive spec & verification workflows (Apex), open-source CNCF Dapr (v1.19+) & Dapr Agents (v1.x), and Microsoft Dataverse / Power Platform",
+  "version": "2.5.0",
+  "description": "Plugins for adaptive spec & verification workflows (Apex), open-source CNCF Dapr (v1.19+) & Dapr Agents (v1.x), Microsoft Dataverse / Power Platform, and OpenTelemetry & structured logging",
   "owner": {
     "name": "Sahib Sawhney",
     "email": "sahibsawhneyprofessional@gmail.com"
@@ -27,6 +27,13 @@
       "description": "Microsoft Dataverse (Web API v9.2), Dynamics 365 & Power Platform master plugin across Python, .NET (ServiceClient & IPlugin), TypeScript (Xrm.WebApi & PCF), pac CLI ALM, and a 22-tool MCP server.",
       "version": "2.0.1",
       "source": "./plugins/dataverse",
+      "category": "development"
+    },
+    {
+      "name": "otel",
+      "description": "OpenTelemetry (SemConv v1.29+ & GenAI), polyglot structured logging best practices, trace-log correlation, PII redaction, Collector pipelines, and SRE SLO burn-rate alerts with live guardrails.",
+      "version": "1.0.0",
+      "source": "./plugins/otel",
       "category": "development"
     }
   ]

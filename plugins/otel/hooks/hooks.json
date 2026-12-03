@@ -1,0 +1,17 @@
+{
+  "description": "Real-time post-edit OpenTelemetry, structured logging, PII redaction, Collector YAML & SLO guardrail",
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/post-edit-guardrail.mjs\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

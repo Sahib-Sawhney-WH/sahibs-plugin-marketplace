@@ -1,0 +1,22 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "otel",
+  "version": "1.0.0",
+  "description": "OpenTelemetry (SemConv v1.29+ & GenAI), structured logging best practices, trace-log correlation, PII redaction, Collector pipelines, and SRE SLO burn-rate alerts with live guardrails.",
+  "author": {
+    "name": "Sahib Sawhney",
+    "url": "https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace"
+  },
+  "homepage": "https://opentelemetry.io/docs/",
+  "repository": "https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace",
+  "license": "MIT",
+  "keywords": [
+    "opentelemetry",
+    "logging",
+    "tracing",
+    "metrics",
+    "collector",
+    "sre",
+    "grafana"
+  ]
+}
