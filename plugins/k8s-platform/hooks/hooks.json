@@ -1,0 +1,17 @@
+{
+  "description": "Real-time post-edit Kubernetes Gateway API, Argo CD, KEDA, Karpenter, PDB & Pod Security guardrail",
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/post-edit-guardrail.mjs\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

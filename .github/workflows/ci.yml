@@ -43,6 +43,7 @@ jobs:
           node plugins/otel/scripts/validate-plugin.mjs
           node plugins/mcp-forge/scripts/validate-plugin.mjs
           node plugins/cloud-iac/scripts/validate-plugin.mjs
+          node plugins/k8s-platform/scripts/validate-plugin.mjs
 
       - name: Run Apex CLI validator, decision logger & model-router self-tests
         run: |
@@ -81,6 +82,11 @@ jobs:
           python plugins/cloud-iac/skills/iac-review-and-validate/scripts/validate_iac.py --self-test
           python plugins/cloud-iac/skills/iac-private-networking-and-dns/scripts/plan_private_network.py --self-test
 
+      - name: Run K8s Platform validator & Ingress-to-Gateway converter self-tests
+        run: |
+          python plugins/k8s-platform/skills/k8s-platform-review-and-validate/scripts/validate_k8s_platform.py --self-test
+          python plugins/k8s-platform/skills/k8s-gateway-api-and-mesh/scripts/migrate_ingress_to_gateway.py --self-test
+
       - name: Run Marketplace Pytest suites
         run: |
           python -m pytest plugins/apex/tests
@@ -89,3 +95,4 @@ jobs:
           python -m pytest plugins/otel/tests
           python -m pytest plugins/mcp-forge/tests
           python -m pytest plugins/cloud-iac/tests
+          python -m pytest plugins/k8s-platform/tests

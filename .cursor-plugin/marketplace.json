@@ -49,6 +49,13 @@
       "version": "1.0.0",
       "source": "./plugins/cloud-iac",
       "category": "development"
+    },
+    {
+      "name": "k8s-platform",
+      "description": "Kubernetes Gateway API v1, Argo CD, KEDA, Karpenter v1, External Secrets, Pod Security, and Kyverno skills, Ingress-to-Gateway CLI, and live PostToolUse guardrails.",
+      "version": "1.0.0",
+      "source": "./plugins/k8s-platform",
+      "category": "development"
     }
   ]
 }

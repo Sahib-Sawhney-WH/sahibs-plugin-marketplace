@@ -1,0 +1,25 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "k8s-platform",
+  "version": "1.0.0",
+  "description": "Cloud-Native Kubernetes Platform Engineering plugin covering Gateway API (v1), Argo CD GitOps, KEDA event autoscaling, Karpenter v1, External Secrets Operator, Cert-Manager, Pod Security Standards, PDB drain safety, and Kyverno/CEL admission policies with Ingress-to-Gateway CLI migration and live PostToolUse YAML guardrails.",
+  "author": {
+    "name": "Sahib Sawhney",
+    "email": "sahibsawhneyprofessional@gmail.com"
+  },
+  "homepage": "https://gateway-api.sigs.k8s.io",
+  "repository": "https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace",
+  "license": "MIT",
+  "keywords": [
+    "kubernetes",
+    "gateway-api",
+    "argocd",
+    "gitops",
+    "keda",
+    "karpenter",
+    "external-secrets",
+    "kyverno",
+    "cert-manager",
+    "pod-security"
+  ]
+}

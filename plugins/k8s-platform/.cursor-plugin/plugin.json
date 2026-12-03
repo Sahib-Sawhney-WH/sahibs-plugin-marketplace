@@ -1,0 +1,21 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "k8s-platform",
+  "version": "1.0.0",
+  "description": "Kubernetes Gateway API v1, Argo CD, KEDA, Karpenter v1, External Secrets, Pod Security, and Kyverno skills, Ingress-to-Gateway CLI, and live PostToolUse guardrails.",
+  "author": {
+    "name": "Sahib Sawhney",
+    "url": "https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace"
+  },
+  "homepage": "https://gateway-api.sigs.k8s.io",
+  "repository": "https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace",
+  "license": "MIT",
+  "keywords": [
+    "kubernetes",
+    "gateway-api",
+    "argocd",
+    "keda",
+    "karpenter",
+    "kyverno"
+  ]
+}

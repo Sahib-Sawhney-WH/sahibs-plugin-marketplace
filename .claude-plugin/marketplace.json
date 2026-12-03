@@ -73,6 +73,17 @@
       },
       "source": "./plugins/cloud-iac",
       "category": "development"
+    },
+    {
+      "name": "k8s-platform",
+      "description": "Modern Kubernetes platform engineering plugin for Gateway API v1, Argo CD ApplicationSets, KEDA, Karpenter v1, External Secrets Operator, Cert-Manager, Pod Security Standards, and Kyverno/CEL. Includes 8 skills, 10 slash commands, 5 subagents, Ingress-to-Gateway converter CLI, and live PostToolUse CRD guardrails.",
+      "version": "1.0.0",
+      "author": {
+        "name": "Sahib Sawhney",
+        "email": "sahibsawhneyprofessional@gmail.com"
+      },
+      "source": "./plugins/k8s-platform",
+      "category": "development"
     }
   ]
 }
