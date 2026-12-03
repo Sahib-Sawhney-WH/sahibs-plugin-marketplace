@@ -12,8 +12,8 @@ Thank you for contributing! This guide covers local setup, repository layout, au
 
 1. Fork and clone the marketplace repository:
    ```bash
-   git clone https://github.com/YOUR-USERNAME/sahibs-claude-plugin-marketplace.git
-   cd sahibs-claude-plugin-marketplace
+   git clone https://github.com/YOUR-USERNAME/sahibs-plugin-marketplace.git
+   cd sahibs-plugin-marketplace
    ```
 2. Install locally in Claude Code (or via `npx skills add ./plugins/dapr` in other coding agents):
    ```bash

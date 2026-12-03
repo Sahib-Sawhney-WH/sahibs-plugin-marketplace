@@ -1,6 +1,6 @@
 {
   "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
-  "name": "sahib-claude-marketplace",
+  "name": "sahibs-plugin-marketplace",
   "version": "1.4.0",
   "description": "Multi-agent plugins for open-source CNCF Dapr microservices & AI agents, Microsoft Dataverse integration, and cloud-native enterprise development",
   "owner": {

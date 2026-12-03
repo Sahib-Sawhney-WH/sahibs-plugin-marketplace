@@ -1,6 +1,6 @@
 # Microsoft Dataverse & Power Platform Master Plugin (`v2.0.0`)
 
-[![Validate Plugins](https://github.com/Sahib-Sawhney-WH/sahibs-claude-plugin-marketplace/actions/workflows/ci.yml/badge.svg)](https://github.com/Sahib-Sawhney-WH/sahibs-claude-plugin-marketplace/actions/workflows/ci.yml)
+[![Validate Plugins](https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace/actions/workflows/ci.yml/badge.svg)](https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace/actions/workflows/ci.yml)
 
 **Production-grade Microsoft Dataverse (`Web API v9.2`), Dynamics 365, and Power Platform** plugin for **Claude Code, Google Antigravity, Cursor, Gemini CLI, OpenAI Codex, GitHub Copilot, Windsurf, Cline, and OpenCode**.
 
@@ -12,18 +12,18 @@ Covers **22 resilient MCP tools** (auto-connect, keyless `DefaultAzureCredential
 
 ### Claude Code (Marketplace)
 ```bash
-/plugin marketplace add Sahib-Sawhney-WH/sahibs-claude-plugin-marketplace
+/plugin marketplace add Sahib-Sawhney-WH/sahibs-plugin-marketplace
 /plugin install dataverse
 ```
 
 ### Universal Skills CLI (Claude Code, Cursor, Codex, Antigravity, Windsurf, Cline, Copilot, OpenCode)
 ```bash
-npx skills add Sahib-Sawhney-WH/sahibs-claude-plugin-marketplace/plugins/dataverse
+npx skills add Sahib-Sawhney-WH/sahibs-plugin-marketplace/plugins/dataverse
 ```
 
 ### Cursor Marketplace / Gemini CLI
-- **Cursor**: Add `Sahib-Sawhney-WH/sahibs-claude-plugin-marketplace` via `.cursor-plugin/marketplace.json`.
-- **Gemini CLI**: `gemini extensions install https://github.com/Sahib-Sawhney-WH/sahibs-claude-plugin-marketplace --path plugins/dataverse`
+- **Cursor**: Add `Sahib-Sawhney-WH/sahibs-plugin-marketplace` via `.cursor-plugin/marketplace.json`.
+- **Gemini CLI**: `gemini extensions install https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace --path plugins/dataverse`
 
 ### MCP Server Dependencies (Optional — Required Only for Live Environment Queries)
 ```bash

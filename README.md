@@ -2,10 +2,10 @@
 
 <div align="center">
 
-[![Validate Plugins](https://github.com/Sahib-Sawhney-WH/sahibs-claude-plugin-marketplace/actions/workflows/ci.yml/badge.svg)](https://github.com/Sahib-Sawhney-WH/sahibs-claude-plugin-marketplace/actions/workflows/ci.yml)
+[![Validate Plugins](https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace/actions/workflows/ci.yml/badge.svg)](https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![GitHub stars](https://img.shields.io/github/stars/Sahib-Sawhney-WH/sahibs-claude-plugin-marketplace?style=social)](https://github.com/Sahib-Sawhney-WH/sahibs-claude-plugin-marketplace)
-[![Plugins](https://img.shields.io/badge/plugins-2-blue)](https://github.com/Sahib-Sawhney-WH/sahibs-claude-plugin-marketplace)
+[![GitHub stars](https://img.shields.io/github/stars/Sahib-Sawhney-WH/sahibs-plugin-marketplace?style=social)](https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace)
+[![Plugins](https://img.shields.io/badge/plugins-2-blue)](https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace)
 
 **Production-grade plugins for Claude Code, Antigravity, Cursor, Gemini CLI, Codex & Copilot**
 
@@ -21,12 +21,12 @@ Open-Source CNCF Dapr & Dapr Agents | Microsoft Ecosystem | Multi-Cloud | Durabl
 
 ```bash
 # Claude Code Marketplace
-/plugin marketplace add Sahib-Sawhney-WH/sahibs-claude-plugin-marketplace
+/plugin marketplace add Sahib-Sawhney-WH/sahibs-plugin-marketplace
 /plugin menu
 
 # Universal Skills CLI (Claude Code, Antigravity, Cursor, Codex, Copilot, Windsurf, Cline, OpenCode)
-npx skills add Sahib-Sawhney-WH/sahibs-claude-plugin-marketplace/plugins/dapr
-npx skills add Sahib-Sawhney-WH/sahibs-claude-plugin-marketplace/plugins/dataverse
+npx skills add Sahib-Sawhney-WH/sahibs-plugin-marketplace/plugins/dapr
+npx skills add Sahib-Sawhney-WH/sahibs-plugin-marketplace/plugins/dataverse
 ```
 
 ---
@@ -115,7 +115,7 @@ Query, model, build, package, and audit enterprise Dataverse solutions across Py
 ## Repository Structure
 
 ```text
-sahibs-claude-plugin-marketplace/
+sahibs-plugin-marketplace/
 ├── .claude-plugin/
 │   └── marketplace.json        # Claude Code marketplace manifest (v1.4.0)
 ├── .cursor-plugin/
@@ -162,7 +162,7 @@ See [CONTRIBUTING.md](plugins/dapr/CONTRIBUTING.md) for detailed guidelines.
 
 ## Support
 
-- **Issues**: [GitHub Issues](https://github.com/Sahib-Sawhney-WH/sahibs-claude-plugin-marketplace/issues)
+- **Issues**: [GitHub Issues](https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace/issues)
 - **Contact**: sahibsawhneyprofessional@gmail.com
 
 ---

@@ -5,10 +5,10 @@
   "description": "Microsoft Dataverse & Power Platform skills, MCP server, commands, subagents, and live guardrails for Web API v9.2, Python/C#/TS SDKs, C# IPlugin, PCF controls, and pac CLI ALM.",
   "author": {
     "name": "Sahib Sawhney",
-    "url": "https://github.com/Sahib-Sawhney-WH/sahibs-claude-plugin-marketplace"
+    "url": "https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace"
   },
   "homepage": "https://learn.microsoft.com/power-apps/developer/data-platform/",
-  "repository": "https://github.com/Sahib-Sawhney-WH/sahibs-claude-plugin-marketplace",
+  "repository": "https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace",
   "license": "MIT",
   "keywords": [
     "dataverse",

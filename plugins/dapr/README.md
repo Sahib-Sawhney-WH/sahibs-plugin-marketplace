@@ -1,6 +1,6 @@
 # Dapr & Dapr Agents Master Plugin (`v3.2.0`)
 
-[![Validate Plugins](https://github.com/Sahib-Sawhney-WH/sahibs-claude-plugin-marketplace/actions/workflows/ci.yml/badge.svg)](https://github.com/Sahib-Sawhney-WH/sahibs-claude-plugin-marketplace/actions/workflows/ci.yml)
+[![Validate Plugins](https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace/actions/workflows/ci.yml/badge.svg)](https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace/actions/workflows/ci.yml)
 
 **100% Open-Source CNCF Dapr (`v1.19+`) & Dapr Agents (`v1.x`)** plugin for **Claude Code, Google Antigravity, Cursor, Gemini CLI, OpenAI Codex, GitHub Copilot, Windsurf, Cline, and OpenCode**.
 
@@ -12,18 +12,18 @@ Covers polyglot microservices (**Python, .NET, TypeScript, Go, Java** + **Testco
 
 ### Claude Code (Marketplace)
 ```bash
-/plugin marketplace add Sahib-Sawhney-WH/sahibs-claude-plugin-marketplace
+/plugin marketplace add Sahib-Sawhney-WH/sahibs-plugin-marketplace
 /plugin install dapr
 ```
 
 ### Universal Skills CLI (Claude Code, Cursor, Codex, Antigravity, Windsurf, Cline, Copilot, OpenCode)
 ```bash
-npx skills add Sahib-Sawhney-WH/sahibs-claude-plugin-marketplace/plugins/dapr
+npx skills add Sahib-Sawhney-WH/sahibs-plugin-marketplace/plugins/dapr
 ```
 
 ### Cursor Marketplace / Gemini CLI
-- **Cursor**: Add `Sahib-Sawhney-WH/sahibs-claude-plugin-marketplace` via `.cursor-plugin/marketplace.json`.
-- **Gemini CLI**: `gemini extensions install https://github.com/Sahib-Sawhney-WH/sahibs-claude-plugin-marketplace --path plugins/dapr`
+- **Cursor**: Add `Sahib-Sawhney-WH/sahibs-plugin-marketplace` via `.cursor-plugin/marketplace.json`.
+- **Gemini CLI**: `gemini extensions install https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace --path plugins/dapr`
 
 ---
 

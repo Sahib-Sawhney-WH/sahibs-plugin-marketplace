@@ -1,6 +1,6 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/marketplace.schema.json",
-  "name": "sahib-claude-marketplace",
+  "name": "sahibs-plugin-marketplace",
   "version": "1.4.0",
   "description": "Multi-agent plugins for open-source CNCF Dapr (v1.19+) & Dapr Agents (v1.x) and Microsoft Dataverse integration",
   "owner": {
