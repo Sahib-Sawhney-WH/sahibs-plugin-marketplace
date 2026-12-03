@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   validate:
-    name: Validate Marketplace (Apex v1.1.1, Dapr v3.2 & Dataverse v2.0 - ${{ matrix.os }})
+    name: Validate Marketplace (Apex v1.1.2, Dapr v3.2 & Dataverse v2.0 - ${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false

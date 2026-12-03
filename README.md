@@ -36,7 +36,7 @@ npx skills add Sahib-Sawhney-WH/sahibs-plugin-marketplace/plugins/dataverse
 
 ### Apex Plugin
 
-**v1.1.1** | Scales spec and verification rigor to task size, with multi-model routing, anti-slop code checks, and an opt-in autopilot that logs every decision.
+**v1.1.2** | Scales spec and verification rigor to task size, with multi-model routing, anti-slop code checks, and an opt-in autopilot that logs every decision.
 
 | Capability | Details |
 |------------|---------|
@@ -107,7 +107,7 @@ Query, model, build, package, and audit enterprise Dataverse solutions across Py
 
 ## Use Cases
 
-| Apex (`v1.1.1`) | Dapr (`v3.2.0`) | Dataverse (`v2.0.0`) |
+| Apex (`v1.1.2`) | Dapr (`v3.2.0`) | Dataverse (`v2.0.0`) |
 |-----------------|-----------------|----------------------|
 | Short specs and trade-off comparisons before multi-file changes | Polyglot microservices, HTTP middleware & Pub/Sub | Dynamics 365, Standard/Elastic/Virtual tables & Alternate Key sync |
 | Opt-in `/apex:autopilot` (`.apex/decisions.tsv`) + `/apex:catchup` & `/apex:pause` | Deterministic Saga, HITL & Multi-App Dapr Workflows | Stateless C# `IPlugin` `.nupkg` packages, Custom APIs & Virtual PCF |
@@ -122,14 +122,14 @@ Query, model, build, package, and audit enterprise Dataverse solutions across Py
 ```text
 sahibs-plugin-marketplace/
 ├── .claude-plugin/
-│   └── marketplace.json        # Claude Code marketplace manifest (v2.1.1)
+│   └── marketplace.json        # Claude Code marketplace manifest (v2.1.2)
 ├── .cursor-plugin/
-│   └── marketplace.json        # Cursor marketplace manifest (v2.1.1)
+│   └── marketplace.json        # Cursor marketplace manifest (v2.1.2)
 ├── .github/
 │   └── workflows/
 │       └── ci.yml              # Cross-OS validation & Pytest CI pipeline
 ├── plugins/
-│   ├── apex/                   # v1.1.1 Adaptive Spec, Verification & Lean Code Plugin
+│   ├── apex/                   # v1.1.2 Adaptive Spec, Verification & Lean Code Plugin
 │   │   ├── skills/             # 10 cross-agent skills + log_decision, lean_diff_check, verify_evidence & validate_plan
 │   │   ├── commands/           # 17 /apex:* slash commands (incl. autopilot, catchup, pause)
 │   │   ├── agents/             # 6 subagents (scout, spec-challenger, slice-builder, spec-auditor, adversarial-judge, deslopper)

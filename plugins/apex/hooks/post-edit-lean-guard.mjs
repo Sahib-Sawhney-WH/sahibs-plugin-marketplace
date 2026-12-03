@@ -2,7 +2,7 @@
 /**
  * Apex PostToolUse Edit Guardrail (`hooks/post-edit-lean-guard.mjs`)
  * ==================================================================
- * Runs in pure Node.js (~1ms, zero Python subprocess spawns) after
+ * Runs in Node.js (~30-40ms end-to-end, no Python startup) after
  * `Write`, `Edit`, and `MultiEdit`:
  * - Honors `activation="on-demand"` in `.apex/models.json` or `APEX_ACTIVATION=on-demand`.
  * - Flags truncation stubs (`SLOP-002`), silent swallowed exceptions (`SLOP-003`),

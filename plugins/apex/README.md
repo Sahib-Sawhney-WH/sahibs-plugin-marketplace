@@ -1,4 +1,4 @@
-# Apex (`v1.1.1`)
+# Apex (`v1.1.2`)
 
 [![Validate Plugins](https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace/actions/workflows/ci.yml/badge.svg)](https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace/actions/workflows/ci.yml)
 
@@ -26,7 +26,7 @@ For Cursor marketplace installs, add `Sahib-Sawhney-WH/sahibs-plugin-marketplace
 
 ---
 
-## How It Works (`v1.1.1`)
+## How It Works (`v1.1.2`)
 
 Small changes should not get stuck in a 20-minute spec loop, and large changes should not start coding on a guess. By default (`adaptive`), Apex sizes the workflow to the task:
 
@@ -37,7 +37,7 @@ Small changes should not get stuck in a 20-minute spec loop, and large changes s
 | `Architectural` | Ambiguous scope, API/schema boundary, `6+` files | Read the repo first, align on a short spec and trade-offs, write a file-scoped plan, then execute without stopping on reversible steps. |
 | `Autopilot` (opt-in) | `/apex:autopilot`, `/apex:go --auto`, or *"don't block"* | Self-grounds in the repo, runs a cold `spec-challenger` pass on its own plan, prototypes empirical forks, logs every choice to `.apex/decisions.tsv`, and pauses only on destructive, security, shared-deploy, or 3-pivot dead-end gates. |
 
-Guardrails are active by default (`--activation always`), and the edit hook runs in pure Node.js (~1ms per edit, zero Python subprocess overhead). To keep Apex dormant in a repo until you type `/apex:*`, run `/apex:setup --activation on-demand`.
+Guardrails are active by default (`--activation always`), and the edit hook runs in Node.js (~30-40ms per edit, no Python startup). To keep Apex dormant in a repo until you type `/apex:*`, run `/apex:setup --activation on-demand`.
 
 ---
 

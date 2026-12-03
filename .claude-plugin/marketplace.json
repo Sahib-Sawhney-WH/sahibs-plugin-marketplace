@@ -1,7 +1,7 @@
 {
   "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
   "name": "sahibs-plugin-marketplace",
-  "version": "2.1.1",
+  "version": "2.1.2",
   "description": "Plugins for adaptive spec & verification workflows (Apex), open-source CNCF Dapr microservices & AI agents, and Microsoft Dataverse / Power Platform development",
   "owner": {
     "name": "Sahib Sawhney",
@@ -11,7 +11,7 @@
     {
       "name": "apex",
       "description": "Scales spec and verification rigor to task size, with multi-model routing, anti-slop code checks, and an opt-in autopilot that logs every decision. Includes 10 skills, 17 /apex:* commands, 6 subagents, and pure-Node hooks.",
-      "version": "1.1.1",
+      "version": "1.1.2",
       "author": {
         "name": "Sahib Sawhney",
         "email": "sahibsawhneyprofessional@gmail.com"

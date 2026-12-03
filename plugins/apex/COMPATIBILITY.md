@@ -1,4 +1,4 @@
-# Apex Compatibility (`v1.1.1`)
+# Apex Compatibility (`v1.1.2`)
 
 Works with any codebase (Python, TypeScript/JavaScript, Rust, Go, C#/.NET, Java, C++, SQL, Terraform/Bicep/Kubernetes).
 
@@ -22,5 +22,5 @@ Works with any codebase (Python, TypeScript/JavaScript, Rust, Go, C#/.NET, Java,
 
 | Runtime | Version | Used By |
 | :--- | :--- | :--- |
-| **Node.js** | `>= 20.0` | `hooks/session-bootstrap.mjs` and `hooks/post-edit-lean-guard.mjs` (pure Node.js, zero Python subprocess overhead during edits), `scripts/validate-plugin.mjs` |
+| **Node.js** | `>= 20.0` | `hooks/session-bootstrap.mjs` and `hooks/post-edit-lean-guard.mjs` (~30-40ms in Node.js, no Python startup during edits), `scripts/validate-plugin.mjs` |
 | **Python** | `>= 3.10` (stdlib only) | CLI scripts: `configure_models.py`, `log_decision.py`, `lean_diff_check.py`, `verify_evidence.py`, `validate_plan.py` |

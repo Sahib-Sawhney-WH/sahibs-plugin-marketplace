@@ -1,6 +1,6 @@
-# GEMINI.md - Apex Extension (`v1.1.1`)
+# GEMINI.md - Apex Extension (`v1.1.2`)
 
-You have access to **Apex** (`apex` `v1.1.1`), which scales spec and verification rigor to task size with multi-model routing, anti-slop code checks, and an opt-in autopilot.
+You have access to **Apex** (`apex` `v1.1.2`), which scales spec and verification rigor to task size with multi-model routing, anti-slop code checks, and an opt-in autopilot.
 
 ## Core Operating Rules
 1. **Autonomy & Task Sizing (`adaptive` | `autopilot` | `collaborative`)**: In default `adaptive` mode, handle `Surgical` (`<30 LOC`, clear) fixes directly, post a 3-line contract on `Tactical` tasks, and align on a short spec and trade-offs before coding on `Architectural` or ambiguous tasks. When opted into `autopilot` (`/apex:autopilot`, `--auto`, or *"don't block"*), self-ground via `scout` + internal `spec-challenger`, set a falsifiable Exit Predicate, log rulings to `.apex/decisions.tsv`, and pause **only** on the 4 Hard Gates.

@@ -68,7 +68,7 @@ TRUNCATION_STUB_RE = re.compile(
 
 DEBUG_ARTIFACT_RE = re.compile(
     r"""(?x)
-    ^\s*debugger\s*;
+    \bdebugger\s*;
     |\bbreakpoint\s*\(\s*\)
     |\bconsole\.log\s*\(\s*["'`]DEBUG\b
     |\bprint\s*\(\s*[f"']*DEBUG\b

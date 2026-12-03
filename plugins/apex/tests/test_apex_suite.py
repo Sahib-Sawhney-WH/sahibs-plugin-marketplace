@@ -288,3 +288,59 @@ class TestApexLifecycleHooks:
         )
         assert proc_ok.returncode == 0
         assert proc_ok.stdout.strip() == ""
+
+    def test_node_hook_and_python_scanners_report_identical_finding_codes(self, temp_dir):
+        import re
+
+        node_bin = shutil.which("node")
+        assert node_bin is not None
+        code_re = re.compile(r"\[((?:SLOP|PLAN)-\d{3})\]")
+
+        def run_node_codes(target: Path) -> set[str]:
+            proc = subprocess.run(
+                [node_bin, str(POST_EDIT_HOOK)],
+                cwd=str(temp_dir),
+                input=json.dumps({"tool_name": "Write", "tool_input": {"file_path": str(target)}}),
+                capture_output=True,
+                text=True,
+                timeout=10,
+                check=False,
+            )
+            assert proc.returncode == 0
+            if not proc.stdout.strip():
+                return set()
+            ctx = json.loads(proc.stdout)["hookSpecificOutput"]["additionalContext"]
+            return set(code_re.findall(ctx))
+
+        code_samples = [
+            ("clean.py", "def clamp(v: int) -> int:\n    return max(0, v)\n"),
+            ("stub_and_except.py", "def f():\n    try:\n        # ... existing code ...\n        return 1\n    except Exception:\n        pass\n"),
+            ("inline_except_and_bp.py", "def g():\n    breakpoint()\n    try:\n        work()\n    except: pass\n"),
+            ("comment_only.ts", "// breakpoint() mentioned inside a comment\nexport const x = 1;\n"),
+            ("inline_debug_and_catch.ts", "export function run() { debugger; try { save(); } catch (err) {} }\n"),
+        ]
+        for filename, content in code_samples:
+            sample = temp_dir / filename
+            sample.write_text(content, encoding="utf-8")
+            scanner = lean_mod.LeanDiffScanner()
+            scanner.scan_paths([sample])
+            py_codes = {
+                f.code for f in scanner.findings if f.severity == "CRITICAL" or f.code == "SLOP-004"
+            }
+            assert run_node_codes(sample) == py_codes, f"Parity mismatch on {filename}"
+
+        plans_dir = temp_dir / "docs" / "apex" / "plans"
+        plans_dir.mkdir(parents=True, exist_ok=True)
+        plan_samples = [
+            (
+                "good-plan.md",
+                "# Plan\n### Task 1: Add parser\n- Files: `src/parser.py`\n- Verify: `pytest tests/test_parser.py -q`\n",
+            ),
+            ("no-tasks.md", "# Empty Plan\nJust prose without tasks or commands.\n"),
+            ("vague-task.md", "# Vague Plan\n### Task 1: Do work\nUpdate as needed and TBD.\n"),
+        ]
+        for filename, content in plan_samples:
+            sample = plans_dir / filename
+            sample.write_text(content, encoding="utf-8")
+            py_plan_codes = {f.code for f in plan_mod.validate_plan_text(content, filename)}
+            assert run_node_codes(sample) == py_plan_codes, f"Plan parity mismatch on {filename}"
