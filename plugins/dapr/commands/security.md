@@ -1,149 +1,29 @@
 ---
-description: Scan DAPR project for security vulnerabilities, plain-text secrets, missing ACLs, and configuration issues
+description: "Audit Dapr CRDs, Kubernetes/Cloud manifests, workflows, pub/sub handlers, middleware, and AI agents for security and schema bugs"
 ---
 
-# DAPR Security Scanner
+# `/dapr:security` — Full Dapr Security & Best-Practice Audit
 
-Scan your DAPR project for security issues and best practice violations.
+Run a comprehensive static audit across Dapr YAML manifests and application code using `skills/dapr-review-and-validate/SKILL.md`.
 
-## Behavior
+## Workflow
 
-When the user runs `/dapr:security`:
-
-1. **Locate Configuration Files**
-   - Find all component YAML files in `components/`
-   - Find `dapr.yaml` if present
-   - Find any Configuration or Resiliency resources
-
-2. **Run Security Checks**
-
-   ### Critical Checks (Fail deployment)
-   - Plain-text secrets in component files
-   - Hardcoded connection strings with passwords
-   - API keys or tokens in plain text
-   - Missing `secretKeyRef` for sensitive fields
-
-   ### High Severity Checks
-   - Secret stores without scope restrictions
-   - mTLS disabled in production config
-   - No access control policies defined
-   - Missing resiliency policies for external services
-
-   ### Medium Severity Checks
-   - Components without scope restrictions
-   - Using connection strings instead of managed identity
-   - Missing circuit breakers for service invocation
-   - No timeout policies defined
-
-   ### Low Severity Checks
-   - Missing metadata fields
-   - Non-optimal retry configurations
-   - Missing tracing configuration
-
-3. **Generate Report**
+1. **Automated Schema & Security Scan**:
+   ```bash
+   python skills/dapr-review-and-validate/scripts/validate_dapr.py . --mode auto
+   python scripts/dependency-analyzer.py --path .
    ```
-   DAPR Security Scan Results
-   ==========================
-
-   Files Scanned: 5
-
-   CRITICAL Issues (1):
-   ✗ components/statestore.yaml:15
-     Plain-text password in 'redisPassword'
-     → Use secretKeyRef instead of value
-
-   HIGH Issues (0): None
-
-   MEDIUM Issues (2):
-   ⚠ components/pubsub.yaml
-     No scope restrictions defined
-     → Add scopes to limit access
-
-   ⚠ dapr.yaml
-     No resiliency policy referenced
-     → Create resiliency.yaml for production
-
-   LOW Issues (1):
-   ○ components/secretstore.yaml
-     Using connectionString instead of managed identity
-     → Consider azureClientId for managed identity auth
-
-   Summary: 1 critical, 0 high, 2 medium, 1 low
-   Status: FAILED (critical issues found)
-   ```
-
-4. **Suggest Fixes**
-   For each issue, provide:
-   - The problematic configuration
-   - The recommended fix
-   - Code snippet showing the correction
-
-## Arguments
-
-| Argument | Description |
-|----------|-------------|
-| `--path` | Path to scan (default: current directory) |
-| `--fix` | Attempt to auto-fix issues |
-| `--report` | Generate JSON report file |
-| `--fail-on` | Fail on severity level (critical, high, medium, low) |
+   Checks all 7 Dapr CRDs (`DCRD-001..014`), Kubernetes pod annotations (`DK8S-001..006`), Azure Container Apps components (`DACA-001..003`), plaintext secrets & mTLS (`DSEC-001..005`), HTTP Middleware & pipeline ordering (`DMW-001..004`), `agent-registry` `keyPrefix: none` (`DAG-MEM-008`), and duplicate `actorStateStore` (`DAG-MEM-009`).
+2. **Code-Level Audit**:
+   - Inspect Workflows & Pub/Sub against `skills/dapr-review-and-validate/references/workflow-and-pubsub-rules.md` (determinism `DWF-DET-*`, CloudEvent unwrapping & `RETRY`/`DROP` statuses `DPS-SUB-*`).
+   - Inspect Dapr Agents against `skills/dapr-review-and-validate/references/agent-rules.md` (`@tool` error safety, `subagent.register(runtime)`, `Hooks` determinism, hardcoded API keys).
+3. **Structured Report**:
+   - Output findings in the canonical severity-graded format (`skills/dapr-shared/review-report-format.md`) without printing raw secret values. Only modify files if `--fix` is requested.
 
 ## Examples
 
-### Basic Scan
-```
+```text
 /dapr:security
-```
-
-### Scan Specific Directory
-```
-/dapr:security --path ./services/order-service
-```
-
-### Generate Report
-```
-/dapr:security --report security-report.json
-```
-
-### CI/CD Mode (Fail on Critical)
-```
-/dapr:security --fail-on critical
-```
-
-### Auto-Fix Mode
-```
+/dapr:security ./k8s --mode k8s
 /dapr:security --fix
 ```
-
-## Security Best Practices Enforced
-
-### Secrets Management
-- ✓ Use `secretKeyRef` for all sensitive values
-- ✓ Never commit plain-text secrets
-- ✓ Use Azure Key Vault or similar for production
-- ✓ Enable secret rotation
-
-### Access Control
-- ✓ Define `scopes` on all components
-- ✓ Use `accessControl` with `defaultAction: deny`
-- ✓ Apply least-privilege principle
-- ✓ Enable mTLS for service-to-service
-
-### Resiliency
-- ✓ Configure circuit breakers for external services
-- ✓ Set appropriate timeouts
-- ✓ Use exponential backoff for retries
-- ✓ Limit retry attempts
-
-### Observability
-- ✓ Enable distributed tracing
-- ✓ Configure structured logging
-- ✓ Set up metrics collection
-- ✓ Use correlation IDs
-
-## Exit Codes
-
-| Code | Meaning |
-|------|---------|
-| 0 | No issues or only LOW severity |
-| 1 | MEDIUM or HIGH issues found |
-| 2 | CRITICAL issues found |

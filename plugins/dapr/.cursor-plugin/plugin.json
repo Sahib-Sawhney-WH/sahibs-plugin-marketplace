@@ -1,0 +1,25 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "dapr",
+  "version": "3.0.0",
+  "description": "Open-source CNCF Dapr (v1.19+) and Dapr Agents (v1.x) skills, commands, subagents, and rules for microservices, durable workflows, AI agents, MCP, Kubernetes, Azure Container Apps/AKS, AWS EKS/ECS, and GCP GKE/Cloud Run.",
+  "author": {
+    "name": "Sahib Sawhney",
+    "url": "https://github.com/Sahib-Sawhney-WH/sahibs-claude-plugin-marketplace"
+  },
+  "homepage": "https://docs.dapr.io",
+  "repository": "https://github.com/Sahib-Sawhney-WH/sahibs-claude-plugin-marketplace",
+  "license": "MIT",
+  "keywords": [
+    "dapr",
+    "dapr-agents",
+    "workflow",
+    "pubsub",
+    "middleware",
+    "kubernetes",
+    "azure-container-apps",
+    "aws",
+    "gcp",
+    "mcp"
+  ]
+}

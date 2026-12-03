@@ -1,0 +1,8 @@
+# GitHub Copilot Instructions — Open-Source Dapr & Dapr Agents
+
+Follow the rules in [`AGENTS.md`](../AGENTS.md) and [`rules/AGENTS.md`](../rules/AGENTS.md), and consult the progressive-disclosure skills under [`skills/`](../skills/) when assisting with Dapr or Dapr Agents:
+
+- **Open Source Only**: Use official CNCF Dapr (`1.19+`), `dapr-agents` (`1.x`), `Dapr.AI` (.NET), and `ghcr.io/dapr/dapr-mcp-server`. Do not introduce proprietary `diagrid` BUSL-1.1 wrappers.
+- **Python 1.19+**: Use `"dapr[workflow]"`, `"dapr[fastapi]"`, `"dapr[grpc]"` (retired `dapr-ext-*` packages must not be used) and `dapr.clients.aio.DaprClient` for async code.
+- **CRD Schemas**: `scopes:` and `auth:` are root-level fields on `Component`, `Subscription` (`v2alpha1`), `Resiliency`, `HTTPEndpoint`, `MCPServer`, and `WorkflowAccessPolicy`. Azure Container Apps Dapr components use ARM/Bicep `properties.componentType` and `properties.scopes`.
+- **Dapr Agents**: Use `DurableAgent` + `AgentRunner`, `DaprChatClient`, `@tool(args_model=...)`, deterministic `before_tool_call` hooks, and `keyPrefix: none` on `agent-registry`.

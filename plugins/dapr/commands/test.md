@@ -1,113 +1,29 @@
 ---
-description: Run DAPR-aware tests with mocked clients, Testcontainers integration, or real DAPR sidecar
+description: "Scaffold and run unit, Testcontainers integration, workflow determinism, and manifest validation tests for Dapr applications"
 ---
 
-# DAPR Test Runner
+# `/dapr:test` — Dapr Test Runner & Scaffolding
 
-Run tests for your DAPR application with proper mocking and integration support.
+Scaffold or execute fast unit tests, Testcontainers / Dapr sidecar integration tests, workflow replay tests, and static manifest checks.
 
-## Behavior
+## Test Layers
 
-When the user runs `/dapr:test`:
-
-1. **Detect Test Type**
-   - Check for pytest configuration
-   - Identify test directories (tests/, test/)
-   - Determine test mode based on arguments
-
-2. **Configure Environment**
-   - Set up DAPR test fixtures
-   - Configure mocking or real sidecar
-   - Prepare test components
-
-3. **Run Tests**
-   - Execute pytest with DAPR fixtures
-   - Capture output and coverage
-   - Report results
-
-## Arguments
-
-| Argument | Description |
-|----------|-------------|
-| `unit` | Run unit tests with mocked DAPR client (default) |
-| `integration` | Run integration tests with Testcontainers |
-| `e2e` | Run end-to-end tests with real DAPR sidecar |
-| `--coverage` | Generate coverage report |
-| `--verbose` | Verbose output |
-| `--filter` | Filter tests by pattern |
-
-## Test Modes
-
-### Unit Tests (Default)
-```
-/dapr:test unit
-```
-
-Uses mocked DAPR client for fast, isolated tests:
-- No external dependencies
-- Fastest execution
-- Test business logic only
-
-### Integration Tests
-```
-/dapr:test integration
-```
-
-Uses Testcontainers for realistic testing:
-- Redis container for state/pubsub
-- Real component behavior
-- Network isolation
-
-### End-to-End Tests
-```
-/dapr:test e2e
-```
-
-Uses real DAPR sidecar:
-- Full DAPR runtime
-- Production-like environment
-- Slowest but most realistic
-
-## Test Structure
-
-```
-tests/
-├── conftest.py           # Shared fixtures
-├── unit/
-│   ├── test_state.py     # State management tests
-│   ├── test_pubsub.py    # Pub/sub tests
-│   └── test_service.py   # Service invocation tests
-├── integration/
-│   └── test_e2e.py       # Integration tests
-└── docker-compose.test.yaml
-```
+1. **Manifest & Security Gate (Always Fast, Zero Containers)**:
+   ```bash
+   python skills/dapr-review-and-validate/scripts/validate_dapr.py . --mode auto
+   ```
+2. **Unit Tests (Mocked Dapr SDK / Activities / Tools)**:
+   - **Python**: Mock `dapr.clients.aio.DaprClient` with `unittest.mock.AsyncMock` (`__aenter__` returning mock client); test `@wf_runtime.activity` functions and `@tool` functions directly in isolation; mock `DaprChatClient` for deterministic `DurableAgent` tests.
+   - **.NET**: Inject `Mock<DaprClient>` (`Moq` / `NSubstitute`) via constructor DI; unit-test `WorkflowActivity<TIn, TOut>` classes directly.
+   - **TypeScript / Go / Java**: Inject interface wrappers around `DaprClient` (or Spring Boot `@MockitoBean DaprClient` / `DaprTestContainersConfig`).
+3. **Integration Tests (Testcontainers / Sidecar)**:
+   - Java: `io.dapr:dapr-spring-boot-4-starter-test` (`@Testcontainers` `DaprContainer`).
+   - .NET / Python / TS: Testcontainers Redis/Postgres + `dapr run` smoke test verifying `/v1.0/healthz/outbound`, state roundtrip, pub/sub delivery, and workflow completion.
 
 ## Examples
 
-### Run All Unit Tests
-```
+```text
 /dapr:test
+/dapr:test unit
+/dapr:test integration
 ```
-
-### Run with Coverage
-```
-/dapr:test --coverage
-```
-
-### Run Specific Test
-```
-/dapr:test --filter test_order_creation
-```
-
-### Integration Tests
-```
-/dapr:test integration --verbose
-```
-
-## Generated Files
-
-When setting up tests, creates:
-- `tests/conftest.py` - DAPR fixtures
-- `tests/unit/test_example.py` - Example unit tests
-- `tests/docker-compose.test.yaml` - Test infrastructure
-- `pytest.ini` - Pytest configuration

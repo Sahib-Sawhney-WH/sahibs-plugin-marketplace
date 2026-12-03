@@ -188,11 +188,11 @@ def validate_tool_file(content: str) -> List[str]:
 
 
 def validate_agent_file(content: str) -> List[str]:
-    """Validate agent configuration file for best practices."""
+    """Validate dapr-agents v1.x configuration file for best practices."""
     issues = []
 
-    if "Agent(" not in content and "AssistantAgent(" not in content:
-        issues.append("File should contain an Agent or AssistantAgent definition")
+    if "DurableAgent(" not in content and "Agent(" not in content:
+        issues.append("File should contain a DurableAgent or Agent definition")
 
     if "instructions=" not in content:
         issues.append("Agent should have instructions defined")

@@ -1,0 +1,5 @@
+interface:
+  display_name: "Dapr Shared References"
+  short_description: "Shared Dapr 1.19+ schemas, templates, and version pins."
+policy:
+  allow_implicit_invocation: false

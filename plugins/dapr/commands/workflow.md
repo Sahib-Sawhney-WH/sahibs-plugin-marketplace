@@ -1,197 +1,28 @@
 ---
-description: Scaffold a new DAPR workflow with activities, error handling, and client code
+description: "Design, scaffold, version, or convert diagrams into deterministic Dapr 1.19+ durable workflows across Python, .NET, TypeScript, Go, and Java"
 ---
 
-# DAPR Workflow Scaffolding
+# `/dapr:workflow` — Durable Dapr Workflows
 
-Create a new DAPR workflow with all required components and best practices.
+Create or evolve deterministic Dapr Workflows using `skills/dapr-workflows/SKILL.md`.
 
-## Behavior
+## Supported Patterns & Capabilities
 
-When the user runs `/dapr:workflow`:
+- **Patterns**: Task chaining, fan-out/fan-in (`when_all` / `Task.WhenAll`), Saga with reverse compensation, Monitor (`continue_as_new`), Human-in-the-Loop (`wait_for_external_event` + durable timer race `when_any`), and Child Workflows (`call_child_workflow` with deterministic `instance_id`).
+- **Diagram-to-Workflow**: Pass an image, Mermaid flowchart, or BPMN 2.0 XML file to convert directly into runnable workflow + activity code (`skills/dapr-workflows/references/from-diagram.md`).
+- **Safe Zero-Downtime Versioning (Dapr 1.19+)**: `ctx.is_patched("v2")` / `context.IsPatched("v2")` and side-by-side named workflow versions.
+- **Scale & Security**: `activityDispatchMode: pull` + `maxConcurrentActivityInvocations`, `stateRetentionPolicy`, and `kind: WorkflowAccessPolicy` (`dapr.io/v1alpha1`).
 
-1. **Gather Workflow Info**
-   - Workflow name (from $ARGUMENTS or prompt)
-   - Workflow pattern (sequential, parallel, saga, approval)
-   - Number of activities
-   - Brief description of each step
+## Non-Negotiable Determinism Rules
 
-2. **Generate Workflow Code**
-
-   ```python
-   # workflows/{workflow_name}.py
-   from dapr.ext.workflow import (
-       WorkflowRuntime,
-       DaprWorkflowContext,
-       WorkflowActivityContext,
-       RetryPolicy
-   )
-   from datetime import timedelta
-
-   wf_runtime = WorkflowRuntime()
-
-   # Retry policy
-   retry_policy = RetryPolicy(
-       max_number_of_attempts=3,
-       first_retry_interval=timedelta(seconds=1),
-       backoff_coefficient=2.0
-   )
-
-   @wf_runtime.workflow(name="{workflow_name}")
-   def {workflow_name}_workflow(ctx: DaprWorkflowContext, input: dict):
-       # Generated workflow logic
-       pass
-
-   @wf_runtime.activity(name="{activity_name}")
-   def {activity_name}(ctx: WorkflowActivityContext, data: dict):
-       # Generated activity logic
-       pass
-   ```
-
-3. **Generate Client Code**
-
-   ```python
-   # clients/{workflow_name}_client.py
-   from dapr.ext.workflow import DaprWorkflowClient
-
-   async def start_{workflow_name}(input_data: dict):
-       async with DaprWorkflowClient() as client:
-           instance_id = await client.schedule_new_workflow(
-               workflow="{workflow_name}",
-               input=input_data
-           )
-           return instance_id
-   ```
-
-4. **Generate Tests**
-
-   ```python
-   # tests/test_{workflow_name}.py
-   import pytest
-   from workflows.{workflow_name} import *
-
-   def test_{workflow_name}_activity():
-       # Test activity logic
-       pass
-   ```
-
-5. **Update Dependencies**
-   - Add `dapr-ext-workflow` to requirements.txt if missing
-
-## Arguments
-
-- `$ARGUMENTS` - Workflow name and pattern:
-  - `order-processing` - Basic workflow name
-  - `order-processing --pattern saga` - With specific pattern
-  - `order-processing --steps 5` - Number of steps
-
-## Workflow Patterns
-
-### Sequential (Default)
-```
-Step 1 → Step 2 → Step 3 → Done
-```
-
-### Parallel (Fan-Out/Fan-In)
-```
-         ┌→ Task A ─┐
-Input ───┼→ Task B ─┼→ Aggregate → Done
-         └→ Task C ─┘
-```
-
-### Saga (Compensating Transactions)
-```
-Step 1 → Step 2 → Step 3
-   ↓        ↓        ↓
-Comp 1 ← Comp 2 ← Comp 3 (on failure)
-```
-
-### Approval (Human in the Loop)
-```
-Submit → Wait for Event → Approved? → Process → Done
-                              ↓
-                         Rejected → Notify → Done
-```
+1. **Zero I/O, `datetime.now()`, `uuid4()`, `random`, or `sleep` inside the orchestrator**—use `ctx.current_utc_datetime`, `ctx.create_timer(...)`, and move all I/O/LLM calls into Activities.
+2. **Serializable small payloads**: Pass single JSON-serializable dicts/records/DTOs; store blobs >64 KB in a state/object store and pass keys.
+3. **Python SDK**: Install `"dapr[workflow]>=1.19.0"` (never retired `dapr-ext-workflow`). Note that `DaprWorkflowClient` in `dapr.ext.workflow` is synchronous (`with DaprWorkflowClient() as client:`), or use `dapr.clients.aio.DaprClient` workflow methods in async handlers.
 
 ## Examples
 
+```text
+/dapr:workflow order-fulfillment --pattern saga --lang python
+/dapr:workflow invoice-approval --pattern approval --lang dotnet
+/dapr:workflow ./docs/checkout-flow.mmd --lang typescript
 ```
-/dapr:workflow order-processing
-/dapr:workflow payment-saga --pattern saga
-/dapr:workflow document-approval --pattern approval
-/dapr:workflow batch-processing --pattern parallel --steps 3
-```
-
-## Generated Files
-
-```
-{project}/
-├── workflows/
-│   └── {workflow_name}.py      # Workflow definition
-├── clients/
-│   └── {workflow_name}_client.py  # Client for starting/querying
-├── tests/
-│   └── test_{workflow_name}.py    # Unit tests
-└── components/
-    └── statestore.yaml           # State store (if not exists)
-```
-
-## Saga Pattern Example
-
-When `--pattern saga` is specified:
-
-```python
-@wf_runtime.workflow(name="order_saga")
-def order_saga(ctx: DaprWorkflowContext, order: dict):
-    compensations = []
-
-    try:
-        # Step 1: Reserve inventory
-        reservation = yield ctx.call_activity(reserve_inventory, input=order)
-        compensations.append(("cancel_reservation", reservation))
-
-        # Step 2: Charge payment
-        payment = yield ctx.call_activity(charge_payment, input=order)
-        compensations.append(("refund_payment", payment))
-
-        # Step 3: Ship order
-        shipment = yield ctx.call_activity(create_shipment, input=order)
-
-        return {"status": "success"}
-
-    except Exception as e:
-        # Compensate in reverse order
-        for comp_name, comp_data in reversed(compensations):
-            yield ctx.call_activity(comp_name, input=comp_data)
-
-        return {"status": "failed", "error": str(e)}
-```
-
-## Approval Pattern Example
-
-When `--pattern approval` is specified:
-
-```python
-@wf_runtime.workflow(name="approval_workflow")
-def approval_workflow(ctx: DaprWorkflowContext, request: dict):
-    # Send approval request
-    yield ctx.call_activity(send_approval_request, input=request)
-
-    # Wait for human response
-    approval = yield ctx.wait_for_external_event("approval_response")
-
-    if approval["approved"]:
-        result = yield ctx.call_activity(process_approved, input=request)
-        return {"status": "approved", "result": result}
-    else:
-        yield ctx.call_activity(notify_rejection, input=request)
-        return {"status": "rejected"}
-```
-
-## Post-Generation Steps
-
-After generating workflow:
-1. Implement activity business logic
-2. Configure state store component
-3. Start workflow runtime
-4. Test with sample input

@@ -1,0 +1,26 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/marketplace.schema.json",
+  "name": "sahib-claude-marketplace",
+  "version": "1.1.0",
+  "description": "Multi-agent plugins for open-source CNCF Dapr (v1.19+) & Dapr Agents (v1.x) and Microsoft Dataverse integration",
+  "owner": {
+    "name": "Sahib Sawhney",
+    "email": "sahibsawhneyprofessional@gmail.com"
+  },
+  "plugins": [
+    {
+      "name": "dapr",
+      "description": "100% open-source CNCF Dapr (v1.19+) and Dapr Agents (v1.x) master plugin across Python, .NET, TypeScript, Go, and Java for Local, Kubernetes, Azure Container Apps/AKS, AWS EKS/ECS, and GCP GKE/Cloud Run.",
+      "version": "3.0.0",
+      "source": "./plugins/dapr",
+      "category": "development"
+    },
+    {
+      "name": "dataverse",
+      "description": "Microsoft Dataverse integration - CRUD operations, OData/SQL queries, metadata management, and app development assistance for Python, Power Platform, and web applications",
+      "version": "0.1.0",
+      "source": "./plugins/dataverse",
+      "category": "development"
+    }
+  ]
+}

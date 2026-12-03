@@ -1,199 +1,58 @@
-# DAPR Plugin Compatibility
+# Dapr & Dapr Agents Plugin Compatibility (v3.0.0)
 
-This document outlines the compatibility between the DAPR Claude Plugin and various DAPR versions, SDKs, and cloud platforms.
+This plugin targets **100% open-source CNCF Dapr (`v1.19+`, compatible with `1.15+`)** and **CNCF Dapr Agents (`v1.0.9+`)** with zero proprietary vendor lock-in.
 
-## Version Compatibility Matrix
+---
 
-| Plugin Version | DAPR Runtime | DAPR CLI | Python SDK | Status |
-|----------------|--------------|----------|------------|--------|
-| v2.4.0 | 1.12 - 1.16 | 1.12+ | 1.12+ | Current |
-| v2.3.0 | 1.12 - 1.16 | 1.12+ | 1.12+ | Supported |
-| v2.2.0 | 1.12 - 1.15 | 1.12+ | 1.12+ | Supported |
-| v2.1.0 | 1.12 - 1.14 | 1.12+ | 1.12+ | Supported |
-| v2.0.0 | 1.10 - 1.14 | 1.10+ | 1.10+ | Legacy |
+## 1. Runtime & SDK Version Matrix
 
-## Feature Availability by DAPR Version
+| Ecosystem | Recommended Package / Version | Retired / Avoid |
+| :--- | :--- | :--- |
+| **Dapr Runtime & CLI** | `dapr` CLI & `daprd` **`>= 1.19.0`** (`1.15+` supported) | `dapr init -k` in production (use Helm `dapr/dapr` HA) |
+| **Python Microservices & Workflows** | `"dapr[fastapi,workflow,grpc]>=1.19.0"` (`python>=3.10`) | Retired standalone `dapr-ext-workflow`, `dapr-ext-fastapi`, `dapr-ext-grpc`; sync `dapr.clients.DaprClient` inside `async with` (use `dapr.clients.aio.DaprClient`) |
+| **Python Dapr Agents** | `dapr-agents>=1.0.9` (`DurableAgent`, `AgentRunner`, `DaprChatClient`, `MCPClient`) | Removed pre-1.0 `AssistantAgent`, `AgentService`, `DurableAgent.from_context`, `MCPToolProvider`; proprietary BUSL-1.1 `diagrid[...]` wrappers |
+| **.NET 8 / 9 / 10** | `Dapr.Client`, `Dapr.AspNetCore`, `Dapr.Workflow`, `Dapr.Messaging`, `Dapr.Jobs`, `Dapr.AI` **`>= 1.19.1`** | Proprietary `Diagrid.AI.Microsoft.AgentFramework` |
+| **TypeScript / Node.js 20+** | `@dapr/dapr` **`>= 3.19.0`** | Legacy callback-only SDKs |
+| **Go 1.22+** | `github.com/dapr/go-sdk` **`>= v1.13.0`** | — |
+| **Java 21+** | `io.dapr:dapr-spring-bom` **`>= 1.19.1`** (Spring Boot 4) | — |
+| **Dapr MCP Server** | `ghcr.io/dapr/dapr-mcp-server:latest` / `github.com/dapr/dapr-mcp-server` | — |
 
-### Building Blocks
+---
 
-| Building Block | DAPR 1.10 | DAPR 1.12 | DAPR 1.14 | DAPR 1.16 |
-|----------------|-----------|-----------|-----------|-----------|
-| Service Invocation | ✅ | ✅ | ✅ | ✅ |
-| State Management | ✅ | ✅ | ✅ | ✅ |
-| Pub/Sub | ✅ | ✅ | ✅ | ✅ |
-| Bindings | ✅ | ✅ | ✅ | ✅ |
-| Secrets | ✅ | ✅ | ✅ | ✅ |
-| Actors | ✅ | ✅ | ✅ | ✅ |
-| Workflows | ⚠️ Beta | ✅ | ✅ | ✅ |
-| Configuration | ⚠️ Beta | ✅ | ✅ | ✅ |
-| Distributed Lock | ⚠️ Beta | ✅ | ✅ | ✅ |
-| Cryptography | ❌ | ⚠️ Alpha | ✅ | ✅ |
-| Jobs/Scheduler | ❌ | ❌ | ⚠️ Alpha | ✅ |
-| Conversation (AI) | ❌ | ❌ | ❌ | ⚠️ Alpha |
+## 2. Dapr 1.19+ Feature Matrix
 
-**Legend:** ✅ Stable | ⚠️ Preview/Beta | ❌ Not Available
+| Capability | Minimum Dapr Version | Notes |
+| :--- | :--- | :--- |
+| Service Invocation, State, Pub/Sub, Secrets, Bindings, Actors | `1.12+` | Prefer `state.postgresql` `v2` & `Subscription` `dapr.io/v2alpha1` |
+| Distributed Lock, Configuration, Cryptography | `1.14+` | GA |
+| **Jobs / Scheduler** (`/v1.0/jobs/{name}` -> `POST /job/{name}`) | `1.15+` (`overwrite` in `1.16+`) | Raft-backed HA `dapr-scheduler`; prefer over `bindings.cron` |
+| **Durable Workflows** (`is_patched` / `IsPatched`, `pull` dispatch, `stateRetentionPolicy`) | `1.15+` (`1.19+` for `pull` & `WorkflowAccessPolicy`) | `kind: WorkflowAccessPolicy` (`dapr.io/v1alpha1`) added in `1.19` |
+| **Conversation AI (`v1alpha2`)** | `1.16+` (`1.19+` tool calling & PII scrubbing) | Powers `DaprChatClient` and `.NET Dapr.AI` |
+| **Sidecar `kind: MCPServer`** | `1.19+` | Declarative `streamableHTTP` / `sse` / `stdio` MCP tool discovery |
+| **HTTP Middleware & Pluggable gRPC Components** | `1.12+` | `middleware.http.*` & Unix socket `/tmp/dapr-components-sockets/*.sock` |
 
-### Plugin Features
+---
 
-| Plugin Feature | Min DAPR Version | Notes |
-|----------------|------------------|-------|
-| Core commands (/dapr:init, run, deploy) | 1.10+ | |
-| All 12 building blocks | 1.14+ | Jobs requires 1.14+ |
-| DAPR Agents | 1.14+ | Requires workflow support |
-| Multi-cloud templates | 1.12+ | |
-| HTTP Middleware | 1.12+ | |
-| Pluggable components | 1.12+ | |
-| Observability (OpenTelemetry) | 1.10+ | |
+## 3. Cloud & Hosting Platform Compatibility
 
-## SDK Requirements
+| Platform | Support | Identity Mechanism | Key Guardrail |
+| :--- | :--- | :--- | :--- |
+| **Kubernetes (Self-Hosted, AKS, EKS, GKE)** | Full | Workload Identity / Pod Identity / IRSA | Helm `--set global.ha.enabled=true` + sidecar CPU/memory limits |
+| **Azure Container Apps (ACA)** | Full (Managed Dapr) | User-Assigned Managed Identity (`azureClientId`) | Use ACA `componentType` + `secretRef` schema (`minReplicas: 1` for Workflows/Actors/Jobs) |
+| **AWS ECS Fargate** | Full (Task Sidecar) | Task IAM Role | Bind `daprd` `--dapr-listen-addresses=127.0.0.1` + AWS Cloud Map |
+| **Google Cloud Run (v2)** | Full (Multi-Container) | Service Account Identity | Bind `daprd` `--dapr-listen-addresses=127.0.0.1` + `--min-instances=1` for Workflows/Jobs |
+| **Local Development** | Full | `envRef` / local emulators | `dapr run -f dapr.yaml`, `dapr init --slim`, Docker Compose, or .NET Aspire |
 
-### Python SDK (dapr)
+---
 
-```bash
-# Minimum version
-pip install dapr>=1.12.0
+## 4. Coding Agent Compatibility
 
-# Recommended version
-pip install dapr>=1.14.0
-
-# For DAPR Agents (third-party)
-pip install dapr-agents>=0.1.0
-```
-
-### Version Mapping
-
-| Plugin Version | dapr-python | dapr-ext-workflow | dapr-ext-grpc |
-|----------------|-------------|-------------------|---------------|
-| v2.4.0 | >=1.12.0 | >=0.3.0 | >=1.12.0 |
-| v2.3.0 | >=1.12.0 | >=0.3.0 | >=1.12.0 |
-| v2.2.0 | >=1.12.0 | >=0.2.0 | >=1.12.0 |
-| v2.1.0 | >=1.10.0 | >=0.1.0 | >=1.10.0 |
-
-## Cloud Platform Compatibility
-
-### Azure
-
-| Service | Plugin Support | Min DAPR Version | Notes |
-|---------|----------------|------------------|-------|
-| Cosmos DB | ✅ Full | 1.10+ | |
-| Service Bus | ✅ Full | 1.10+ | Topics and Queues |
-| Key Vault | ✅ Full | 1.10+ | Managed Identity support |
-| Blob Storage | ✅ Full | 1.10+ | |
-| Event Grid | ✅ Full | 1.10+ | |
-| Event Hubs | ✅ Full | 1.10+ | New in v2.4.0 |
-| SignalR | ✅ Full | 1.12+ | New in v2.4.0 |
-| Queue Storage | ✅ Full | 1.10+ | New in v2.4.0 |
-| Container Apps | ✅ Full | 1.12+ | Managed DAPR |
-| AKS | ✅ Full | 1.10+ | |
-
-### AWS
-
-| Service | Plugin Support | Min DAPR Version | Notes |
-|---------|----------------|------------------|-------|
-| DynamoDB | ✅ Full | 1.10+ | |
-| SNS/SQS | ✅ Full | 1.10+ | |
-| Secrets Manager | ✅ Full | 1.10+ | |
-| S3 | ✅ Full | 1.10+ | |
-| Kinesis | ✅ Full | 1.12+ | |
-| SES | ✅ Full | 1.12+ | |
-| EKS | ✅ Full | 1.10+ | |
-| ECS Fargate | ✅ Full | 1.12+ | Sidecar pattern |
-
-### GCP
-
-| Service | Plugin Support | Min DAPR Version | Notes |
-|---------|----------------|------------------|-------|
-| Firestore | ✅ Full | 1.10+ | |
-| Pub/Sub | ✅ Full | 1.10+ | |
-| Secret Manager | ✅ Full | 1.10+ | |
-| Cloud Storage | ✅ Full | 1.10+ | |
-| GKE | ✅ Full | 1.10+ | |
-| Cloud Run | ✅ Full | 1.12+ | With sidecar |
-
-## Breaking Changes
-
-### DAPR 1.14 → 1.15
-
-- Workflow API stabilized (no breaking changes)
-- Scheduler API graduated to stable
-
-### DAPR 1.12 → 1.14
-
-- Cryptography API graduated to stable
-- New Jobs/Scheduler building block (alpha)
-- Workflow API improvements
-
-### DAPR 1.10 → 1.12
-
-- Configuration API stabilized
-- Distributed Lock API stabilized
-- Improved gRPC performance
-
-## Checking Your Versions
-
-```bash
-# Check DAPR CLI version
-dapr --version
-
-# Check DAPR runtime version
-dapr version
-
-# Check DAPR runtime on Kubernetes
-kubectl get pods -n dapr-system -o jsonpath='{.items[0].spec.containers[0].image}'
-
-# Check Python SDK version
-pip show dapr
-
-# Check plugin version
-# Look at .claude-plugin/plugin.json
-```
-
-## Upgrading DAPR
-
-### Standalone Mode
-
-```bash
-# Upgrade CLI
-wget -q https://raw.githubusercontent.com/dapr/cli/master/install/install.sh -O - | /bin/bash
-
-# Upgrade runtime
-dapr uninstall
-dapr init
-```
-
-### Kubernetes Mode
-
-```bash
-# Upgrade CLI
-wget -q https://raw.githubusercontent.com/dapr/cli/master/install/install.sh -O - | /bin/bash
-
-# Upgrade runtime
-helm repo update
-dapr upgrade -k --runtime-version 1.16.0
-```
-
-## Recommended Configuration
-
-For the best experience with this plugin:
-
-```bash
-# Recommended versions
-DAPR Runtime: 1.14.0 or later
-DAPR CLI: 1.14.0 or later
-Python: 3.10 or later
-dapr-python: 1.14.0 or later
-```
-
-## Getting Help
-
-If you encounter compatibility issues:
-
-1. Check versions match the compatibility matrix above
-2. Review DAPR release notes for breaking changes
-3. Open an issue on the plugin repository with version details
-
-## Resources
-
-- [DAPR Release Notes](https://github.com/dapr/dapr/releases)
-- [DAPR Python SDK](https://github.com/dapr/python-sdk)
-- [DAPR Component Specs](https://docs.dapr.io/reference/components-reference/)
+| Agent / IDE | Discovery Mechanism Included |
+| :--- | :--- |
+| **Claude Code** | `.claude-plugin/plugin.json` + root `.claude-plugin/marketplace.json`, 16 `/dapr:*` `commands/`, 11 `agents/`, 10 `skills/`, `CLAUDE.md` |
+| **Google Antigravity** | `plugin.json`, `rules/AGENTS.md`, `skills/*/SKILL.md` |
+| **Cursor** | `.cursor-plugin/plugin.json` + root `.cursor-plugin/marketplace.json`, `.cursor/rules/dapr-guidelines.mdc`, `skills/*/SKILL.md` |
+| **Gemini CLI** | `gemini-extension.json`, `GEMINI.md`, `skills/*/SKILL.md` |
+| **OpenAI Codex CLI** | `AGENTS.md`, `skills/*/SKILL.md`, `skills/dapr-shared/agents/openai.yaml` |
+| **GitHub Copilot** | `.github/copilot-instructions.md`, `skills/*/SKILL.md` |
+| **Windsurf / Cline / OpenCode / `npx skills`** | `AGENTS.md` + `agentskills.io`-compliant `skills/*/SKILL.md` |

@@ -1,258 +1,222 @@
 #!/usr/bin/env python3
 """
-DAPR Cross-File Dependency Analyzer
+Dapr Cross-File Dependency Analyzer (v3.0)
 
-Analyzes dependencies across DAPR configuration files to detect:
-- Circular dependencies between components
-- Missing component references
-- Service dependency chains
-- Secret store reference validation
-- Scope misconfigurations
+Analyzes dependencies across Dapr configuration files to detect:
+- Circular dependencies between components (via auth.secretStore / secretKeyRef)
+- Missing secret store references
+- Service dependency chains & unknown scopes against dapr.yaml / Kubernetes workloads
 
 Usage: python dependency-analyzer.py [--path <config-dir>] [--json] [--strict]
 """
 
-import os
-import sys
-import json
+from __future__ import annotations
+
 import argparse
+import json
 import re
-from pathlib import Path
-from typing import Dict, List, Set, Tuple, Any, Optional
+import sys
 from collections import defaultdict
 from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Set
 
 try:
-    import yaml
+    import yaml  # type: ignore[import-untyped]
 except ImportError:
     print("Error: PyYAML is required. Install with: pip install pyyaml", file=sys.stderr)
     sys.exit(1)
 
 
 @dataclass
-class Component:
-    """Represents a DAPR component."""
+class ComponentNode:
     name: str
     component_type: str
     version: str
     file_path: str
     scopes: List[str] = field(default_factory=list)
     secret_refs: List[str] = field(default_factory=list)
+    auth_secret_store: Optional[str] = None
     depends_on: List[str] = field(default_factory=list)
-    metadata: Dict[str, Any] = field(default_factory=dict)
 
 
 @dataclass
-class App:
-    """Represents an app in dapr.yaml."""
+class AppNode:
     app_id: str
     app_port: int
     app_dir: str
     file_path: str
 
 
-@dataclass
 class DependencyGraph:
-    """Dependency graph for DAPR components and services."""
-    nodes: Dict[str, Component] = field(default_factory=dict)
-    edges: Dict[str, Set[str]] = field(default_factory=lambda: defaultdict(set))
-    reverse_edges: Dict[str, Set[str]] = field(default_factory=lambda: defaultdict(set))
+    def __init__(self) -> None:
+        self.nodes: Dict[str, ComponentNode] = {}
+        self.edges: Dict[str, Set[str]] = defaultdict(set)
+        self.reverse_edges: Dict[str, Set[str]] = defaultdict(set)
 
-    def add_node(self, component: Component):
-        """Add a component node to the graph."""
+    def add_node(self, component: ComponentNode) -> None:
         self.nodes[component.name] = component
 
-    def add_edge(self, from_node: str, to_node: str):
-        """Add a dependency edge from one component to another."""
+    def add_edge(self, from_node: str, to_node: str) -> None:
         self.edges[from_node].add(to_node)
         self.reverse_edges[to_node].add(from_node)
 
-    def get_dependents(self, node: str) -> Set[str]:
-        """Get all components that depend on the given node."""
-        return self.reverse_edges.get(node, set())
-
     def get_dependencies(self, node: str) -> Set[str]:
-        """Get all components that the given node depends on."""
         return self.edges.get(node, set())
 
 
 class DependencyAnalyzer:
-    """Analyzes DAPR configuration dependencies."""
-
-    def __init__(self, config_dir: str):
+    def __init__(self, config_dir: str) -> None:
         self.config_dir = Path(config_dir)
-        self.components: Dict[str, Component] = {}
-        self.apps: Dict[str, App] = {}
+        self.components: Dict[str, ComponentNode] = {}
+        self.apps: Dict[str, AppNode] = {}
         self.graph = DependencyGraph()
         self.issues: List[Dict[str, Any]] = []
         self.warnings: List[Dict[str, Any]] = []
 
     def analyze(self) -> Dict[str, Any]:
-        """Run full dependency analysis."""
-        # Load all configurations
         self._load_components()
         self._load_apps()
-
-        # Build dependency graph
         self._build_dependency_graph()
-
-        # Run analyses
         self._detect_circular_dependencies()
         self._validate_secret_references()
         self._validate_scope_references()
         self._validate_service_dependencies()
         self._analyze_component_chains()
-
         return {
             "components": len(self.components),
             "apps": len(self.apps),
             "issues": self.issues,
             "warnings": self.warnings,
-            "graph_summary": self._get_graph_summary()
+            "graph_summary": self._get_graph_summary(),
         }
 
-    def _load_components(self):
-        """Load all component YAML files."""
-        component_dirs = [
+    def _load_components(self) -> None:
+        candidate_dirs = [
+            self.config_dir / "resources",
             self.config_dir / "components",
+            self.config_dir / "k8s",
             self.config_dir / "middleware",
             self.config_dir / "bindings",
         ]
-
-        for comp_dir in component_dirs:
+        seen_files: Set[Path] = set()
+        for comp_dir in candidate_dirs:
             if not comp_dir.exists():
                 continue
+            for ext in ("**/*.yaml", "**/*.yml"):
+                for yaml_file in comp_dir.glob(ext):
+                    resolved = yaml_file.resolve()
+                    if resolved not in seen_files:
+                        seen_files.add(resolved)
+                        self._parse_yaml_file(yaml_file)
 
-            for yaml_file in comp_dir.glob("**/*.yaml"):
-                self._parse_component_file(yaml_file)
-            for yaml_file in comp_dir.glob("**/*.yml"):
-                self._parse_component_file(yaml_file)
-
-    def _parse_component_file(self, file_path: Path):
-        """Parse a single component YAML file."""
+    def _parse_yaml_file(self, file_path: Path) -> None:
         try:
-            with open(file_path, 'r', encoding='utf-8') as f:
-                content = yaml.safe_load(f)
-
-            if not content or content.get("kind") != "Component":
-                return
-
-            metadata = content.get("metadata", {})
-            spec = content.get("spec", {})
-
-            name = metadata.get("name", "")
-            if not name:
-                return
-
-            # Extract secret references
-            secret_refs = []
-            for item in spec.get("metadata", []):
-                secret_ref = item.get("secretKeyRef", {})
-                if secret_ref:
-                    secret_refs.append(secret_ref.get("name", ""))
-
-            # Extract scopes
-            scopes = metadata.get("scopes", []) or []
-
-            component = Component(
-                name=name,
-                component_type=spec.get("type", "unknown"),
-                version=spec.get("version", "v1"),
-                file_path=str(file_path),
-                scopes=scopes,
-                secret_refs=secret_refs,
-                metadata=spec.get("metadata", [])
-            )
-
-            self.components[name] = component
-            self.graph.add_node(component)
-
-        except yaml.YAMLError as e:
-            self.warnings.append({
-                "type": "parse_error",
-                "file": str(file_path),
-                "message": f"YAML parse error: {e}"
-            })
-        except Exception as e:
-            self.warnings.append({
-                "type": "load_error",
-                "file": str(file_path),
-                "message": str(e)
-            })
-
-    def _load_apps(self):
-        """Load apps from dapr.yaml."""
-        dapr_yaml = self.config_dir / "dapr.yaml"
-
-        if not dapr_yaml.exists():
-            return
-
-        try:
-            with open(dapr_yaml, 'r', encoding='utf-8') as f:
-                content = yaml.safe_load(f)
-
-            if not content:
-                return
-
-            for app_config in content.get("apps", []):
-                app_id = app_config.get("appId", app_config.get("appID", ""))
-                if not app_id:
+            with open(file_path, "r", encoding="utf-8") as f:
+                docs = list(yaml.safe_load_all(f))
+            for content in docs:
+                if not isinstance(content, dict):
+                    continue
+                kind = content.get("kind")
+                if kind == "Deployment":
+                    t_meta = (((content.get("spec") or {}).get("template") or {}).get("metadata") or {})
+                    ann = t_meta.get("annotations") or {}
+                    if str(ann.get("dapr.io/enabled", "")).lower() == "true" and ann.get("dapr.io/app-id"):
+                        aid = str(ann["dapr.io/app-id"])
+                        self.apps.setdefault(
+                            aid,
+                            AppNode(aid, int(ann.get("dapr.io/app-port", 0) or 0), "", str(file_path)),
+                        )
                     continue
 
-                app = App(
-                    app_id=app_id,
-                    app_port=app_config.get("appPort", 0),
-                    app_dir=app_config.get("appDirPath", ""),
-                    file_path=str(dapr_yaml)
+                if kind != "Component":
+                    continue
+                metadata = content.get("metadata") or {}
+                spec = content.get("spec") or {}
+                name = str(metadata.get("name", ""))
+                if not name:
+                    continue
+
+                secret_refs: List[str] = []
+                for item in spec.get("metadata") or []:
+                    if isinstance(item, dict) and isinstance(item.get("secretKeyRef"), dict):
+                        ref_name = item["secretKeyRef"].get("name", "")
+                        if ref_name:
+                            secret_refs.append(str(ref_name))
+
+                # Root-level scopes & auth per upstream dapr/pkg/apis Go structs
+                scopes = [str(s) for s in (content.get("scopes") or [])]
+                auth_store = (content.get("auth") or {}).get("secretStore")
+
+                comp = ComponentNode(
+                    name=name,
+                    component_type=str(spec.get("type", "unknown")),
+                    version=str(spec.get("version", "v1")),
+                    file_path=str(file_path),
+                    scopes=scopes,
+                    secret_refs=secret_refs,
+                    auth_secret_store=str(auth_store) if auth_store else None,
                 )
-                self.apps[app_id] = app
+                self.components[name] = comp
+                self.graph.add_node(comp)
+        except Exception as exc:  # noqa: BLE001
+            self.warnings.append({"type": "parse_error", "file": str(file_path), "message": str(exc)})
 
-        except Exception as e:
-            self.warnings.append({
-                "type": "dapr_yaml_error",
-                "file": str(dapr_yaml),
-                "message": str(e)
-            })
+    def _load_apps(self) -> None:
+        dapr_yaml = self.config_dir / "dapr.yaml"
+        if not dapr_yaml.exists():
+            return
+        try:
+            with open(dapr_yaml, "r", encoding="utf-8") as f:
+                content = yaml.safe_load(f)
+            if not isinstance(content, dict):
+                return
+            for app_cfg in content.get("apps") or []:
+                if not isinstance(app_cfg, dict):
+                    continue
+                app_id = str(app_cfg.get("appID") or app_cfg.get("appId") or "")
+                if not app_id:
+                    continue
+                self.apps[app_id] = AppNode(
+                    app_id=app_id,
+                    app_port=int(app_cfg.get("appPort", 0) or 0),
+                    app_dir=str(app_cfg.get("appDirPath", "")),
+                    file_path=str(dapr_yaml),
+                )
+        except Exception as exc:  # noqa: BLE001
+            self.warnings.append({"type": "dapr_yaml_error", "file": str(dapr_yaml), "message": str(exc)})
 
-    def _build_dependency_graph(self):
-        """Build dependency graph from components."""
-        # Map secret stores
+    def _build_dependency_graph(self) -> None:
         secret_stores = {
-            name: comp for name, comp in self.components.items()
-            if "secretstores" in comp.component_type.lower()
+            name for name, comp in self.components.items() if comp.component_type.startswith("secretstores.")
         }
-
-        # Add edges for secret dependencies
         for name, comp in self.components.items():
-            for secret_ref in comp.secret_refs:
-                # Find secret store that provides this secret
+            if comp.auth_secret_store and comp.auth_secret_store in self.components and comp.auth_secret_store != name:
+                self.graph.add_edge(name, comp.auth_secret_store)
+                comp.depends_on.append(comp.auth_secret_store)
+            elif comp.secret_refs and not comp.auth_secret_store:
                 for store_name in secret_stores:
-                    # Component depends on its secret store
-                    self.graph.add_edge(name, store_name)
-                    comp.depends_on.append(store_name)
+                    if store_name != name:
+                        self.graph.add_edge(name, store_name)
+                        comp.depends_on.append(store_name)
 
-    def _detect_circular_dependencies(self):
-        """Detect circular dependencies using DFS."""
-        visited = set()
-        rec_stack = set()
-        cycles = []
+    def _detect_circular_dependencies(self) -> None:
+        visited: Set[str] = set()
+        rec_stack: Set[str] = set()
+        cycles: List[List[str]] = []
 
         def dfs(node: str, path: List[str]) -> bool:
             visited.add(node)
             rec_stack.add(node)
             path.append(node)
-
             for neighbor in self.graph.get_dependencies(node):
                 if neighbor not in visited:
                     if dfs(neighbor, path):
                         return True
                 elif neighbor in rec_stack:
-                    # Found cycle
-                    cycle_start = path.index(neighbor)
-                    cycle = path[cycle_start:] + [neighbor]
-                    cycles.append(cycle)
+                    idx = path.index(neighbor)
+                    cycles.append(path[idx:] + [neighbor])
                     return True
-
             path.pop()
             rec_stack.remove(node)
             return False
@@ -262,239 +226,164 @@ class DependencyAnalyzer:
                 dfs(node, [])
 
         for cycle in cycles:
-            self.issues.append({
-                "type": "circular_dependency",
-                "severity": "error",
-                "cycle": cycle,
-                "message": f"Circular dependency detected: {' -> '.join(cycle)}"
-            })
-
-    def _validate_secret_references(self):
-        """Validate that secret references point to existing stores."""
-        secret_stores = {
-            name for name, comp in self.components.items()
-            if "secretstores" in comp.component_type.lower()
-        }
-
-        for name, comp in self.components.items():
-            if "secretstores" in comp.component_type.lower():
-                continue  # Skip secret stores themselves
-
-            if comp.secret_refs and not secret_stores:
-                self.issues.append({
-                    "type": "missing_secret_store",
+            self.issues.append(
+                {
+                    "type": "circular_dependency",
                     "severity": "error",
-                    "component": name,
-                    "file": comp.file_path,
-                    "message": f"Component '{name}' uses secretKeyRef but no secret store is defined"
-                })
-            elif comp.secret_refs:
-                # Check if referenced secrets exist in any store
-                # (This is a simplified check - full validation would require store-specific APIs)
-                self.warnings.append({
-                    "type": "secret_ref_check",
-                    "component": name,
-                    "secrets": comp.secret_refs,
-                    "message": f"Component '{name}' references secrets: {comp.secret_refs}. Verify these exist in your secret store."
-                })
+                    "cycle": cycle,
+                    "message": f"Circular dependency detected: {' -> '.join(cycle)}",
+                }
+            )
 
-    def _validate_scope_references(self):
-        """Validate that component scopes reference existing apps."""
+    def _validate_secret_references(self) -> None:
+        secret_stores = {
+            name for name, comp in self.components.items() if comp.component_type.startswith("secretstores.")
+        }
+        # Built-in `kubernetes` secret store does not require a Component YAML
+        builtin_stores = {"kubernetes"}
         for name, comp in self.components.items():
-            if not comp.scopes:
+            if comp.component_type.startswith("secretstores."):
                 continue
-
-            for scope in comp.scopes:
-                if self.apps and scope not in self.apps:
-                    self.warnings.append({
-                        "type": "unknown_scope",
+            if comp.auth_secret_store and comp.auth_secret_store not in secret_stores and comp.auth_secret_store not in builtin_stores:
+                self.issues.append(
+                    {
+                        "type": "missing_secret_store",
+                        "severity": "error",
                         "component": name,
-                        "scope": scope,
                         "file": comp.file_path,
-                        "message": f"Component '{name}' scoped to '{scope}' which is not defined in dapr.yaml"
-                    })
+                        "message": f"Component '{name}' sets auth.secretStore '{comp.auth_secret_store}', which is not defined.",
+                    }
+                )
+            elif comp.secret_refs and not secret_stores and comp.auth_secret_store not in builtin_stores:
+                self.warnings.append(
+                    {
+                        "type": "implicit_kubernetes_secret_store",
+                        "component": name,
+                        "file": comp.file_path,
+                        "message": f"Component '{name}' uses secretKeyRef with no explicit secretstores.* component (will rely on Kubernetes secrets if deployed to K8s).",
+                    }
+                )
 
-    def _validate_service_dependencies(self):
-        """Validate service-to-service dependencies from code patterns."""
-        # Look for common invoke patterns in app directories
-        invoke_pattern = re.compile(
-            r'invoke\s*\(\s*["\']([a-zA-Z0-9_-]+)["\']'
-        )
+    def _validate_scope_references(self) -> None:
+        if not self.apps:
+            return
+        for name, comp in self.components.items():
+            for scope in comp.scopes:
+                if scope not in self.apps:
+                    self.warnings.append(
+                        {
+                            "type": "unknown_scope",
+                            "component": name,
+                            "scope": scope,
+                            "file": comp.file_path,
+                            "message": f"Component '{name}' scoped to '{scope}' which is not declared in dapr.yaml or K8s Deployments.",
+                        }
+                    )
 
+    def _validate_service_dependencies(self) -> None:
+        invoke_re = re.compile(r'invoke_method\s*\(\s*(?:app_id\s*=\s*)?["\']([a-zA-Z0-9_-]+)["\']')
         for app_id, app in self.apps.items():
-            app_dir = self.config_dir / app.app_dir if app.app_dir else None
+            app_dir = (self.config_dir / app.app_dir).resolve() if app.app_dir else None
             if not app_dir or not app_dir.exists():
                 continue
-
-            invoked_services = set()
-
-            # Search Python and JavaScript files for invoke calls
-            for pattern in ["**/*.py", "**/*.js", "**/*.ts"]:
+            invoked: Set[str] = set()
+            for pattern in ("**/*.py", "**/*.ts", "**/*.js", "**/*.cs", "**/*.go"):
                 for code_file in app_dir.glob(pattern):
-                    try:
-                        with open(code_file, 'r', encoding='utf-8') as f:
-                            content = f.read()
-                            matches = invoke_pattern.findall(content)
-                            invoked_services.update(matches)
-                    except Exception:
+                    if any(p in {"node_modules", ".venv", "bin", "obj"} for p in code_file.parts):
                         continue
+                    try:
+                        invoked.update(invoke_re.findall(code_file.read_text(encoding="utf-8")))
+                    except Exception:  # noqa: BLE001
+                        continue
+            for target in invoked:
+                if target not in self.apps and target != app_id:
+                    self.warnings.append(
+                        {
+                            "type": "unknown_service",
+                            "app": app_id,
+                            "invoked_service": target,
+                            "message": f"App '{app_id}' invokes '{target}' which is not defined in dapr.yaml.",
+                        }
+                    )
 
-            # Check if invoked services exist
-            for service_id in invoked_services:
-                if service_id not in self.apps and service_id != app_id:
-                    self.warnings.append({
-                        "type": "unknown_service",
-                        "app": app_id,
-                        "invoked_service": service_id,
-                        "message": f"App '{app_id}' invokes service '{service_id}' which is not defined in dapr.yaml"
-                    })
-
-    def _analyze_component_chains(self):
-        """Analyze dependency chains for depth warnings."""
-        def get_chain_depth(node: str, visited: Set[str]) -> int:
+    def _analyze_component_chains(self) -> None:
+        def depth(node: str, visited: Set[str]) -> int:
             if node in visited:
                 return 0
             visited.add(node)
-
             deps = self.graph.get_dependencies(node)
-            if not deps:
-                return 1
-
-            return 1 + max(get_chain_depth(dep, visited.copy()) for dep in deps)
+            return 1 if not deps else 1 + max(depth(d, visited.copy()) for d in deps)
 
         for name in self.graph.nodes:
-            depth = get_chain_depth(name, set())
-            if depth > 3:
-                self.warnings.append({
-                    "type": "deep_dependency_chain",
-                    "component": name,
-                    "depth": depth,
-                    "message": f"Component '{name}' has dependency chain depth of {depth}. Consider simplifying."
-                })
+            d = depth(name, set())
+            if d > 3:
+                self.warnings.append(
+                    {
+                        "type": "deep_dependency_chain",
+                        "component": name,
+                        "depth": d,
+                        "message": f"Component '{name}' has dependency chain depth {d}.",
+                    }
+                )
 
     def _get_graph_summary(self) -> Dict[str, Any]:
-        """Get summary statistics of the dependency graph."""
         total_edges = sum(len(deps) for deps in self.graph.edges.values())
-
-        # Find most connected components
-        connection_counts = {
+        counts = {
             name: len(self.graph.edges.get(name, set())) + len(self.graph.reverse_edges.get(name, set()))
             for name in self.graph.nodes
         }
-
-        most_connected = sorted(
-            connection_counts.items(),
-            key=lambda x: x[1],
-            reverse=True
-        )[:5]
-
+        most_connected = sorted(counts.items(), key=lambda x: x[1], reverse=True)[:5]
         return {
             "total_nodes": len(self.graph.nodes),
             "total_edges": total_edges,
             "most_connected": [{"name": n, "connections": c} for n, c in most_connected],
-            "isolated_components": [
-                name for name, count in connection_counts.items() if count == 0
-            ]
+            "isolated_components": [n for n, c in counts.items() if c == 0],
         }
 
 
-def find_config_root(start_path: str) -> Optional[Path]:
-    """Find DAPR configuration root by looking for dapr.yaml or components directory."""
+def find_config_root(start_path: str) -> Path:
     current = Path(start_path).resolve()
-
     while current != current.parent:
-        if (current / "dapr.yaml").exists():
-            return current
-        if (current / "components").exists():
+        if (current / "dapr.yaml").exists() or (current / "resources").exists() or (current / "components").exists():
             return current
         current = current.parent
-
     return Path(start_path).resolve()
 
 
-def main():
-    """Main entry point."""
-    parser = argparse.ArgumentParser(
-        description="Analyze DAPR configuration dependencies"
-    )
-    parser.add_argument(
-        "--path", "-p",
-        type=str,
-        default=".",
-        help="Path to DAPR configuration directory"
-    )
-    parser.add_argument(
-        "--json",
-        action="store_true",
-        help="Output results as JSON"
-    )
-    parser.add_argument(
-        "--strict",
-        action="store_true",
-        help="Exit with code 1 if any issues are found"
-    )
-    parser.add_argument(
-        "--warnings-as-errors",
-        action="store_true",
-        help="Treat warnings as errors in strict mode"
-    )
-
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Analyze Dapr configuration dependencies")
+    parser.add_argument("--path", "-p", type=str, default=".", help="Path to Dapr project directory")
+    parser.add_argument("--json", action="store_true", help="Output results as JSON")
+    parser.add_argument("--strict", action="store_true", help="Exit with code 1 if issues are found")
+    parser.add_argument("--warnings-as-errors", action="store_true", help="Treat warnings as errors in strict mode")
     args = parser.parse_args()
 
-    # Find config root
     config_path = find_config_root(args.path)
-
-    # Run analysis
-    analyzer = DependencyAnalyzer(str(config_path))
-    results = analyzer.analyze()
+    results = DependencyAnalyzer(str(config_path)).analyze()
 
     if args.json:
         print(json.dumps(results, indent=2, default=str))
     else:
-        # Print summary
-        print(f"\nDARP Dependency Analysis")
-        print(f"========================")
+        print("\nDapr Dependency Analysis")
+        print("========================")
         print(f"Config path: {config_path}")
-        print(f"Components: {results['components']}")
-        print(f"Apps: {results['apps']}")
-        print()
-
-        # Print issues
-        if results['issues']:
+        print(f"Components:  {results['components']}")
+        print(f"Apps:        {results['apps']}\n")
+        if results["issues"]:
             print(f"Issues ({len(results['issues'])}):")
-            for issue in results['issues']:
+            for issue in results["issues"]:
                 print(f"  [{issue['severity'].upper()}] {issue['type']}: {issue['message']}")
             print()
-
-        # Print warnings
-        if results['warnings']:
+        if results["warnings"]:
             print(f"Warnings ({len(results['warnings'])}):")
-            for warning in results['warnings']:
+            for warning in results["warnings"]:
                 print(f"  [WARN] {warning['type']}: {warning['message']}")
             print()
+        if not results["issues"] and not results["warnings"]:
+            print("No dependency issues found.")
 
-        # Print graph summary
-        summary = results['graph_summary']
-        if summary['most_connected']:
-            print("Most connected components:")
-            for item in summary['most_connected']:
-                print(f"  - {item['name']}: {item['connections']} connections")
-
-        if summary['isolated_components']:
-            print(f"\nIsolated components (no dependencies): {', '.join(summary['isolated_components'])}")
-
-        # Final status
-        if not results['issues'] and not results['warnings']:
-            print("\nNo issues found.")
-
-    # Exit code
-    has_issues = bool(results['issues'])
-    has_warnings = bool(results['warnings'])
-
-    if args.strict:
-        if has_issues or (args.warnings_as_errors and has_warnings):
-            sys.exit(1)
-
+    if args.strict and (results["issues"] or (args.warnings_as_errors and results["warnings"])):
+        sys.exit(1)
     sys.exit(0)
 
 

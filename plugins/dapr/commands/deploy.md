@@ -1,137 +1,38 @@
 ---
-description: Deploy DAPR application to Azure Container Apps or AKS with automatic configuration
+description: "Deploy Dapr applications to Kubernetes (Helm HA), Azure Container Apps, AKS, AWS EKS, AWS ECS Fargate, GCP GKE, Google Cloud Run, or Docker Compose"
 ---
 
-# DAPR Azure Deployment
+# `/dapr:deploy` — Multi-Cloud & Kubernetes Dapr Deployment
 
-Deploy your DAPR application to Azure with production-ready configuration.
+Generate infrastructure, keyless IAM bindings, and deployment manifests—or run validated deployments—using `skills/dapr-cloud-and-kubernetes/SKILL.md`.
 
-## Behavior
+## Supported Targets
 
-When the user runs `/dapr:deploy`:
+| Target | Platform Reference | Key Production Rules |
+| :--- | :--- | :--- |
+| `k8s` | `references/kubernetes-production.md` | Helm `dapr/dapr --version 1.19.0 --set global.ha.enabled=true` (3-replica Scheduler/Placement/Sentry/Operator), sidecar CPU/memory limits, `dapr.io/block-shutdown-duration`, KEDA, or Dapr Shared. |
+| `aca` | `references/azure.md` | Managed Dapr on Azure Container Apps (`daprComponents` schema: `componentType`, `version`, `metadata`, `secrets`, `secretRef`, `scopes`; Managed Identity `azureClientId`; `minReplicas: 1` for Workflows/Actors/Jobs). |
+| `aks` | `references/azure.md` | AKS Dapr cluster extension or Helm HA + Entra Workload Identity (`azure.workload.identity/use: "true"`). |
+| `eks` | `references/aws.md` | Helm HA + EKS Pod Identity / IRSA (omit static AWS keys in component YAML). |
+| `ecs` | `references/aws.md` | ECS Fargate Task Definition (`awsvpc` localhost sharing) + `daprd` sidecar with `--dapr-listen-addresses=127.0.0.1` + AWS Cloud Map. |
+| `gke` | `references/gcp-and-compose.md` | Helm HA + GKE Workload Identity Federation (explicit sidecar CPU/memory limits required on GKE Autopilot). |
+| `cloudrun` | `references/gcp-and-compose.md` | Multi-container Cloud Run v2 (`app` ingress + `daprd` sidecar with `--dapr-listen-addresses=127.0.0.1`, `--min-instances=1` for Workflows/Jobs). |
+| `compose` | `references/gcp-and-compose.md` | Docker Compose `network_mode: "service:<app>"` sidecar pattern + `placement` & `scheduler`. |
 
-1. **Select Deployment Target**
-   - Azure Container Apps (recommended for most cases)
-   - Azure Kubernetes Service (for advanced control)
-   - Ask user preference if $ARGUMENTS doesn't specify
+## Pre-Deployment Validation
 
-2. **Pre-Deployment Validation**
-   - Verify Azure CLI is installed and logged in
-   - Check DAPR configuration is valid
-   - Validate Docker/container image exists
-   - Ensure required Azure resources exist
-
-3. **Container Apps Deployment**
-   ```bash
-   # Create environment if needed
-   az containerapp env create \
-     --name {env-name} \
-     --resource-group {rg} \
-     --dapr-instrumentation-key {key}
-
-   # Deploy DAPR components
-   az containerapp env dapr-component set \
-     --name {env-name} \
-     --resource-group {rg} \
-     --dapr-component-name statestore \
-     --yaml ./components/statestore.yaml
-
-   # Deploy application
-   az containerapp create \
-     --name {app-name} \
-     --resource-group {rg} \
-     --environment {env-name} \
-     --image {image} \
-     --dapr-enabled \
-     --dapr-app-id {app-id} \
-     --dapr-app-port {port}
-   ```
-
-4. **AKS Deployment**
-   ```bash
-   # Ensure DAPR is installed on cluster
-   dapr init -k
-
-   # Apply components
-   kubectl apply -f ./components/
-
-   # Deploy application
-   kubectl apply -f ./k8s/deployment.yaml
-   ```
-
-5. **Post-Deployment**
-   - Verify deployment succeeded
-   - Check DAPR sidecar is running
-   - Test health endpoint
-   - Display access URL
-
-## Arguments
-
-- `$ARGUMENTS` - Target and options:
-  - `aca` or `container-apps` - Deploy to Azure Container Apps
-  - `aks` or `kubernetes` - Deploy to AKS
-  - `--rg {name}` - Resource group name
-  - `--env {name}` - Container Apps environment name
+1. Validate manifests: `python skills/dapr-review-and-validate/scripts/validate_dapr.py <manifests> --mode <k8s|aca|local>`
+2. Check cloud CLI auth before executing live commands:
+   - Azure: `python scripts/check-azure-auth.py`
+   - AWS: `python scripts/check-aws-auth.py`
+   - GCP: `python scripts/check-gcp-auth.py`
 
 ## Examples
 
-```
-/dapr:deploy aca
-/dapr:deploy aks --rg myapp-rg
-/dapr:deploy container-apps --env production-env
-```
-
-## Prerequisites Checked
-
-- [ ] Azure CLI installed (`az --version`)
-- [ ] Logged into Azure (`az account show`)
-- [ ] Docker image built and pushed to registry
-- [ ] Azure resources exist (resource group, ACR, etc.)
-- [ ] DAPR components configured
-
-## Deployment Artifacts Generated
-
-For Container Apps:
-- Component YAML adapted for Container Apps format
-- Managed identity configuration
-- Scaling rules (KEDA)
-
-For AKS:
-- Kubernetes deployment YAML
-- Service and ingress configuration
-- DAPR component resources
-
-## Error Handling
-
-- Missing Azure CLI: Provide installation instructions
-- Not logged in: Run `az login`
-- Image not found: Prompt to build and push
-- Resource group missing: Offer to create
-- Component errors: Validate and fix YAML
-
-## Post-Deployment Output
-
-```
-Deployment Complete!
-=====================
-
-Target:       Azure Container Apps
-App Name:     order-service
-App ID:       order-service
-Environment:  production-env
-Resource Group: myapp-rg
-
-Endpoints:
-  Application: https://order-service.bluewater-123.eastus.azurecontainerapps.io
-  Health:      https://order-service.bluewater-123.eastus.azurecontainerapps.io/health
-
-DAPR Components:
-  ✓ statestore (Azure Cosmos DB)
-  ✓ pubsub (Azure Service Bus)
-  ✓ secretstore (Azure Key Vault)
-
-Next Steps:
-  - Monitor logs: az containerapp logs show -n order-service -g myapp-rg
-  - Scale app: az containerapp update -n order-service --min-replicas 2 --max-replicas 10
-  - Add custom domain: az containerapp hostname add ...
+```text
+/dapr:deploy aca --rg rg-orders-prod --env env-orders
+/dapr:deploy k8s --namespace orders
+/dapr:deploy eks --cluster prod-eks
+/dapr:deploy ecs
+/dapr:deploy cloudrun --project my-gcp-project --region us-central1
 ```

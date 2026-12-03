@@ -1,109 +1,27 @@
 ---
-description: Generate CI/CD pipelines for DAPR applications (GitHub Actions, Azure DevOps)
+description: "Generate GitHub Actions or Azure DevOps CI/CD pipelines with Dapr CRD validation, OIDC keyless cloud auth, and multi-cloud deployment"
 ---
 
-# DAPR CI/CD Generator
+# `/dapr:cicd` — Dapr CI/CD Pipeline Generator
 
-Generate production-ready CI/CD pipelines for your DAPR application.
+Generate production CI/CD workflows (GitHub Actions or Azure DevOps) with automated Dapr manifest validation and keyless OIDC cloud deployments.
 
-## Behavior
+## Pipeline Stages Generated
 
-When the user runs `/dapr:cicd`:
-
-1. **Detect Project Structure**
-   - Identify main application file
-   - Find test directories
-   - Locate component YAML files
-   - Detect Dockerfile
-
-2. **Generate CI Pipeline**
-   - Linting and type checking
-   - Unit tests with coverage
-   - DAPR configuration validation
-   - Security scanning
-   - Container build
-
-3. **Generate CD Pipeline**
-   - Staging deployment
-   - Health checks
-   - Production deployment (blue-green)
-   - Rollback on failure
-
-## Arguments
-
-| Argument | Description |
-|----------|-------------|
-| `github` | Generate GitHub Actions workflows (default) |
-| `azure-devops` | Generate Azure DevOps pipelines |
-| `--target aca` | Target Azure Container Apps |
-| `--target aks` | Target Azure Kubernetes Service |
+1. **CI Stage (Build, Test & Dapr Manifest Gate)**:
+   - Language lint, typecheck, and unit tests (`pytest`, `dotnet test`, `npm test`, `go test ./...`, or `mvn test`).
+   - **Dapr Schema & Security Gate**: runs `validate_dapr.py` across `./k8s`, `./aca`, or `./resources` (`--mode k8s` / `--mode aca`) to block plaintext secrets (`DSEC-001`), nested `spec.scopes` (`DCRD-001`), disabled mTLS (`DSEC-002`), and broken ACA components (`DACA-001/002`).
+   - Container image build, non-root check, and push to GHCR / ACR / ECR / Artifact Registry.
+2. **CD Stage (Keyless OIDC Cloud Deployment)**:
+   - Uses federated OIDC (`azure/login@v2`, `aws-actions/configure-aws-credentials@v4`, `google-github-actions/auth@v2`)—never long-lived cloud secrets!
+   - Deploys Dapr components/CRDs before rolling out application revisions (`aca`, `aks`, `eks`, `ecs`, `gke`, `cloudrun`, or Helm).
+   - Runs post-deploy health & sidecar readiness verification.
 
 ## Examples
 
-### GitHub Actions for Container Apps
-```
+```text
 /dapr:cicd github --target aca
-```
-
-### Azure DevOps for AKS
-```
+/dapr:cicd github --target eks
+/dapr:cicd github --target cloudrun
 /dapr:cicd azure-devops --target aks
 ```
-
-## Generated Files
-
-### GitHub Actions
-```
-.github/
-└── workflows/
-    ├── ci.yml           # Build, test, validate
-    ├── cd-aca.yml       # Deploy to Container Apps
-    └── cd-aks.yml       # Deploy to AKS
-```
-
-### Azure DevOps
-```
-azure-pipelines/
-├── azure-pipelines.yml  # Main pipeline
-├── templates/
-│   ├── build.yml        # Build template
-│   ├── test.yml         # Test template
-│   └── deploy.yml       # Deploy template
-└── variables/
-    ├── staging.yml      # Staging variables
-    └── production.yml   # Production variables
-```
-
-## Pipeline Features
-
-### CI Pipeline
-- Ruff linting and MyPy type checking
-- Unit tests with pytest and coverage
-- DAPR configuration validation
-- Security scanning with Trivy
-- Container image build and push
-
-### CD Pipeline
-- Environment-based deployments
-- Blue-green deployment strategy
-- Health check verification
-- Automatic rollback on failure
-- DAPR component updates
-
-## Required Secrets
-
-### GitHub Actions
-| Secret | Description |
-|--------|-------------|
-| `AZURE_CREDENTIALS` | Azure service principal JSON |
-| `AZURE_RESOURCE_GROUP` | Resource group name |
-| `AZURE_CONTAINER_REGISTRY` | ACR name |
-| `CONTAINER_APP_NAME` | Container Apps name |
-
-### Azure DevOps
-| Variable | Description |
-|----------|-------------|
-| `azureSubscription` | Azure service connection |
-| `resourceGroup` | Resource group name |
-| `containerRegistry` | ACR name |
-| `appName` | Application name |

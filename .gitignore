@@ -45,3 +45,5 @@ logs/
 # Local development
 .dapr/
 *.local.yaml
+.pytest_cache/
+node_modules/

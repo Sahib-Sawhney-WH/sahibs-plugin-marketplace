@@ -1,25 +1,38 @@
 {
   "name": "dapr",
-  "version": "2.6.0",
-  "description": "Comprehensive DAPR development plugin for Python microservices with multi-cloud support (Azure, AWS, GCP). Covers all 12 DAPR building blocks plus DAPR Agents AI framework.",
+  "displayName": "Dapr & Dapr Agents Master Plugin (Open Source)",
+  "version": "3.0.0",
+  "description": "Master 100% open-source CNCF Dapr (v1.19+) and Dapr Agents (v1.x) plugin for Python, .NET, TypeScript, Go, and Java. Build, migrate, validate, diagram, and deploy microservices, durable workflows, and AI agents across Local, Kubernetes, Azure Container Apps/AKS, AWS EKS/ECS, and GCP GKE/Cloud Run.",
   "author": {
-    "name": "sahib"
+    "name": "Sahib Sawhney",
+    "email": "sahibsawhneyprofessional@gmail.com"
   },
+  "homepage": "https://docs.dapr.io",
   "repository": "https://github.com/Sahib-Sawhney-WH/sahibs-claude-plugin-marketplace",
+  "license": "MIT",
   "keywords": [
     "dapr",
-    "microservices",
-    "distributed-systems",
-    "multi-cloud",
-    "azure",
-    "aws",
-    "gcp",
-    "python",
-    "state-management",
-    "pubsub",
-    "actors",
+    "dapr-agents",
     "workflows",
+    "microservices",
+    "pubsub",
+    "state-management",
+    "actors",
+    "jobs",
+    "middleware",
+    "mcp",
+    "diagrams",
     "kubernetes",
-    "ai-agents"
+    "azure-container-apps",
+    "aks",
+    "aws-eks",
+    "aws-ecs",
+    "gcp-gke",
+    "cloud-run",
+    "python",
+    "dotnet",
+    "typescript",
+    "go",
+    "java"
   ]
 }

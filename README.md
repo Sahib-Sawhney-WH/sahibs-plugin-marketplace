@@ -1,4 +1,4 @@
-# Sahib's Claude Plugin Marketplace
+# Sahib's Plugin Marketplace
 
 <div align="center">
 
@@ -6,11 +6,11 @@
 [![GitHub stars](https://img.shields.io/github/stars/Sahib-Sawhney-WH/sahibs-claude-plugin-marketplace?style=social)](https://github.com/Sahib-Sawhney-WH/sahibs-claude-plugin-marketplace)
 [![Plugins](https://img.shields.io/badge/plugins-2-blue)](https://github.com/Sahib-Sawhney-WH/sahibs-claude-plugin-marketplace)
 
-**Enterprise-grade plugins for Claude Code**
+**Production-grade plugins for Claude Code, Antigravity, Cursor, Gemini CLI, Codex & Copilot**
 
-Microservices | Microsoft Ecosystem | Multi-Cloud | AI Agents
+Open-Source CNCF Dapr & Dapr Agents | Microsoft Ecosystem | Multi-Cloud | Durable Workflows
 
-[Get Started](#quick-start) · [DAPR Plugin](#dapr-plugin) · [Dataverse Plugin](#dataverse-plugin) · [Contributing](#contributing)
+[Get Started](#quick-start) · [Dapr Plugin](#dapr-plugin) · [Dataverse Plugin](#dataverse-plugin) · [Contributing](#contributing)
 
 </div>
 
@@ -19,8 +19,12 @@ Microservices | Microsoft Ecosystem | Multi-Cloud | AI Agents
 ## Quick Start
 
 ```bash
+# Claude Code Marketplace
 /plugin marketplace add Sahib-Sawhney-WH/sahibs-claude-plugin-marketplace
 /plugin menu
+
+# Universal Skills CLI (Claude Code, Antigravity, Cursor, Codex, Copilot, Windsurf, Cline)
+npx skills add Sahib-Sawhney-WH/sahibs-claude-plugin-marketplace/plugins/dapr
 ```
 
 ---
@@ -31,18 +35,18 @@ Microservices | Microsoft Ecosystem | Multi-Cloud | AI Agents
 <tr>
 <td width="50%" valign="top">
 
-### DAPR Plugin
-**v2.5.0** | Distributed Application Runtime
+### Dapr Plugin
+**v3.0.0** | 100% Open-Source CNCF Dapr (`v1.19+`) & Dapr Agents (`v1.x`)
 
-Build production-ready microservices with multi-cloud support.
+Build, migrate, validate, diagram, and deploy polyglot microservices, deterministic workflows, and durable AI agents with zero vendor lock-in.
 
 | Capability | Details |
 |------------|---------|
-| Building Blocks | All 12 supported |
-| Cloud Providers | Azure, AWS, GCP |
-| Commands | 13 slash commands |
-| Agents | 11 specialized experts |
-| Templates | 100+ ready to use |
+| Languages | Python, .NET, TypeScript, Go, Java |
+| Building Blocks & AI | All Dapr 1.19+ APIs + `dapr-agents` 1.x + MCP |
+| Cloud & Containers | K8s (Helm HA), Azure ACA/AKS, AWS EKS/ECS, GCP GKE/Cloud Run, Compose |
+| Skills & Tooling | 10 skills + `validate_dapr.py` + `docs.dapr.io` SVG/PNG diagram engine |
+| Commands & Agents | 16 `/dapr:*` slash commands + 11 expert subagents |
 
 ```bash
 /plugin install dapr
@@ -80,20 +84,20 @@ Full Dataverse integration with MCP server for direct data operations.
 
 ## Use Cases
 
-| DAPR | Dataverse |
-|------|-----------|
-| Microservices architecture | CRM/ERP integrations |
-| Event-driven systems | Power Platform applications |
-| Multi-cloud deployments | Data migration pipelines |
-| Actor-based applications | Custom business portals |
-| Durable AI agent workflows | Reporting and analytics |
+| Dapr (`v3.0.0`) | Dataverse (`v0.1.0`) |
+|-----------------|----------------------|
+| Polyglot microservices & event-driven Pub/Sub | CRM/ERP integrations |
+| Deterministic Saga & HITL Dapr Workflows | Power Platform applications |
+| Durable multi-agent AI systems (`dapr-agents` 1.x & MCP) | Data migration pipelines |
+| Keyless Kubernetes, Azure Container Apps, EKS/ECS & Cloud Run deployments | Custom business portals |
+| Static CRD/K8s/ACA security audits & SVG/PNG architecture diagrams | Reporting and analytics |
 
 ---
 
 ## Installation
 
 ```bash
-# Install both plugins
+# Install both plugins in Claude Code
 /plugin install dapr dataverse
 
 # Or install individually
@@ -108,22 +112,25 @@ Full Dataverse integration with MCP server for direct data operations.
 
 ## Repository Structure
 
-```
+```text
 sahibs-claude-plugin-marketplace/
 ├── .claude-plugin/
-│   └── marketplace.json
+│   └── marketplace.json        # Claude Code marketplace manifest
+├── .cursor-plugin/
+│   └── marketplace.json        # Cursor marketplace manifest
 ├── plugins/
-│   ├── dapr/
-│   │   ├── agents/           # 11 expert agents
-│   │   ├── commands/         # 13 slash commands
-│   │   ├── skills/           # 9 skill guides
-│   │   ├── hooks/            # Auto-validation
-│   │   └── templates/        # 100+ templates
-│   └── dataverse/
-│       ├── mcp/              # Python MCP server
-│       ├── agents/           # 2 agents
-│       ├── commands/         # 6 commands
-│       └── skills/           # 6 skills
+│   ├── dapr/                   # v3.0.0 Open-Source Dapr & Dapr Agents Master Plugin
+│   │   ├── skills/             # 10 cross-agent skills + validator & SVG/PNG diagram engine
+│   │   ├── commands/           # 16 /dapr:* slash commands
+│   │   ├── agents/             # 11 specialized subagents
+│   │   ├── rules/              # Cross-agent rules (Antigravity, Cursor, Codex, Copilot, Gemini)
+│   │   ├── scripts/            # Plugin validator, cloud auth checks & dependency analyzer
+│   │   └── tests/              # Pytest validation suite
+│   └── dataverse/              # v0.1.0 Microsoft Dataverse Plugin
+│       ├── mcp/                # Python MCP server
+│       ├── agents/             # 2 agents
+│       ├── commands/           # 6 commands
+│       └── skills/             # 6 skills
 ├── LICENSE
 └── README.md
 ```
@@ -133,7 +140,7 @@ sahibs-claude-plugin-marketplace/
 ## Contributing
 
 1. Fork the repository
-2. Create your plugin in `plugins/your-plugin-name/`
+2. Create or update your plugin in `plugins/your-plugin-name/`
 3. Add `.claude-plugin/plugin.json` manifest
 4. Update root `marketplace.json`
 5. Submit a pull request
