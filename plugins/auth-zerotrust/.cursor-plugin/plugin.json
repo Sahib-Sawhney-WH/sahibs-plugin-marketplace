@@ -1,0 +1,21 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "auth-zerotrust",
+  "version": "1.0.0",
+  "description": "Zero-Trust OAuth 2.1, OIDC, Entra ID v2.0 & OBO, OpenFGA, OPA Rego v1, and Cedar authorization skills, policy model verifier CLI, and live PostToolUse security guardrails.",
+  "author": {
+    "name": "Sahib Sawhney",
+    "url": "https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace"
+  },
+  "homepage": "https://oauth.net/2.1/",
+  "repository": "https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace",
+  "license": "MIT",
+  "keywords": [
+    "oauth2",
+    "oidc",
+    "entra-id",
+    "openfga",
+    "opa",
+    "cedar"
+  ]
+}

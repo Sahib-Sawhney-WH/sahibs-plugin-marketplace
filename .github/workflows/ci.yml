@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   validate:
-    name: Validate Marketplace (Apex v1.2, Dapr v3.4 & Dataverse v2.0.1 - ${{ matrix.os }})
+    name: Validate 8-Plugin Marketplace v2.8 (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -35,7 +35,7 @@ jobs:
       - name: Install Python test dependencies
         run: python -m pip install --upgrade pip pyyaml pytest
 
-      - name: Validate Apex, Dapr & Dataverse cross-agent manifests, skills & links
+      - name: Validate all 8 cross-agent plugin manifests, skills & links
         run: |
           node plugins/apex/scripts/validate-plugin.mjs
           node plugins/dapr/scripts/validate-plugin.mjs
@@ -44,6 +44,7 @@ jobs:
           node plugins/mcp-forge/scripts/validate-plugin.mjs
           node plugins/cloud-iac/scripts/validate-plugin.mjs
           node plugins/k8s-platform/scripts/validate-plugin.mjs
+          node plugins/auth-zerotrust/scripts/validate-plugin.mjs
 
       - name: Run Apex CLI validator, decision logger & model-router self-tests
         run: |
@@ -87,6 +88,11 @@ jobs:
           python plugins/k8s-platform/skills/k8s-platform-review-and-validate/scripts/validate_k8s_platform.py --self-test
           python plugins/k8s-platform/skills/k8s-gateway-api-and-mesh/scripts/migrate_ingress_to_gateway.py --self-test
 
+      - name: Run Auth Zero-Trust validator & policy model verifier self-tests
+        run: |
+          python plugins/auth-zerotrust/skills/auth-review-and-validate/scripts/validate_auth.py --self-test
+          python plugins/auth-zerotrust/skills/auth-abac-opa-and-cedar/scripts/check_authz_model.py --self-test
+
       - name: Run Marketplace Pytest suites
         run: |
           python -m pytest plugins/apex/tests
@@ -96,3 +102,4 @@ jobs:
           python -m pytest plugins/mcp-forge/tests
           python -m pytest plugins/cloud-iac/tests
           python -m pytest plugins/k8s-platform/tests
+          python -m pytest plugins/auth-zerotrust/tests

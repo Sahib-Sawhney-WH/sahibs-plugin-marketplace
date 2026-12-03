@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/marketplace.schema.json",
   "name": "sahibs-plugin-marketplace",
-  "version": "2.5.0",
-  "description": "Plugins for adaptive spec & verification workflows (Apex), open-source CNCF Dapr (v1.19+) & Dapr Agents (v1.x), Microsoft Dataverse / Power Platform, and OpenTelemetry & structured logging",
+  "version": "2.8.0",
+  "description": "Eight production engineering plugins: Apex, CNCF Dapr & Dapr Agents, Microsoft Dataverse, OpenTelemetry & Structured Logging, MCP Forge, Cloud IaC, Kubernetes Platform, and Zero-Trust Auth",
   "owner": {
     "name": "Sahib Sawhney",
     "email": "sahibsawhneyprofessional@gmail.com"
@@ -55,6 +55,13 @@
       "description": "Kubernetes Gateway API v1, Argo CD, KEDA, Karpenter v1, External Secrets, Pod Security, and Kyverno skills, Ingress-to-Gateway CLI, and live PostToolUse guardrails.",
       "version": "1.0.0",
       "source": "./plugins/k8s-platform",
+      "category": "development"
+    },
+    {
+      "name": "auth-zerotrust",
+      "description": "Zero-Trust OAuth 2.1, OIDC, Entra ID v2.0 & OBO, OpenFGA, OPA Rego v1, and Cedar authorization skills, policy model verifier CLI, and live PostToolUse security guardrails.",
+      "version": "1.0.0",
+      "source": "./plugins/auth-zerotrust",
       "category": "development"
     }
   ]

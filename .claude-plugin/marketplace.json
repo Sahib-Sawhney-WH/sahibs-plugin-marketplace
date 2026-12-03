@@ -1,8 +1,8 @@
 {
   "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
   "name": "sahibs-plugin-marketplace",
-  "version": "2.5.0",
-  "description": "Plugins for adaptive spec & verification workflows (Apex), open-source CNCF Dapr microservices & AI agents, Microsoft Dataverse / Power Platform, and OpenTelemetry & structured logging",
+  "version": "2.8.0",
+  "description": "Eight production engineering plugins for Claude Code, Antigravity, Cursor, Gemini CLI, Codex, and Copilot: Apex (specs & multi-model verification), CNCF Dapr & Dapr Agents, Microsoft Dataverse, OpenTelemetry & Structured Logging, MCP Forge, Cloud IaC, Kubernetes Platform, and Zero-Trust Auth",
   "owner": {
     "name": "Sahib Sawhney",
     "email": "sahibsawhneyprofessional@gmail.com"
@@ -83,6 +83,17 @@
         "email": "sahibsawhneyprofessional@gmail.com"
       },
       "source": "./plugins/k8s-platform",
+      "category": "development"
+    },
+    {
+      "name": "auth-zerotrust",
+      "description": "Zero-Trust Identity & Authorization plugin for OAuth 2.1 + PKCE, OIDC, Microsoft Entra ID v2.0 & OBO, Workload Identity, Passkeys, and Fine-Grained AuthZ (OpenFGA, SpiceDB, OPA Rego v1, Cedar). Includes 8 skills, 10 slash commands, 5 subagents, policy model verifier CLI, and live PostToolUse auth guardrails.",
+      "version": "1.0.0",
+      "author": {
+        "name": "Sahib Sawhney",
+        "email": "sahibsawhneyprofessional@gmail.com"
+      },
+      "source": "./plugins/auth-zerotrust",
       "category": "development"
     }
   ]

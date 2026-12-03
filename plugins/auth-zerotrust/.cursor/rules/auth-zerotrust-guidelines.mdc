@@ -1,0 +1,19 @@
+---
+description: Zero-Trust guardrails for OAuth 2.1, JWT verification, Microsoft Entra ID & OBO, OpenFGA, OPA Rego, and Cedar policies.
+globs:
+  - "**/*auth*.py"
+  - "**/*auth*.ts"
+  - "**/*auth*.cs"
+  - "**/*jwt*.py"
+  - "**/*jwt*.ts"
+  - "**/*.rego"
+  - "**/*.cedar"
+  - "**/*.fga"
+alwaysApply: false
+---
+
+# Auth Zero-Trust Guardrails
+
+1. **JWT & OAuth 2.1**: Always verify JWT signature, `iss`, `aud`, and `exp` with explicit asymmetric algorithms (`RS256`/`ES256`); never disable `verify_signature`/`verify_aud`, hardcode HMAC secrets, use `response_type=token` / `grant_type=password`, or store tokens in `localStorage`.
+2. **Entra ID & OBO**: Reuse singleton MSAL `ConfidentialClientApplication` instances with distributed token caching and validate tenant `tid` allowlists.
+3. **Fine-Grained AuthZ**: Declare `default allow := false` in OPA `.rego`, constrain Cedar `permit` statements, and validate all `.fga` relation targets.

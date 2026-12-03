@@ -1,0 +1,27 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "auth-zerotrust",
+  "version": "1.0.0",
+  "description": "Zero-Trust Identity & Fine-Grained Authorization plugin covering OAuth 2.1 + PKCE, OIDC, Microsoft Entra ID v2.0 & On-Behalf-Of (OBO), SPIFFE/Workload Identity, Passkeys/WebAuthn, and ReBAC/ABAC (OpenFGA, SpiceDB, OPA Rego v1, Cedar) with policy model verification and live PostToolUse security guardrails.",
+  "author": {
+    "name": "Sahib Sawhney",
+    "email": "sahibsawhneyprofessional@gmail.com"
+  },
+  "homepage": "https://oauth.net/2.1/",
+  "repository": "https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace",
+  "license": "MIT",
+  "keywords": [
+    "auth",
+    "oauth2",
+    "oidc",
+    "entra-id",
+    "msal",
+    "openfga",
+    "spicedb",
+    "opa",
+    "rego",
+    "cedar",
+    "passkeys",
+    "zero-trust"
+  ]
+}
