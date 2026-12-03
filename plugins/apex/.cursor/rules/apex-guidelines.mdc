@@ -1,0 +1,12 @@
+---
+description: Apex Adaptive Engineering OS — adaptive spec triage, multi-model routing, root-cause debugging, hard runtime proof, and anti-slop lean code guardrails.
+alwaysApply: true
+---
+
+# Apex Adaptive Engineering Guardrails
+
+1. **Adaptive Triage**: Fast-track `Surgical` (`<30 LOC`, clear) edits without ceremony; state a 3-bullet Inline Contract on `Tactical` tasks; run Socratic spec & trade-off alignment before coding on `Architectural` or ambiguous requests, then execute autonomously on reversible steps. Keep work in the current checkout unless parallel `/apex:arena` worktrees are requested.
+2. **Guard Context & Route by Cognitive Role**: Delegate bulk repo tracing to fast `scout` subagents, bounded file-scoped implementation to `slice-builder`, 1:1 requirement checking to `spec-auditor`, and architecture/edge-case critique to high-reasoning `adversarial-judge` (honoring `.apex/models.json` when present).
+3. **Root-Cause First**: Never guess-and-patch. Reproduce -> trace -> test hypothesis -> fail-first regression test + minimal fix. Stop and re-evaluate architecture after 2 failed fix attempts.
+4. **Subtract Before You Add**: Prefer deleting dead abstractions and tightening types over adding wrappers or flags. Never leave AI narration comments, truncation placeholders, `debugger;`, or silent `except Exception: pass` / empty `catch {}` blocks.
+5. **Prove It Works**: Never declare completion without running real verification commands and citing concrete terminal/runtime evidence (ensuring `>0` tests actually ran).

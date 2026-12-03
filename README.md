@@ -5,13 +5,13 @@
 [![Validate Plugins](https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace/actions/workflows/ci.yml/badge.svg)](https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![GitHub stars](https://img.shields.io/github/stars/Sahib-Sawhney-WH/sahibs-plugin-marketplace?style=social)](https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace)
-[![Plugins](https://img.shields.io/badge/plugins-2-blue)](https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace)
+[![Plugins](https://img.shields.io/badge/plugins-3-blue)](https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace)
 
 **Production-grade plugins for Claude Code, Antigravity, Cursor, Gemini CLI, Codex & Copilot**
 
-Open-Source CNCF Dapr & Dapr Agents | Microsoft Ecosystem | Multi-Cloud | Durable Workflows
+Adaptive Engineering OS (`Apex`) | Open-Source CNCF Dapr & Dapr Agents | Microsoft Dataverse & Power Platform
 
-[Get Started](#quick-start) · [Dapr Plugin](#dapr-plugin) · [Dataverse Plugin](#dataverse-plugin) · [Contributing](#contributing)
+[Get Started](#quick-start) · [Apex Plugin](#apex-plugin-primary-engineering-os) · [Dapr Plugin](#dapr-plugin) · [Dataverse Plugin](#dataverse-plugin) · [Contributing](#contributing)
 
 </div>
 
@@ -22,9 +22,10 @@ Open-Source CNCF Dapr & Dapr Agents | Microsoft Ecosystem | Multi-Cloud | Durabl
 ```bash
 # Claude Code Marketplace
 /plugin marketplace add Sahib-Sawhney-WH/sahibs-plugin-marketplace
-/plugin menu
+/plugin install apex dapr dataverse
 
 # Universal Skills CLI (Claude Code, Antigravity, Cursor, Codex, Copilot, Windsurf, Cline, OpenCode)
+npx skills add Sahib-Sawhney-WH/sahibs-plugin-marketplace/plugins/apex
 npx skills add Sahib-Sawhney-WH/sahibs-plugin-marketplace/plugins/dapr
 npx skills add Sahib-Sawhney-WH/sahibs-plugin-marketplace/plugins/dataverse
 ```
@@ -32,6 +33,28 @@ npx skills add Sahib-Sawhney-WH/sahibs-plugin-marketplace/plugins/dataverse
 ---
 
 ## Plugins
+
+### Apex Plugin (Primary Engineering OS)
+
+**v1.0.0** | Spec Alignment + Cognitive Multi-Model Routing + Hard Runtime Proof + Anti-Slop Lean Code
+
+Language-agnostic foundational workflow plugin synthesizing upfront **Socratic spec discovery** (so you never build the wrong thing, without slowing down small surgical fixes) with **role-based multi-model routing**, **proof-only adversarial interrogation**, **statechart invariant verification**, and **automated anti-slop guardrails**.
+
+| Capability | Details |
+|------------|---------|
+| Adaptive Triage | Always-on `Surgical` (`<30 LOC` fast-track) vs `Tactical` (3-line contract) vs `Architectural` (Socratic spec gate -> continuous `Rulings, not stalls` execution) |
+| Multi-Model & Arena | Cognitive role routing (`Scout` / `Builder` / `Judge`) via `/apex:setup` + parallel `/apex:arena` candidate bake-offs & grafting |
+| Verification & Forensics | 4-stage scientific `/apex:debug`, proof-only `/apex:interrogate`, `/apex:statechart` invariants, and `verify_evidence.py` (blocks vacuous `0 tests` runs) |
+| Lean Code & Ratcheting | `lean_diff_check.py` + `deslopper` (`Subtract-Before-Add`, `MUST KILL` comment/workaround cleanup, prose `unslop`) + 4-level `/apex:codify` |
+| Skills, Commands & Hooks | 10 skills + 14 `/apex:*` slash commands + 6 subagents + live `SessionStart` & `PostToolUse` hooks |
+
+```bash
+/plugin install apex
+```
+
+[View Apex Documentation →](plugins/apex/README.md)
+
+---
 
 <table>
 <tr>
@@ -86,29 +109,13 @@ Query, model, build, package, and audit enterprise Dataverse solutions across Py
 
 ## Use Cases
 
-| Dapr (`v3.2.0`) | Dataverse (`v2.0.0`) |
-|-----------------|----------------------|
-| Polyglot microservices, HTTP middleware & event-driven Pub/Sub | Dynamics 365, Standard/Elastic/Virtual tables & Alternate Key sync |
-| Deterministic Saga, HITL & Multi-Application Dapr Workflows | Stateless C# `IPlugin` `.nupkg` packages, Custom APIs & Virtual PCF controls |
-| Durable multi-agent AI systems (`dapr-agents` 1.x, `ClaudeAgentExecutor` & MCP) | 22-tool Dataverse MCP server, Copilot Studio (`/api/mcp`) & Fabric Link |
-| Keyless Kubernetes, Azure Container Apps, EKS/ECS & Cloud Run deployments + SRE alerts | `pac` CLI unpacked Solution ALM, Key Vault Env Vars & Federated OIDC CI/CD |
-| Live `PostToolUse` YAML/AST guardrails & `docs.dapr.io` SVG/PNG architecture diagrams | Live `PostToolUse` OData, `IPlugin`, `Xrm.WebApi`, PCF & `Solution.xml` guardrails |
-
----
-
-## Installation
-
-```bash
-# Install both plugins in Claude Code
-/plugin install dapr dataverse
-
-# Or install individually
-/plugin install dapr
-/plugin install dataverse
-
-# Update to latest versions
-/plugin marketplace update
-```
+| Apex (`v1.0.0`) | Dapr (`v3.2.0`) | Dataverse (`v2.0.0`) |
+|-----------------|-----------------|----------------------|
+| Socratic spec discovery & trade-off matrices before coding | Polyglot microservices, HTTP middleware & Pub/Sub | Dynamics 365, Standard/Elastic/Virtual tables & Alternate Key sync |
+| Multi-model `Scout` / `Builder` / `Judge` & `/apex:arena` bake-offs | Deterministic Saga, HITL & Multi-App Dapr Workflows | Stateless C# `IPlugin` `.nupkg` packages, Custom APIs & Virtual PCF |
+| 4-stage scientific `/apex:debug` & `/apex:statechart` invariants | Durable multi-agent AI (`dapr-agents` 1.x, `ClaudeAgentExecutor` & MCP) | 22-tool Dataverse MCP server, Copilot Studio (`/api/mcp`) & Fabric Link |
+| Proof-only `/apex:interrogate` & `verify_evidence.py` runtime proof | Keyless K8s, ACA, AKS, EKS/ECS & Cloud Run + SRE alerts | `pac` CLI unpacked Solution ALM, Key Vault Env Vars & OIDC CI/CD |
+| `/apex:unslop` diff shrinking & `/apex:codify` structural ratcheting | Live `PostToolUse` YAML/AST guardrails & SVG/PNG diagrams | Live `PostToolUse` OData, `IPlugin`, `Xrm.WebApi` & `Solution.xml` guardrails |
 
 ---
 
@@ -117,19 +124,27 @@ Query, model, build, package, and audit enterprise Dataverse solutions across Py
 ```text
 sahibs-plugin-marketplace/
 ├── .claude-plugin/
-│   └── marketplace.json        # Claude Code marketplace manifest (v1.4.0)
+│   └── marketplace.json        # Claude Code marketplace manifest (v2.0.0)
 ├── .cursor-plugin/
-│   └── marketplace.json        # Cursor marketplace manifest (v1.4.0)
+│   └── marketplace.json        # Cursor marketplace manifest (v2.0.0)
 ├── .github/
 │   └── workflows/
 │       └── ci.yml              # Cross-OS validation & Pytest CI pipeline
 ├── plugins/
+│   ├── apex/                   # v1.0.0 Primary Adaptive Engineering OS Plugin
+│   │   ├── skills/             # 10 cross-agent skills + lean_diff_check, verify_evidence & validate_plan
+│   │   ├── commands/           # 14 /apex:* slash commands
+│   │   ├── agents/             # 6 specialized subagents (scout, spec-challenger, slice-builder, spec-auditor, adversarial-judge, deslopper)
+│   │   ├── hooks/              # SessionStart bootstrap + PostToolUse real-time lean guardrail
+│   │   ├── rules/              # Cross-agent rules (Antigravity, Cursor, Codex, Copilot, Gemini)
+│   │   ├── scripts/            # Plugin validator & configure_models.py multi-model router
+│   │   └── tests/              # Pytest validation suite
 │   ├── dapr/                   # v3.2.0 Open-Source Dapr & Dapr Agents Master Plugin
 │   │   ├── skills/             # 10 cross-agent skills + YAML/AST validators & SVG/PNG diagram engine
 │   │   ├── commands/           # 16 /dapr:* slash commands
 │   │   ├── agents/             # 11 specialized subagents
 │   │   ├── hooks/              # Real-time PostToolUse YAML & AST guardrail hook
-│   │   ├── rules/              # Cross-agent rules (Antigravity, Cursor, Codex, Copilot, Gemini)
+│   │   ├── rules/              # Cross-agent rules
 │   │   ├── scripts/            # Plugin validator, cloud auth checks & dependency analyzer
 │   │   └── tests/              # 55-test Pytest validation suite
 │   └── dataverse/              # v2.0.0 Microsoft Dataverse & Power Platform Master Plugin
@@ -138,9 +153,9 @@ sahibs-plugin-marketplace/
 │       ├── commands/           # 12 /dataverse:* slash commands
 │       ├── agents/             # 6 specialized subagents
 │       ├── hooks/              # Real-time PostToolUse OData/IPlugin/PCF/Solution XML guardrail
-│       ├── rules/              # Cross-agent rules (Antigravity, Cursor, Codex, Copilot, Gemini)
+│       ├── rules/              # Cross-agent rules
 │       ├── scripts/            # Plugin validator & Dataverse toolchain readiness checker
-│       └── tests/              # Pytest validation suite
+│       └── tests/              # 13-test Pytest validation suite
 ├── LICENSE
 └── README.md
 ```
@@ -151,12 +166,11 @@ sahibs-plugin-marketplace/
 
 1. Fork the repository
 2. Create or update your plugin in `plugins/your-plugin-name/`
-3. Add `.claude-plugin/plugin.json` manifest
-4. Update root `.claude-plugin/marketplace.json` and `.cursor-plugin/marketplace.json`
-5. Run `node plugins/dapr/scripts/validate-plugin.mjs` and `python -m pytest plugins/dapr/tests`
-6. Submit a pull request
+3. Update `.claude-plugin/marketplace.json` and `.cursor-plugin/marketplace.json`
+4. Run all plugin `validate-plugin.mjs` scripts and `pytest` suites
+5. Submit a pull request
 
-See [CONTRIBUTING.md](plugins/dapr/CONTRIBUTING.md) for detailed guidelines.
+See [plugins/apex/CONTRIBUTING.md](plugins/apex/CONTRIBUTING.md) and [plugins/dapr/CONTRIBUTING.md](plugins/dapr/CONTRIBUTING.md) for authoring standards.
 
 ---
 

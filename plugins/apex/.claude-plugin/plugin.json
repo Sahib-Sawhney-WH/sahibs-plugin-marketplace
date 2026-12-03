@@ -1,0 +1,25 @@
+{
+  "name": "apex",
+  "displayName": "Apex — Adaptive Engineering OS (Spec Alignment + Multi-Model Rigor + Lean Code)",
+  "version": "1.0.0",
+  "description": "Synthesizes upfront Socratic spec discovery & root-cause discipline with adaptive playbooks, cognitive multi-model routing (Scout/Builder/Judge/Arena), hard runtime proof gates, statechart analysis, and automated anti-slop diff checks. Includes 10 skills, 14 /apex:* commands, 6 subagents, and live hooks.",
+  "author": {
+    "name": "Sahib Sawhney",
+    "email": "sahibsawhneyprofessional@gmail.com"
+  },
+  "homepage": "https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace",
+  "repository": "https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace",
+  "license": "MIT",
+  "keywords": [
+    "apex",
+    "superpowers",
+    "pstack",
+    "spec-driven",
+    "multi-model",
+    "verification",
+    "tdd",
+    "debugging",
+    "anti-slop",
+    "code-review"
+  ]
+}

@@ -1,0 +1,43 @@
+---
+name: apex-review-and-arena
+description: "Runs two-stage independent code review (spec-auditor + adversarial-judge), proof-only /apex:interrogate fault-finding, /apex:arena parallel multi-model bake-offs with grafting, and anti-sycophancy review reception. Use on /apex:interrogate, /apex:arena, or pre-merge review."
+---
+
+# Two-Stage Review, Proof-Only `Interrogate` & Parallel `Arena`
+
+## 1. Two-Stage Independent Review
+
+Never collapse spec checking and code-quality critique into one rubber-stamp pass:
+- **Stage 1 — `spec-auditor`**: Compares `BASE..HEAD` diff against the Spec/Contract line-by-line. Flags missing requirements AND unrequested scope creep.
+- **Stage 2 — `adversarial-judge`** (`judge` high-reasoning tier): Probes concurrency races, partial-failure corruption, security trust boundaries, and `Subtract-Before-Add` deletions.
+
+---
+
+## 2. Proof-Only Adversarial Review (`/apex:interrogate`)
+
+When stress-testing a critical diff or contested design:
+1. Spawn 1–3 fresh `adversarial-judge` workers (across diverse model families when available) with a strict mandate:
+   > **"Try to break this change. A finding survives ONLY when you prove it with a real run—a failing test, a minimal repro script, or actual command output showing broken behavior. Omit style opinions, naming nits, and hypothetical future risks you did not execute. ' Zero verified findings' is a valid result."**
+2. Re-run every reported repro command yourself; keep **only** findings whose command output proves a real contract break, merge duplicates sharing a root cause, and report dropped unverified claims count.
+
+---
+
+## 3. Parallel Candidate Bake-Off & Grafting (`/apex:arena`)
+
+When a non-trivial design or implementation admits multiple valid shapes and picking one upfront risks local-optimum lock-in ([references/interrogate-and-arena-protocol.md](./references/interrogate-and-arena-protocol.md)):
+1. **Frame**: Write one identical task prompt + a hidden 3–6 criterion grading rubric.
+2. **Fan Out**: Spawn 2–3 parallel `slice-builder` candidates in isolated output dirs or opt-in git worktrees (`.worktrees/arena-1`, `.worktrees/arena-2`).
+3. **Cross-Judge**: Have an independent `adversarial-judge` score each candidate criterion-by-criterion (never holistic vibes!).
+4. **Pick & Graft**: Select the cleanest extensible base (smallest API / clearest ownership wins ties), then **manually graft** the 1–2 best ideas/tests from the losing candidates so the result reads as one coherent mental model.
+5. **Verify**: Prove the grafted artifact via `verify_evidence.py` and clean up scratch worktrees.
+
+---
+
+## 4. Receiving External Review Feedback (Anti-Sycophancy)
+
+When a human or bot reviewer posts comments:
+- **Never** reply *"You're absolutely right!"* or *"Great point!"* before checking the codebase!
+- Verify each comment against actual code, version targets, and callers. If a suggestion breaks compatibility or adds unused YAGNI bloat, push back concisely with `file:line` or test evidence; if valid, state the technical fix (`"Fixed in parser.py:48 — added empty-token guard"`) and test each item individually.
+
+## References
+- [references/interrogate-and-arena-protocol.md](./references/interrogate-and-arena-protocol.md) — Step-by-step prompts and worktree isolation cleanup for `/apex:interrogate` and `/apex:arena`

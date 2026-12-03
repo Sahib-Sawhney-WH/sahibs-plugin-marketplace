@@ -1,13 +1,24 @@
 {
   "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
   "name": "sahibs-plugin-marketplace",
-  "version": "1.4.0",
-  "description": "Multi-agent plugins for open-source CNCF Dapr microservices & AI agents, Microsoft Dataverse integration, and cloud-native enterprise development",
+  "version": "2.0.0",
+  "description": "Cross-agent plugins for Adaptive Engineering OS workflows (Apex), open-source CNCF Dapr microservices & AI agents, and Microsoft Dataverse / Power Platform enterprise development",
   "owner": {
     "name": "Sahib Sawhney",
     "email": "sahibsawhneyprofessional@gmail.com"
   },
   "plugins": [
+    {
+      "name": "apex",
+      "description": "Primary Adaptive Engineering OS plugin synthesizing Socratic spec alignment (never build the wrong thing) with cognitive multi-model routing (Scout/Builder/Judge/Arena), hard runtime verification, statechart invariant checking, and automated anti-slop lean code guardrails. Includes 10 skills, 14 /apex:* commands, 6 subagents, and live hooks.",
+      "version": "1.0.0",
+      "author": {
+        "name": "Sahib Sawhney",
+        "email": "sahibsawhneyprofessional@gmail.com"
+      },
+      "source": "./plugins/apex",
+      "category": "development"
+    },
     {
       "name": "dapr",
       "description": "100% open-source CNCF Dapr (v1.19+) and Dapr Agents (v1.x) master plugin across Python, .NET, TypeScript, Go, and Java. Includes 10 skills, 16 slash commands, 11 subagents, live PostToolUse YAML & AST code guardrails, ClaudeAgentExecutor, multi-app workflows, Testcontainers, MCP, SVG/PNG diagrams, and multi-cloud deployments (Kubernetes, Azure Container Apps/AKS, AWS EKS/ECS, GCP GKE/Cloud Run).",

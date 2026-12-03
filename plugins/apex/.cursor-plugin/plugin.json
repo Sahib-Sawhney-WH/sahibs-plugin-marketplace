@@ -1,0 +1,23 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "apex",
+  "version": "1.0.0",
+  "description": "Adaptive Engineering OS combining Socratic spec discovery, multi-model cognitive routing (Scout/Builder/Judge), deep runtime proof, statechart verification, and anti-slop lean diffs.",
+  "author": {
+    "name": "Sahib Sawhney",
+    "url": "https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace"
+  },
+  "homepage": "https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace",
+  "repository": "https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace",
+  "license": "MIT",
+  "keywords": [
+    "apex",
+    "workflow",
+    "spec-driven",
+    "multi-model",
+    "verification",
+    "tdd",
+    "debugging",
+    "unslop"
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "apex",
+  "version": "1.0.0",
+  "description": "Primary Adaptive Engineering OS plugin synthesizing Socratic spec alignment (never build the wrong thing) with cognitive multi-model routing, deep runtime verification, statechart invariant checking, and automated anti-slop lean code guardrails across Claude Code, Cursor, Antigravity, Gemini CLI, Codex, and Copilot.",
+  "author": {
+    "name": "Sahib Sawhney",
+    "email": "sahibsawhneyprofessional@gmail.com"
+  },
+  "homepage": "https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace",
+  "repository": "https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace",
+  "license": "MIT",
+  "keywords": [
+    "engineering-workflow",
+    "spec-driven",
+    "brainstorming",
+    "multi-model-routing",
+    "verification",
+    "tdd",
+    "debugging",
+    "statechart",
+    "anti-slop",
+    "code-review",
+    "subagents",
+    "productivity"
+  ]
+}

@@ -1,13 +1,20 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/marketplace.schema.json",
   "name": "sahibs-plugin-marketplace",
-  "version": "1.4.0",
-  "description": "Multi-agent plugins for open-source CNCF Dapr (v1.19+) & Dapr Agents (v1.x) and Microsoft Dataverse integration",
+  "version": "2.0.0",
+  "description": "Cross-agent plugins for Adaptive Engineering OS workflows (Apex), open-source CNCF Dapr (v1.19+) & Dapr Agents (v1.x), and Microsoft Dataverse / Power Platform",
   "owner": {
     "name": "Sahib Sawhney",
     "email": "sahibsawhneyprofessional@gmail.com"
   },
   "plugins": [
+    {
+      "name": "apex",
+      "description": "Primary Adaptive Engineering OS plugin combining Socratic spec alignment, multi-model cognitive routing (Scout/Builder/Judge/Arena), hard runtime verification, statechart invariants, and automated anti-slop lean diffs.",
+      "version": "1.0.0",
+      "source": "./plugins/apex",
+      "category": "development"
+    },
     {
       "name": "dapr",
       "description": "100% open-source CNCF Dapr (v1.19+) and Dapr Agents (v1.x) master plugin across Python, .NET, TypeScript, Go, and Java for Local, Kubernetes, Azure Container Apps/AKS, AWS EKS/ECS, and GCP GKE/Cloud Run.",
