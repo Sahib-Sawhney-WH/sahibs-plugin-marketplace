@@ -37,9 +37,9 @@ Most comments are confessions that the code's shape or naming is surprising. Kee
 
 ---
 
-## 4. Unslopping Prose (Docs, Commits, PRs & Replies)
+## 4. Technical Writing & Unslopping Prose (Docs, Commits, PRs & Replies)
 
-Apply [references/comment-and-prose-hygiene.md](./references/comment-and-prose-hygiene.md) to strip AI tells: zero chatbot openers (*"You're absolutely right!"*, *"Great question!"*), zero filler vocabulary (*"delve"*, *"crucial"*, *"pivotal"*, *"serves as"*, *"testament"*), active voice, concrete mechanisms, and real numbers.
+Apply [references/comment-and-prose-hygiene.md](./references/comment-and-prose-hygiene.md) to pair structural clarity with AI-tell removal: pick one Diataxis mode per doc (`Tutorial`, `How-To`, `Reference`, or `Explanation`), address the reader as *"you"* with conditions before instructions, keep one thought per sentence, and cut filler vocabulary (*"delve"*, *"crucial"*, *"pivotal"*, *"serves as"*).
 
 ## References
-- [references/comment-and-prose-hygiene.md](./references/comment-and-prose-hygiene.md) - Complete `comment-sicko` audit rules & `unslop` prose checklist
+- [references/comment-and-prose-hygiene.md](./references/comment-and-prose-hygiene.md) - `comment-sicko` audit rules, `unslop` prose checklist, and Diataxis/Google/STE technical writing rules

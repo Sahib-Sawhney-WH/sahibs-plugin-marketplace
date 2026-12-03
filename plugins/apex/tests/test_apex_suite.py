@@ -155,19 +155,43 @@ Update as needed and handle edge cases appropriately.
         mdc = (temp_dir / ".cursor" / "rules" / "apex-models.mdc").read_text(encoding="utf-8")
         assert "alwaysApply: false" in mdc
 
-    def test_all_seventeen_commands_exist_including_autonomy_commands(self):
+    def test_all_twenty_one_commands_exist(self):
         cmds = {p.stem for p in (PLUGIN_ROOT / "commands").glob("*.md")}
-        assert len(cmds) == 17
-        assert {"go", "autopilot", "catchup", "pause", "setup", "interrogate", "statechart", "codify"}.issubset(cmds)
+        assert len(cmds) == 21
+        assert {
+            "go",
+            "autopilot",
+            "catchup",
+            "pause",
+            "ship",
+            "setup",
+            "sharpen",
+            "interrogate",
+            "statechart",
+            "teach",
+            "reflect",
+            "codify",
+        }.issubset(cmds)
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="Node.js required for hook tests")
 class TestApexLifecycleHooks:
-    def test_session_bootstrap_supports_adaptive_autopilot_and_on_demand_modes(self, temp_dir):
+    def test_session_bootstrap_supports_adaptive_autopilot_on_demand_and_collision_checks(self, temp_dir):
+        fake_settings = temp_dir / "settings.json"
+        fake_settings.write_text(
+            json.dumps({"enabledPlugins": {"superpowers@claude-plugins": True}}),
+            encoding="utf-8",
+        )
+        env_claude = dict(os.environ)
+        env_claude["APEX_CLAUDE_SETTINGS_PATH"] = str(fake_settings)
+        env_claude.pop("CURSOR_PLUGIN_ROOT", None)
+        env_claude.pop("COPILOT_CLI", None)
+
         models_mod.write_routing_config(temp_dir, "max-rigor", autonomy="adaptive", activation="always")
         proc_adaptive = subprocess.run(
             ["node", str(SESSION_HOOK)],
             cwd=str(temp_dir),
+            env=env_claude,
             capture_output=True,
             text=True,
             timeout=10,
@@ -175,13 +199,42 @@ class TestApexLifecycleHooks:
         )
         assert proc_adaptive.returncode == 0
         ctx_adaptive = json.loads(proc_adaptive.stdout)["hookSpecificOutput"]["additionalContext"]
+        assert "Subagents: if dispatched on a specific task slice" in ctx_adaptive
         assert "ADAPTIVE TRIAGE" in ctx_adaptive
         assert 'preset="max-rigor"' in ctx_adaptive
+        assert "disable `superpowers`" in ctx_adaptive
+
+        env_cursor = dict(env_claude)
+        env_cursor["CURSOR_PLUGIN_ROOT"] = str(PLUGIN_ROOT)
+        proc_cursor = subprocess.run(
+            ["node", str(SESSION_HOOK)],
+            cwd=str(temp_dir),
+            env=env_cursor,
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=False,
+        )
+        assert "ADAPTIVE TRIAGE" in json.loads(proc_cursor.stdout)["additional_context"]
+
+        env_copilot = dict(env_claude)
+        env_copilot["COPILOT_CLI"] = "1"
+        proc_copilot = subprocess.run(
+            ["node", str(SESSION_HOOK)],
+            cwd=str(temp_dir),
+            env=env_copilot,
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=False,
+        )
+        assert "ADAPTIVE TRIAGE" in json.loads(proc_copilot.stdout)["additionalContext"]
 
         models_mod.write_routing_config(temp_dir, "balanced", autonomy="autopilot", activation="always")
         proc_auto = subprocess.run(
             ["node", str(SESSION_HOOK)],
             cwd=str(temp_dir),
+            env=env_claude,
             capture_output=True,
             text=True,
             timeout=10,
@@ -195,6 +248,7 @@ class TestApexLifecycleHooks:
         proc_dormant = subprocess.run(
             ["node", str(SESSION_HOOK)],
             cwd=str(temp_dir),
+            env=env_claude,
             capture_output=True,
             text=True,
             timeout=10,

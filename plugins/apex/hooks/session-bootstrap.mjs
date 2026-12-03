@@ -2,13 +2,15 @@
 /**
  * Apex SessionStart Bootstrap Hook (`hooks/session-bootstrap.mjs`)
  * ================================================================
- * Injects a lean (<190-token) Adaptive Triage / Autopilot + Multi-Model Routing +
- * Proof-Before-Completion reminder on startup/resume/compaction.
- * If `.apex/models.json` or `APEX_ACTIVATION` sets `activation="on-demand"`,
- * exits silently (`poteto-mode`-style explicit activation via `/apex:*`).
+ * Injects task-sizing / Autopilot, Multi-Model Routing, and Proof rules on
+ * startup/resume/compaction across Claude Code, Cursor, and Copilot CLI.
+ * - Honors `activation="on-demand"` in `.apex/models.json` or `APEX_ACTIVATION=on-demand`.
+ * - Includes a subagent bypass note so slice workers execute their brief directly.
+ * - Warns if `superpowers` is enabled alongside Apex in Claude settings.
  */
 
 import { existsSync, readFileSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { join } from 'node:path';
 
 const VALID_AUTONOMY = new Set(['adaptive', 'autopilot', 'collaborative']);
@@ -48,6 +50,25 @@ if (VALID_AUTONOMY.has(envAutonomy)) {
   autonomy = envAutonomy;
 }
 
+function detectSuperpowersCollision() {
+  const settingsPath =
+    process.env.APEX_CLAUDE_SETTINGS_PATH || join(homedir(), '.claude', 'settings.json');
+  if (!existsSync(settingsPath)) return null;
+  try {
+    const settings = JSON.parse(readFileSync(settingsPath, 'utf8'));
+    const enabled = settings?.enabledPlugins || {};
+    const hasSuperpowers = Object.entries(enabled).some(
+      ([key, val]) => val === true && key.toLowerCase().startsWith('superpowers'),
+    );
+    if (hasSuperpowers) {
+      return 'Note: `superpowers` is also enabled alongside Apex; disable `superpowers` (`/plugin disable superpowers`) so its mandatory worktree/ceremony rules do not conflict with Apex.';
+    }
+  } catch (err) {
+    return `Warning: could not inspect Claude settings (${err.message}).`;
+  }
+  return null;
+}
+
 const alignmentByGear = {
   adaptive:
     '1. ADAPTIVE TRIAGE (gear=`adaptive`; opt into `autopilot` anytime via `/apex:autopilot` or "don\'t block"): Surgical (<30 LOC, clear) -> execute & prove directly. Tactical (2-6 files) -> state 3-line Goal / Non-Goals / Proof Contract, then execute. Architectural or ambiguous -> Look Before You Ask, run Socratic spec + trade-offs (`apex-spec-and-plan`), get approval, then execute autonomously (`Rulings, not stalls`; log key forks in `.apex/decisions.tsv`). Stay in current checkout unless parallel isolation requires `.apex/worktrees/`.',
@@ -57,18 +78,30 @@ const alignmentByGear = {
     '1. COLLABORATIVE ALIGNMENT (gear=`collaborative`): Surgical (<30 LOC, unambiguous) -> execute & prove directly. Tactical & Architectural -> Look Before You Ask, present concise spec + trade-offs + verification contract (`apex-spec-and-plan`), and wait for explicit human approval before writing code.',
 };
 
-const context = [
-  'Apex active:',
+const collisionNote = detectSuperpowersCollision();
+const lines = [
+  'Apex active (Subagents: if dispatched on a specific task slice, skip startup routing and execute your assigned brief directly):',
   alignmentByGear[autonomy],
   `2. ${modelLine}`,
   '3. RIGOR & LEAN CODE: Fix root causes (never guess-and-patch; 3-strike architecture reset). Subtract before adding, strip AI narration comments & silent `catch`/`except: pass` (`lean_diff_check.py`), and NEVER claim completion without fresh non-vacuous runtime proof (`verify_evidence.py`). Candor over sycophancy.',
-].join('\n');
+];
+if (collisionNote) {
+  lines.push(`4. ${collisionNote}`);
+}
+const context = lines.join('\n');
 
-const output = {
-  hookSpecificOutput: {
-    hookEventName: 'SessionStart',
-    additionalContext: context,
-  },
-};
+let output;
+if (process.env.CURSOR_PLUGIN_ROOT) {
+  output = { additional_context: context };
+} else if (process.env.COPILOT_CLI) {
+  output = { additionalContext: context };
+} else {
+  output = {
+    hookSpecificOutput: {
+      hookEventName: 'SessionStart',
+      additionalContext: context,
+    },
+  };
+}
 
 process.stdout.write(JSON.stringify(output));

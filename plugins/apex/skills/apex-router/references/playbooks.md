@@ -85,6 +85,7 @@ Climb the **5-Step Safety Proof Ladder** as far as possible and state where you 
 
 ---
 
-## 9. Handoff & Session Continuity (`pause` / `catchup` / `pickup`)
+## 9. Shipping, PR Briefing & Handoff (`ship` / `pause` / `catchup`)
+- **`/apex:ship`**: Verify full suite + `lean_diff_check.py --git`, offer the 4 branch-finish options (`merge locally`, `open <40-line PR`, `keep`, `discard`), or run `--babysit <pr>` (`Conflicts -> Review Threads -> CI` with skeptical bot triage) per [`../../apex-execute-and-tdd/references/shipping-and-pr-babysit.md`](../../apex-execute-and-tdd/references/shipping-and-pr-babysit.md).
 - **`/apex:pause`**: Stop at an atomic boundary, cancel child tasks, take zero external/destructive actions, record a `pause` row in `.apex/decisions.tsv`, and write `.apex/ledger/resume-<slug>.md` with current `HEAD`, dirty state, verified facts, and exact next command.
 - **`/apex:catchup`**: Read-only plain-English summary since the human's last message: lead with outcomes (what shipped/changed and what passed), summarize key rulings from `.apex/decisions.tsv`, and surface only genuine human-owned forks with recommended picks.

@@ -1,4 +1,4 @@
-# Apex (`v1.1.2`)
+# Apex (`v1.2.0`)
 
 [![Validate Plugins](https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace/actions/workflows/ci.yml/badge.svg)](https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace/actions/workflows/ci.yml)
 
@@ -24,9 +24,11 @@ gemini extensions install https://github.com/Sahib-Sawhney-WH/sahibs-plugin-mark
 
 For Cursor marketplace installs, add `Sahib-Sawhney-WH/sahibs-plugin-marketplace` via `.cursor-plugin/marketplace.json`.
 
+> **Migrating from `superpowers` or `pstack`**: Apex replaces both. Disable or uninstall `superpowers` first (`/plugin disable superpowers`) so its startup hook does not conflict with Apex's fast-track rules on small edits.
+
 ---
 
-## How It Works (`v1.1.2`)
+## How It Works (`v1.2.0`)
 
 Small changes should not get stuck in a 20-minute spec loop, and large changes should not start coding on a guess. By default (`adaptive`), Apex sizes the workflow to the task:
 
@@ -41,7 +43,7 @@ Guardrails are active by default (`--activation always`), and the edit hook runs
 
 ---
 
-## Commands (`17`)
+## Commands (`21`)
 
 | Command | Purpose |
 | :--- | :--- |
@@ -49,18 +51,22 @@ Guardrails are active by default (`--activation always`), and the edit hook runs
 | `/apex:autopilot` | Run end-to-end without blocking on Q&A, logging rulings to `.apex/decisions.tsv` |
 | `/apex:catchup` | Read-only plain-English summary of what changed, what passed, and any open calls |
 | `/apex:pause` | Stop at a clean boundary and write a cold-start resume note in `.apex/ledger/` |
+| `/apex:ship` | Finish a branch safely, open a `<40`-line PR briefing, or `--babysit <pr>` through CI and review threads |
 | `/apex:setup` | Configure model presets (`balanced`, `max-rigor`, `fast`, `inherit`), `--activation`, and `--autonomy` |
 | `/apex:spec` | Clarify goals, non-goals, domain terms, and competing designs before coding |
+| `/apex:sharpen` | Rewrite a rough prompt to go deeper (expert checks, primary artifacts, and empirical prototypes) |
 | `/apex:plan` | Write and validate file-scoped task plans (`validate_plan.py`) |
 | `/apex:execute` | Execute a plan via scoped `slice-builder` workers and two-stage review |
 | `/apex:arena` | Compare 2-3 parallel implementations in isolated worktrees and keep the best parts |
-| `/apex:debug` | Reproduce, trace boundaries, binary-search root cause, and reset after 2 failed fixes |
+| `/apex:debug` | Reproduce, trace boundaries, binary-search root cause, or inspect live CPU/heap/SQLite profile captures |
 | `/apex:statechart` | Map Mermaid state transitions and check deadlocks, duplicate events, and partial failures |
 | `/apex:interrogate` | Adversarial review where findings survive only when proven by a real run |
 | `/apex:prove` | Run `verify_evidence.py` (rejects `0 tests` runs) and check benchmark claims |
-| `/apex:unslop` | Remove narration comments, dead wrappers, and swallowed errors (`lean_diff_check.py`) |
+| `/apex:unslop` | Remove narration comments, dead wrappers, and swallowed errors (`lean_diff_check.py`) + clean up doc/PR prose |
 | `/apex:how` | Trace runtime behavior and module boundaries via a read-only `scout` subagent |
 | `/apex:why` | Trace `git log` / blame history, separating commit evidence from inference |
+| `/apex:teach` | Explain how and why a subsystem works in plain English with progressive build-up diagrams |
+| `/apex:reflect` | Mine the current session for durable lessons and route them to structural checks or local skill updates |
 | `/apex:codify` | Turn recurring bugs or corrections into types, lint checks, or tests |
 
 ---
@@ -69,7 +75,7 @@ Guardrails are active by default (`--activation always`), and the edit hook runs
 
 - **10 skills (`skills/`)**: `apex-router`, `apex-spec-and-plan`, `apex-model-routing`, `apex-execute-and-tdd`, `apex-debug-and-forensics`, `apex-verify-and-prove`, `apex-lean-and-unslop`, `apex-review-and-arena`, `apex-understand-and-codify`, `apex-shared`.
 - **6 subagents (`agents/`)**: `scout`, `spec-challenger`, `slice-builder`, `spec-auditor`, `adversarial-judge`, `deslopper`.
-- **2 hooks (`hooks/`)**: `session-bootstrap.mjs` (`SessionStart`) and `post-edit-lean-guard.mjs` (`PostToolUse`, pure Node.js).
+- **2 hooks (`hooks/`)**: `session-bootstrap.mjs` (`SessionStart` for Claude Code, Cursor, and Copilot CLI) and `post-edit-lean-guard.mjs` (`PostToolUse`, Node.js).
 - **5 stdlib Python CLI scripts**: `configure_models.py`, `log_decision.py`, `lean_diff_check.py`, `verify_evidence.py`, `validate_plan.py`.
 
 ---

@@ -46,4 +46,4 @@ If **2 consecutive fix attempts** fail (or fix A breaks B):
 - Revert speculative edits, step back to question the data/ownership architecture from first principles, log the pivot in `.apex/decisions.tsv` if running on autopilot, and present evidence if all 3 approach pivots hit a dead end.
 
 ## References
-- [references/root-cause-and-bisect.md](./references/root-cause-and-bisect.md) - Backward data-flow tracing, `git bisect run`, and flaky/race condition forensics
+- [references/root-cause-and-bisect.md](./references/root-cause-and-bisect.md) - Backward tracing, `git bisect run`, flaky race checks, live CPU/heap runtime forensics, and SQLite trace/heapsnapshot forensics

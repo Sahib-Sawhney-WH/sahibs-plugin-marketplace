@@ -38,3 +38,4 @@ Context compaction erases chat memory; git commits, `.apex/ledger/<plan-slug>.md
 
 ## References
 - [references/ledger-and-subagent-protocol.md](./references/ledger-and-subagent-protocol.md) - Exact `slice-builder` dispatch brief, ledger format, and bounded 3-round fix loop
+- [references/shipping-and-pr-babysit.md](./references/shipping-and-pr-babysit.md) - 4-option branch finish, `<40`-line PR briefing template, and `gh` PR babysitting (`/apex:ship`)

@@ -39,5 +39,13 @@ python skills/apex-spec-and-plan/scripts/validate_plan.py docs/apex/plans/YYYY-M
 3. **Right-Sized Tasks with `Files` + `Interfaces (Consumes / Produces)` + `Verify`**:
    - Each task names exact `Create:` / `Modify:` / `Test:` paths (marking which tasks have strictly disjoint file sets vs shared files that must serialize), exact signatures it `Consumes` and `Produces`, a fail-first behavioral test assertion, and an exact runnable `Verify:` command. Zero `"TBD"` hand-waving.
 
+## Part 3: Prompt Deepening (`/apex:sharpen`)
+
+When asked to sharpen a rough prompt or make a task *deeper, not bigger*:
+1. State what a top specialist in that domain would inspect or verify that the prompt did not mention.
+2. Name the rawest primary artifact to start from (live wire capture, schema, bytecode, git log, benchmark) instead of pre-digested summaries.
+3. Name the concrete tools and methods to run, and what external signal (other than agent/human opinion) proves the outcome is right.
+4. Rewrite the prompt so the agent prototypes any choice an experiment can settle and brings back only genuine product/preference calls.
+
 ## References
 - [references/spec-and-plan-templates.md](./references/spec-and-plan-templates.md) - Drop-in Markdown templates for Short Inline Contracts, Full Specs, and Verifiable Plans

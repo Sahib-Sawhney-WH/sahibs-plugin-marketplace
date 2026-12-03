@@ -36,7 +36,7 @@ npx skills add Sahib-Sawhney-WH/sahibs-plugin-marketplace/plugins/dataverse
 
 ### Apex Plugin
 
-**v1.1.2** | Scales spec and verification rigor to task size, with multi-model routing, anti-slop code checks, and an opt-in autopilot that logs every decision.
+**v1.2.0** | Scales spec and verification rigor to task size, with multi-model routing, anti-slop code checks, and an opt-in autopilot that logs every decision.
 
 | Capability | Details |
 |------------|---------|
@@ -44,7 +44,7 @@ npx skills add Sahib-Sawhney-WH/sahibs-plugin-marketplace/plugins/dataverse
 | Opt-In Autopilot | `/apex:autopilot` runs end-to-end without blocking on Q&A, records choices in `.apex/decisions.tsv`, and pauses only on destructive, security, shared-deploy, or dead-end gates |
 | Multi-Model & Arena | Routes fast `Scout`, scoped `Builder`, and deep-reasoning `Judge` subagents via `/apex:setup`, plus parallel `/apex:arena` comparisons |
 | Verification & Lean Code | Root-cause `/apex:debug`, proof-only `/apex:interrogate`, `/apex:statechart` checks, `verify_evidence.py`, and `lean_diff_check.py` |
-| Footprint | 10 skills + 17 `/apex:*` commands + 6 subagents + pure-Node hooks (`always` by default, or `on-demand` per repo) |
+| Footprint | 10 skills + 21 `/apex:*` commands + 6 subagents + Node hooks (`always` by default, or `on-demand` per repo) |
 
 ```bash
 /plugin install apex
@@ -107,7 +107,7 @@ Query, model, build, package, and audit enterprise Dataverse solutions across Py
 
 ## Use Cases
 
-| Apex (`v1.1.2`) | Dapr (`v3.2.0`) | Dataverse (`v2.0.0`) |
+| Apex (`v1.2.0`) | Dapr (`v3.2.0`) | Dataverse (`v2.0.0`) |
 |-----------------|-----------------|----------------------|
 | Short specs and trade-off comparisons before multi-file changes | Polyglot microservices, HTTP middleware & Pub/Sub | Dynamics 365, Standard/Elastic/Virtual tables & Alternate Key sync |
 | Opt-in `/apex:autopilot` (`.apex/decisions.tsv`) + `/apex:catchup` & `/apex:pause` | Deterministic Saga, HITL & Multi-App Dapr Workflows | Stateless C# `IPlugin` `.nupkg` packages, Custom APIs & Virtual PCF |
@@ -122,16 +122,16 @@ Query, model, build, package, and audit enterprise Dataverse solutions across Py
 ```text
 sahibs-plugin-marketplace/
 ├── .claude-plugin/
-│   └── marketplace.json        # Claude Code marketplace manifest (v2.1.2)
+│   └── marketplace.json        # Claude Code marketplace manifest (v2.2.0)
 ├── .cursor-plugin/
-│   └── marketplace.json        # Cursor marketplace manifest (v2.1.2)
+│   └── marketplace.json        # Cursor marketplace manifest (v2.2.0)
 ├── .github/
 │   └── workflows/
 │       └── ci.yml              # Cross-OS validation & Pytest CI pipeline
 ├── plugins/
-│   ├── apex/                   # v1.1.2 Adaptive Spec, Verification & Lean Code Plugin
+│   ├── apex/                   # v1.2.0 Adaptive Spec, Verification & Lean Code Plugin
 │   │   ├── skills/             # 10 cross-agent skills + log_decision, lean_diff_check, verify_evidence & validate_plan
-│   │   ├── commands/           # 17 /apex:* slash commands (incl. autopilot, catchup, pause)
+│   │   ├── commands/           # 21 /apex:* slash commands (incl. autopilot, ship, teach, sharpen, reflect)
 │   │   ├── agents/             # 6 subagents (scout, spec-challenger, slice-builder, spec-auditor, adversarial-judge, deslopper)
 │   │   ├── hooks/              # Pure-Node SessionStart + PostToolUse hooks (always or on-demand)
 │   │   ├── rules/              # Cross-agent rules (Antigravity, Cursor, Codex, Copilot, Gemini)
