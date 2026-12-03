@@ -1,0 +1,18 @@
+---
+description: Model Context Protocol (MCP 2025-06-18+) guardrails for stdio purity, Streamable HTTP, OAuth 2.1 security, and schema token budgets.
+globs:
+  - "**/*mcp*.py"
+  - "**/*mcp*.ts"
+  - "**/*mcp*.js"
+  - "**/*server*.py"
+  - "**/*server*.ts"
+  - "**/.mcp.json"
+  - "**/server.json"
+alwaysApply: false
+---
+
+# MCP Forge Guardrails
+
+1. **`stdio` Purity**: Never use `print()` or `console.log()` in `stdio` MCP servers; write all logs to `stderr`.
+2. **Streamable HTTP & OAuth 2.1**: Prefer single-endpoint Streamable HTTP (`/mcp`) over deprecated `/sse` + `/messages`. Bind unauthenticated local servers to `127.0.0.1` + check `Origin`; require OAuth 2.1 (`RFC 9728` / `RFC 8707` `aud` check) on `0.0.0.0` servers and never pass incoming MCP tokens directly to upstream APIs.
+3. **Handler Safety & Token Budgets**: Block path traversal (`is_relative_to`), `shell=True`, SSRF, and blocking `requests.*`/`time.sleep` inside `async def` tools. Annotate tools (`readOnlyHint`, `destructiveHint`, `idempotentHint`), bound response sizes, and never commit plaintext secrets in `.mcp.json`.

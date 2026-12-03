@@ -51,6 +51,17 @@
       },
       "source": "./plugins/otel",
       "category": "development"
+    },
+    {
+      "name": "mcp-forge",
+      "description": "Build, harden, package, and fuzz-test production MCP servers (Streamable HTTP 2025-06-18+ & stdio) across Python, TypeScript, C#, and Go. Includes 8 skills, 10 slash commands, 5 subagents, live stdio conformance & token-budget probe CLI, and PostToolUse security guardrails.",
+      "version": "1.0.0",
+      "author": {
+        "name": "Sahib Sawhney",
+        "email": "sahibsawhneyprofessional@gmail.com"
+      },
+      "source": "./plugins/mcp-forge",
+      "category": "development"
     }
   ]
 }

@@ -41,6 +41,7 @@ jobs:
           node plugins/dapr/scripts/validate-plugin.mjs
           node plugins/dataverse/scripts/validate-plugin.mjs
           node plugins/otel/scripts/validate-plugin.mjs
+          node plugins/mcp-forge/scripts/validate-plugin.mjs
 
       - name: Run Apex CLI validator, decision logger & model-router self-tests
         run: |
@@ -69,9 +70,15 @@ jobs:
           python plugins/otel/skills/otel-review-and-validate/scripts/validate_otel_config.py --self-test
           python plugins/otel/skills/otel-sre-slos-and-dashboards/scripts/generate_slo_alerts.py --self-test
 
+      - name: Run MCP Forge security validator & live stdio conformance self-tests
+        run: |
+          python plugins/mcp-forge/skills/mcp-review-and-validate/scripts/validate_mcp_server.py --self-test
+          python plugins/mcp-forge/skills/mcp-conformance-and-fuzzing/scripts/probe_mcp_server.py --self-test
+
       - name: Run Marketplace Pytest suites
         run: |
           python -m pytest plugins/apex/tests
           python -m pytest plugins/dapr/tests
           python -m pytest plugins/dataverse/tests
           python -m pytest plugins/otel/tests
+          python -m pytest plugins/mcp-forge/tests

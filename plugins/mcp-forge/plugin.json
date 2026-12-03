@@ -1,0 +1,28 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "mcp-forge",
+  "version": "1.0.0",
+  "description": "Production Model Context Protocol (MCP 2025-06-18+ Streamable HTTP & stdio) builder, OAuth 2.1 Resource Server security, schema token-budget optimizer, Skills-over-MCP packager, live conformance/fuzz probe CLI, and PostToolUse security guardrails across Python, TypeScript, C#, and Go.",
+  "author": {
+    "name": "Sahib Sawhney",
+    "email": "sahibsawhneyprofessional@gmail.com"
+  },
+  "homepage": "https://modelcontextprotocol.io",
+  "repository": "https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace",
+  "license": "MIT",
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "fastmcp",
+    "streamable-http",
+    "oauth2",
+    "agent-tools",
+    "skills",
+    "security",
+    "token-budget",
+    "python",
+    "typescript",
+    "dotnet",
+    "go"
+  ]
+}
