@@ -3,14 +3,15 @@
 ## 1. Dependencies (`pyproject.toml` with `uv`)
 
 > [!WARNING]
-> Starting in Dapr 1.19, `dapr-ext-fastapi`, `dapr-ext-workflow`, and `dapr-ext-grpc` are **retired**. Always install extras on `dapr` and quote brackets in shell commands:
+> Starting in Dapr 1.19, `dapr-ext-fastapi`, `dapr-ext-workflow`, `dapr-ext-grpc`, `dapr-ext-langgraph`, `dapr-ext-strands`, and `flask-dapr` are **retired**. Always install extras on `dapr` and quote brackets in shell commands:
 > `uv add "dapr[fastapi]>=1.19.0" fastapi "uvicorn[standard]" pydantic httpx`
+> *(If uninstalling old `dapr-ext-*` packages with `pip`, run `pip install --force-reinstall --no-deps dapr` afterwards so shared `dapr/ext/*` files are not missing.)*
 
 ---
 
-## 2. Production FastAPI Microservice (Async `dapr.clients.aio.DaprClient`)
+## 2. Production FastAPI Microservice (Async `dapr.aio.clients.DaprClient`)
 
-`from dapr.clients import DaprClient` is **synchronous**. In `async def` FastAPI routes, always use **`from dapr.clients.aio import DaprClient`** (or reuse a lifespan-managed `aio.DaprClient`):
+`from dapr.clients import DaprClient` is **synchronous** (and `dapr.clients.aio` does **not** exist!). In `async def` FastAPI routes, always use **`from dapr.aio.clients import DaprClient`** (pass `max_grpc_message_length=64 * 1024 * 1024` or set `DAPR_GRPC_MAX_INBOUND_MESSAGE_SIZE_BYTES` when raising `dapr.io/max-body-size` above `4Mi`):
 
 ```python
 import json
@@ -20,7 +21,7 @@ from contextlib import asynccontextmanager
 from typing import Any
 
 import httpx
-from dapr.clients.aio import DaprClient
+from dapr.aio.clients import DaprClient
 from dapr.clients.grpc._state import StateOptions, Concurrency, Consistency
 from dapr.ext.fastapi import DaprApp
 from fastapi import FastAPI, HTTPException, Request

@@ -15,7 +15,7 @@ Scaffold a production-ready, 100% open-source CNCF Dapr 1.19+ service using the 
 2. **Verify Local Prerequisites**:
    - Run `python skills/dapr-cli-and-local-dev/scripts/check_dapr_env.py` to check Dapr CLI and runtime initialization.
 3. **Scaffold Project**:
-   - Follow language rules in `skills/dapr-building-blocks/SKILL.md` (e.g., Python async routes MUST import `from dapr.clients.aio import DaprClient`, never retired `dapr-ext-*` packages).
+   - Follow language rules in `skills/dapr-building-blocks/SKILL.md` (e.g., Python async routes MUST import `from dapr.aio.clients import DaprClient`, never hallucinated `dapr.clients.aio` or retired `dapr-ext-*` packages on Dapr `1.19+`).
    - Generate collision-free `dapr.yaml` (`appID`, `appPort`, `daprHTTPPort`, `daprGRPCPort`, `metricsPort`, `common.logLevel: info`) and `./resources/` manifests with **root-level** `scopes:` and `auth:`.
    - Include `/healthz` readiness/liveness endpoints and multi-stage `Dockerfile` running as a non-root user.
 4. **Verify**:

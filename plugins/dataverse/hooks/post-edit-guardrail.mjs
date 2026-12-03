@@ -79,6 +79,9 @@ if (
     content.includes('@odata.bind') ||
     content.includes('/api/data/v9.') ||
     content.includes('IPlugin') ||
+    content.includes('PluginBase') ||
+    content.includes('ILocalPluginContext') ||
+    content.includes('ServiceClient') ||
     content.includes('IOrganizationService') ||
     content.includes('Xrm.Page') ||
     content.includes('Xrm.WebApi');

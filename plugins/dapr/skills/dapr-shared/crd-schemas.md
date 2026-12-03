@@ -140,7 +140,7 @@ scopes:
 ## 4. `Configuration` (`dapr.io/v1alpha1`)
 
 > [!NOTE]
-> `Configuration` has **no** `scopes:` field! In Kubernetes, mTLS defaults to `enabled: true` when `spec.mtls` is omitted. API Token authentication is **not** configured in `Configuration`; use `dapr.io/api-token-secret` / `DAPR_API_TOKEN`.
+> `Configuration` has **no** `scopes:` field! In Kubernetes, omit `spec.mtls` on app-level `Configuration` CRDs (mTLS is managed cluster-wide by `daprsystem` in `dapr-system` and defaults to `enabled: true`; if `spec.mtls` is present in Kubernetes, OpenAPI requires `enabled`, `controlPlaneTrustDomain`, AND `sentryAddress`). API Token authentication is **not** configured in `Configuration`; use `dapr.io/api-token-secret` / `DAPR_API_TOKEN`.
 
 ```yaml
 apiVersion: dapr.io/v1alpha1
@@ -149,6 +149,9 @@ metadata:
   name: appconfig
   namespace: production
 spec:
+  features:
+    - name: WorkflowHistorySigning
+      enabled: true
   tracing:
     samplingRate: "0.1"
     otel:
@@ -158,10 +161,6 @@ spec:
   metrics:
     enabled: true
     recordErrorCodes: true
-  mtls:
-    enabled: true
-    workloadCertTTL: "24h"
-    allowedClockSkew: "15m"
   accessControl:
     defaultAction: deny
     trustDomain: "public"
@@ -182,7 +181,7 @@ spec:
   workflow:
     maxConcurrentWorkflowInvocations: 100
     maxConcurrentActivityInvocations: 200
-    activityDispatchMode: pull
+    dispatchMode: pull
     stateRetentionPolicy:
       completed: 72h
       failed: 168h
@@ -252,6 +251,9 @@ scopes:
 
 ## 7. `WorkflowAccessPolicy` (`dapr.io/v1alpha1`, Dapr 1.18+)
 
+> [!IMPORTANT]
+> Rules using `requires:` must set `operations: ["schedule"]` ONLY (split `get` / `terminate` into a separate rule without `requires:`), AND the target app's `Configuration` must enable `features: [{ name: WorkflowHistorySigning, enabled: true }]` (disabled by default - when disabled, `requires:` rules fail closed and deny all calls!).
+
 ```yaml
 apiVersion: dapr.io/v1alpha1
 kind: WorkflowAccessPolicy
@@ -264,11 +266,13 @@ spec:
         - appID: coordinator-agent
       workflows:
         - name: ProcessPaymentWorkflow
-          operations: ["schedule", "get"]
+          operations: ["schedule"]
           requires:
             - eventType: activity.completed
               name: VerifyFraudCheck
               appID: coordinator-agent
+        - name: ProcessPaymentWorkflow
+          operations: ["get"]
 scopes:
   - payment-worker
 ```

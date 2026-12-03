@@ -12,18 +12,20 @@ You author, review, and troubleshoot all 7 Dapr CRDs (`Component`, `Subscription
 ## Go-Source-Verified Schema Rules (`dapr/pkg/apis`)
 
 1. **Root-Level `scopes:` and `auth:` (`DCRD-001`)**:
-   - On `Component`, `Subscription`, `Resiliency`, `HTTPEndpoint`, `MCPServer`, and `WorkflowAccessPolicy`, `scopes:` and `auth:` sit at the **document root** (siblings of `metadata:` and `spec:`), **NEVER** inside `spec:` or `metadata:`! Nesting `spec.scopes` causes Kubernetes to silently strip scoping and expose the component to every pod in the namespace.
+   - On `Component`, `Subscription`, `Resiliency`, `HTTPEndpoint`, `MCPServer`, and `WorkflowAccessPolicy`, `scopes:` sits at the **document root** (sibling of `metadata:` and `spec:`), **NEVER** inside `spec:` or `metadata:`! Nesting `spec.scopes` causes Kubernetes to silently strip scoping and expose the resource to every pod in the namespace.
+   - Root-level `auth:` (`auth.secretStore`) is valid on `Component`, `Subscription`, and `HTTPEndpoint`. On `MCPServer`, `auth` lives under `spec.endpoint.{streamableHTTP,sse}.auth` (not root!).
 2. **`Configuration` Rules (`DCRD-002`, `DCRD-003`, `DCRD-012`, `DSEC-002`)**:
    - `Configuration` has **no** `scopes:` field (attach via `dapr.io/config` annotation) and **no** `spec.authentication` block.
-   - `spec.mtls.enabled` defaults to `true` when omitted; never set `enabled: false` in Kubernetes.
-   - `spec.workflow.activityDispatchMode: pull` requires `maxConcurrentActivityInvocations` (> 0).
+   - App-level `Configuration` CRDs should omit `spec.mtls` (cluster-wide `daprsystem` manages mTLS and defaults `enabled: true`; if `spec.mtls` is set in K8s, OpenAPI requires `enabled`, `controlPlaneTrustDomain`, and `sentryAddress`). Never set `mtls.enabled: false` in Kubernetes.
+   - `spec.workflow.dispatchMode: pull` requires **both** `maxConcurrentWorkflowInvocations` and `maxConcurrentActivityInvocations` (`> 0`); per-activity `spec.workflow.activityConcurrencyLimits[].dispatchMode: pull` requires `maxConcurrentActivityInvocations` (`> 0`).
+   - Every `spec.accessControl.policies[]` entry must explicitly set `appId`, `trustDomain`, and `namespace` (policies do NOT inherit top-level `trustDomain`).
 3. **`Subscription` (`dapr.io/v2alpha1`) Rules (`DPS-CFG-*`)**:
    - Use `apiVersion: dapr.io/v2alpha1` with `spec.routes.rules` (cast JSON numbers via `int(event.data.amount)`) and `spec.routes.default`.
    - Use `rawPayload: "true"` in `spec.metadata` (never `isRawPayload`, which `daprd` ignores).
    - Pair `deadLetterTopic` with an inbound `Resiliency` retry policy on that pub/sub component.
 4. **`MCPServer` & `WorkflowAccessPolicy` (`DCRD-004`, `DCRD-005`)**:
    - `MCPServer.spec.endpoint` must configure **exactly one** of `streamableHTTP`, `sse`, or `stdio`.
-   - `WorkflowAccessPolicy` rules using `requires:` must set `operations: ["schedule"]` only.
+   - `WorkflowAccessPolicy` rules using `requires:` must set `operations: ["schedule"]` only AND require `features: [{ name: WorkflowHistorySigning, enabled: true }]` in `Configuration` (otherwise `Evaluate()` fails closed and denies all calls).
 5. **Component Gotchas**:
    - Prefer `state.postgresql` `version: v2`.
    - At most ONE state component per app may set `actorStateStore: "true"` (`DAG-MEM-009`).

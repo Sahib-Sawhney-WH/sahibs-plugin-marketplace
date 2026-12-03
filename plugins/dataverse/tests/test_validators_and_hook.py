@@ -105,6 +105,31 @@ public class OrderPlugin : IPlugin
         assert "DDV-PLG-003" in codes
         assert "DDV-ODATA-002" in codes
 
+    def test_catches_pac_plugin_init_pluginbase_subclass(self, temp_dir):
+        cs = temp_dir / "AccountSyncPlugin.cs"
+        cs.write_text(
+            """
+using System.Net.Http;
+using Microsoft.Xrm.Sdk;
+
+public class AccountSyncPlugin : PluginBase
+{
+    private int _executionCounter = 0;
+    public AccountSyncPlugin() : base(typeof(AccountSyncPlugin)) {}
+    protected override void ExecuteDataversePlugin(ILocalPluginContext localPluginContext)
+    {
+        var client = new HttpClient();
+        localPluginContext.PluginUserService.Update(new Entity("account"));
+    }
+}
+""",
+            encoding="utf-8",
+        )
+        v = code_mod.DataverseCodeValidator()
+        assert not v.validate_paths([cs])
+        codes = {x.code for x in v.findings}
+        assert {"DDV-PLG-001", "DDV-PLG-002", "DDV-PLG-003"} <= codes
+
     def test_catches_xrm_page_and_sync_xhr(self, temp_dir):
         js = temp_dir / "account_form.js"
         js.write_text(

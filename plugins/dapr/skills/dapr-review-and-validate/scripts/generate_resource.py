@@ -194,8 +194,6 @@ spec:
     {"otel:\n      endpointAddress: \"otel-collector.observability.svc.cluster.local:4317\"\n      isSecure: false\n      protocol: grpc" if target == "k8s" else "zipkin:\n      endpointAddress: \"http://localhost:9411/api/v2/spans\""}
   metrics:
     enabled: true
-  mtls:
-    enabled: true
   workflow:
     stateRetentionPolicy:
       completed: 72h

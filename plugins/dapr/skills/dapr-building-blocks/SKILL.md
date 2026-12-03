@@ -11,7 +11,7 @@ Implements production-grade Dapr microservices and building-block integrations a
 
 1. **Confirm Requirements** - Identify target language/framework, deployment target (local `dapr run`, Kubernetes, Azure Container Apps, AWS, GCP), and required building blocks. If creating a Pub/Sub app and no domain event/topic is specified, ask the user for the event name, topic, fields, and subscription style (**declarative** `Subscription` v2alpha1 by default, **programmatic**, or **streaming**).
 2. **Load Language & API Reference** - Read only the reference file(s) needed for the task:
-   - Python (`dapr>=1.19.0`, FastAPI, async `dapr.clients.aio.DaprClient`, Jobs, Actors, SQLModel) -> [`references/python.md`](./references/python.md)
+   - Python (`dapr>=1.19.0`, FastAPI, async `dapr.aio.clients.DaprClient`, Jobs, Actors, SQLModel) -> [`references/python.md`](./references/python.md)
    - .NET (`Dapr.* 1.19.1+`, ASP.NET Core, `Dapr.Messaging`, `Dapr.Jobs`, `Dapr.Actors`, `Dapr.AI`) -> [`references/dotnet.md`](./references/dotnet.md)
    - TypeScript / Node.js (`@dapr/dapr 3.19.0+`, Express, Jobs, Bindings, State, Pub/Sub) -> [`references/typescript.md`](./references/typescript.md)
    - Go (`github.com/dapr/go-sdk`) & Java (`dapr-spring-bom 1.19.1+`, Spring Boot 4) -> [`references/go-and-java.md`](./references/go-and-java.md)
@@ -24,7 +24,7 @@ Implements production-grade Dapr microservices and building-block integrations a
 
 ## Critical Building-Block Gotchas Checklist
 
-- **Python Sync vs Async**: Never write `async with DaprClient()` using `from dapr.clients import DaprClient` (raises `TypeError`). Use `from dapr.clients.aio import DaprClient` inside `async def` functions!
+- **Python Sync vs Async**: Never write `async with DaprClient()` using `from dapr.clients import DaprClient` (`TypeError`) or hallucinated `from dapr.clients.aio import DaprClient` (`ModuleNotFoundError`). Always use **`from dapr.aio.clients import DaprClient`** inside `async def` functions!
 - **Python 1.19 Extras**: Install `"dapr[fastapi]>=1.19.0"` / `"dapr[workflow]>=1.19.0"`, never retired `dapr-ext-*` packages.
 - **Pub/Sub Handler Statuses**: Unwrap CloudEvents (`event["data"]` unless `rawPayload: "true"`). Return `{"status": "SUCCESS"}` on success, `{"status": "RETRY"}` on transient errors, and `{"status": "DROP"}` on permanent poison/schema errors (routed to `deadLetterTopic`). Never return `SUCCESS` inside a catch-all `except Exception` block!
 - **Pub/Sub Raw Metadata**: The metadata key is `rawPayload: "true"` (never `isRawPayload`, which `daprd` ignores).

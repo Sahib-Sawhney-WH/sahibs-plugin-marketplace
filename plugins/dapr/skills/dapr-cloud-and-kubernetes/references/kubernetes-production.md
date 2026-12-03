@@ -22,17 +22,22 @@ helm upgrade --install dapr dapr/dapr \
   --set global.mtls.allowedClockSkew=15m \
   --set global.logAsJson=true \
   --set global.prometheus.enabled=true \
+  --set dapr_rbac.secretReader.enabled=false \
   --wait
 ```
 
-### Control Plane Services, `dapr-scheduler` PVC Gotchas & OpenShift
-- `dapr-operator` (3 replicas in HA): Watches `Component`, `Configuration`, `Subscription`, `Resiliency`, `HTTPEndpoint`, `MCPServer`, `WorkflowAccessPolicy` (hot-reload GA in 1.18+).
-- `dapr-sidecar-injector` (3 replicas in HA): Mutating admission webhook injecting `daprd` into pods with `dapr.io/enabled: "true"`.
+### Control Plane Services, `dapr-scheduler` etcd/PVC Gotchas & OpenShift
+- **Zero-Trust RBAC (`dapr_rbac.secretReader.enabled=false`)**: Upstream defaults `dapr_rbac.secretReader.enabled=true`, which binds `get` on all Secrets in `namespace: default` to the `default` ServiceAccount. Disable it in production (`--set dapr_rbac.secretReader.enabled=false`) and scope secrets explicitly per workload ServiceAccount.
+- **Upgrade CRDs Before `helm upgrade`**: `helm upgrade` never updates existing CRDs (`charts/dapr/crds/*.yaml`). Always `kubectl apply -f` updated CRDs *before* `helm upgrade`, otherwise Kubernetes silently strips new fields (such as `WorkflowAccessPolicy.requires`)! Also note Dapr `1.18+` persists Ed25519 CA keys in `dapr-trust-bundle`, so never roll back directly below `1.17.7`.
+- **PodDisruptionBudget Mutual Exclusion**: Because `global.ha.disruption.maximumUnavailable` defaults to `"25%"`, passing `--set global.ha.disruption.minimumAvailable=2` *also* requires `--set global.ha.disruption.maximumUnavailable=""` (otherwise Helm renders both `minAvailable` and `maxUnavailable` and Kubernetes rejects the PDB).
+- `dapr-operator` (3 replicas in HA): Watches `Component`, `Configuration`, `Subscription`, `Resiliency`, `HTTPEndpoint`, `MCPServer`, `WorkflowAccessPolicy` (hot-reload GA in 1.18+; enforces pod `dapr.io/config` match on `GetConfiguration` in 1.19+).
+- `dapr-sidecar-injector` (3 replicas in HA): Mutating admission webhook injecting `daprd` into pods with `dapr.io/enabled: "true"`. *(Note: default `webhookFailurePolicy: Ignore` starts pods without `daprd` if the webhook is unreachable; if hardening to `Fail`, always exclude `dapr-system` and `kube-system` via `dapr_sidecar_injector.namespaceSelector` to avoid cluster cold-boot deadlocks.)*
 - `dapr-sentry` (3 replicas in HA): SPIFFE CA issuing short-lived mTLS workload certificates.
-- `dapr-scheduler` (3 replicas StatefulSet with embedded etcd; **use fast SSD StorageClass** via `dapr_scheduler.cluster.storageClassName` in high-throughput Workflow/Jobs clusters!):
-  - **Immutable PVC Size**: `dapr_scheduler.cluster.storageSize` (`16Gi` default in 1.19+) lives inside `StatefulSet.spec.volumeClaimTemplates`, which Kubernetes treats as **immutable on `helm upgrade`**. Size it upfront or expand the underlying `PersistentVolumeClaim` objects directly rather than changing `storageSize` in Helm values.
-  - **OpenShift SCC Compatibility**: Upstream Helm sets `dapr_scheduler.securityContext.fsGroup: 65532` (for AWS EBS CSI permissions), which restricted **OpenShift SecurityContextConstraints (SCCs)** reject unless you pass `--set dapr_scheduler.securityContext.fsGroup=null`.
-- `dapr-placement` (3 replicas StatefulSet): Actor hash ring. *(In Dapr 1.19+, once **all** sidecars in the cluster run a supporting 1.19+ version, you can optionally set `global.scheduler.placement.enabled=true` to serve actor placement directly from `dapr-scheduler` and eliminate the separate `dapr-placement` StatefulSet! Never enable it while older `<1.19` sidecars remain in the cluster.)*
+- `dapr-scheduler` (always 3 replicas StatefulSet with embedded etcd, even when `global.ha.enabled=false`; **use fast SSD StorageClass** via `dapr_scheduler.cluster.storageClassName` and ensure `>=3` zones before setting `global.ha.podAntiAffinityPolicy=requiredDuringSchedulingIgnoredDuringExecution`):
+  - **Immutable PVC Size & GitOps (`lookup`)**: `dapr_scheduler.cluster.storageSize` (`16Gi` default in 1.19+) lives inside immutable `StatefulSet.spec.volumeClaimTemplates`. In ArgoCD / Flux / `helm template` (where Helm `lookup` is disabled), upgrading a legacy `1Gi` cluster without pinning `dapr_scheduler.cluster.storageSize: 1Gi` fails sync!
+  - **etcd Compaction & Space Quota**: Dapr 1.19 lowered `dapr_scheduler.etcdCompactionRetention` from `"1000000"` to `"10000"` (pass `--set dapr_scheduler.etcdCompactionRetention="10000"` explicitly if using `helm upgrade --reuse-values`), and cap `dapr_scheduler.etcdSpaceQuota` below PVC size (e.g. `"12Gi"` on a `16Gi` PVC; upstream defaults to `9.2E`).
+  - **OpenShift SCC Compatibility**: Upstream sets `fsGroup: 65532` on **both** Scheduler AND Placement at different value paths! On OpenShift restricted SCCs, pass **both** `--set dapr_scheduler.securityContext.fsGroup=null` and `--set dapr_placement.fsGroup=null`.
+- `dapr-placement` (3 replicas StatefulSet): Actor hash ring (set `dapr_placement.disseminateCoalesceWindow="150ms"` on 100+ replica clusters to coalesce HPA rollout storms). *(In Dapr 1.19+, once **all** sidecars run 1.19+, you can optionally set `global.scheduler.placement.enabled=true` to serve placement from `dapr-scheduler`; turn it `false` before downgrading to 1.18.)*
 
 Verify control plane health:
 ```bash
@@ -110,10 +115,11 @@ spec:
 > **Ultra-Low Latency IPC**: On Linux pods where TCP loopback overhead matters, add `dapr.io/unix-domain-socket-path: "/tmp/dapr-socket"` so the app and `daprd` communicate over a shared Unix Domain Socket instead of loopback TCP.
 
 > [!IMPORTANT]
-> **Three-Part Large Payload Sizing Rule (`dapr.io/max-body-size`)**:
-> 1. Use unified **`dapr.io/max-body-size: "16Mi"`** (or `"64Mi"`), NOT deprecated `dapr.io/http-max-request-size` (`DK8S-008`).
-> 2. Size **`dapr.io/sidecar-memory-limit` to at least `4x max-body-size` + baseline working set** (`>=512Mi` for `64Mi` bodies, `DK8S-007`) and always set `sidecar-memory-request` + `sidecar-cpu-request` (`DK8S-003`) so `daprd` never gets the worst Burstable OOM score or OOMKills while buffering/marshaling payloads.
-> 3. Raise the **4 MiB gRPC message cap** on your language SDK / `WorkflowGrpcOptions` whenever Workflows, Actors, or gRPC clients exchange payloads `>4 MiB` (though storing blobs `>1 MiB` in object storage and passing URIs remains strongly preferred!).
+> **Three-Part Large Payload Sizing & Annotation Type Rules (`dapr.io/max-body-size`)**:
+> 1. Use unified **`dapr.io/max-body-size: "16Mi"`** (or `"64Mi"`), NOT deprecated `dapr.io/http-max-request-size` (`DK8S-008`) or non-existent `dapr.io/grpc-max-request-size` (`DK8S-010`).
+> 2. Measure real sidecar usage first (`kubectl top pod --containers`), set **`dapr.io/sidecar-cpu-request` + `sidecar-memory-request` from measured working set** (`DK8S-003`), and size **`dapr.io/sidecar-memory-limit` to `measured working set + >=3x-4x max-body-size`** (`>=512Mi` for `64Mi` bodies; a static `256Mi` limit OOMKills `daprd`, `DK8S-007`). Note that if *any* of the 4 `dapr.io/sidecar-*` resource annotations fails `ParseQuantity`, `dapr-sidecar-injector` silently drops **all four**! Omit `sidecar-cpu-limit` unless required by cluster policy to avoid CFS gRPC throttling.
+> 3. Raise the **4 MiB gRPC message cap** on your language SDK (`DaprClient(max_grpc_message_length=...)` / `WorkflowRuntime(max_grpc_message_length=...)` / `DAPR_GRPC_MAX_INBOUND_MESSAGE_SIZE_BYTES` in Python; `.WithGrpcMessageSizeLimits(...)` or `.WithBinaryStorePayloads(...)` in .NET) whenever payloads exceed `4 MiB`.
+> 4. **Unit Traps (`DK8S-011`) & Batch Jobs (`DK8S-012`)**: `dapr.io/graceful-shutdown-seconds` takes a **bare integer** (`"10"` - `"10s"` is silently ignored!), whereas `dapr.io/block-shutdown-duration` takes a **Go duration** (`"20s"` - `"20"` crashes `daprd`!). On batch `Job`/`CronJob` workloads (Dapr 1.18+, K8s 1.29+), add `dapr.io/enable-native-sidecar: "true"` so `daprd` exits automatically when the job finishes.
 
 ---
 
@@ -139,4 +145,4 @@ Derived from `dapr/dapr-agents/examples/04-multi-agent-workflow-k8s`:
 
 ## 5. Autoscaling with KEDA
 
-Combine Dapr Pub/Sub with [KEDA](https://keda.sh) `ScaledObject` targeting the underlying broker queue/topic lag (Kafka consumer group lag, Azure Service Bus queue length, AWS SQS queue length, Redis stream pending entries). For `DurableAgent` / Workflow workers with heavy CPU/LLM activities, enable `Configuration.spec.workflow.activityDispatchMode: pull` so newly scaled replicas pull queued activities immediately!
+Combine Dapr Pub/Sub with [KEDA](https://keda.sh) `ScaledObject` targeting the underlying broker queue/topic lag (Kafka consumer group lag, Azure Service Bus queue length, AWS SQS queue length, Redis stream pending entries). For `DurableAgent` / Workflow workers with heavy CPU/LLM activities, enable `Configuration.spec.workflow.dispatchMode: pull` (with both `maxConcurrentWorkflowInvocations` and `maxConcurrentActivityInvocations` > 0) or per-activity `activityConcurrencyLimits[].dispatchMode: pull` so newly scaled replicas pull queued work immediately!

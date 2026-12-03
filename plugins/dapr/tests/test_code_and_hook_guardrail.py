@@ -50,9 +50,13 @@ async def save():
         f = temp_dir / "svc_ok.py"
         f.write_text(
             """
-from dapr.clients.aio import DaprClient
+from dapr.aio.clients import DaprClient
+from dapr.ext.workflow.aio import DaprWorkflowClient
+
+wf_client = DaprWorkflowClient()
 
 async def save():
+    await wf_client.schedule_new_workflow(workflow="w", input={})
     async with DaprClient() as client:
         await client.save_state("statestore", "k", "v")
 """,
@@ -61,6 +65,24 @@ async def save():
         v = code_mod.DaprCodeValidator()
         assert v.validate_paths([f])
         assert v.findings == []
+
+    def test_catches_hallucinated_dapr_clients_aio_and_converse(self, temp_dir):
+        f = temp_dir / "bad_async.py"
+        f.write_text(
+            """
+from dapr.clients.aio import DaprClient
+
+async def ask():
+    async with DaprClient() as client:
+        return await client.converse("llm", [])
+""",
+            encoding="utf-8",
+        )
+        v = code_mod.DaprCodeValidator()
+        assert not v.validate_paths([f])
+        codes = {x.code for x in v.findings}
+        assert "DPY-002" in codes
+        assert "DPY-003" in codes
 
     def test_catches_workflow_non_determinism_and_prefixed_job_route(self, temp_dir):
         f = temp_dir / "wf.py"
@@ -109,7 +131,7 @@ coordinator = DurableAgent(name="coord", role="Lead", instructions=["Lead"], too
         legacy_dir = temp_dir / "pinned117"
         legacy_dir.mkdir()
         (legacy_dir / "pyproject.toml").write_text(
-            '[project]\nname = "aria"\ndependencies = ["dapr==1.17.3", "dapr-ext-workflow==1.17.3"]\n',
+            '[project]\nname = "legacy-service"\ndependencies = ["dapr==1.17.3", "dapr-ext-workflow==1.17.3"]\n',
             encoding="utf-8",
         )
         v_ok = code_mod.DaprCodeValidator()
@@ -153,6 +175,107 @@ def parent_wf(ctx, payload: dict):
         codes = {x.code for x in v.findings}
         assert "DWF-DET-001" in codes
         assert "DWF-DET-005" in codes
+
+    def test_decorator_free_generator_and_cross_file_yield_from(self, temp_dir):
+        pkg = temp_dir / "flows"
+        pkg.mkdir()
+        (pkg / "__init__.py").write_text("", encoding="utf-8")
+        (pkg / "helper.py").write_text(
+            """
+import random
+
+def enrich_subflow(ctx, order_id: str):
+    score = random.random()
+    res = yield ctx.call_activity("enrich", input={"order_id": order_id, "score": score})
+    return res
+""",
+            encoding="utf-8",
+        )
+        (pkg / "main_flow.py").write_text(
+            """
+from datetime import timedelta
+from flows.helper import enrich_subflow
+
+def order_orchestrator(ctx, payload: dict):
+    approval = yield ctx.wait_for_external_event("approved")
+    enriched = yield from enrich_subflow(ctx, payload["id"])
+    while True:
+        yield ctx.create_timer(timedelta(minutes=5))
+    return {"approval": approval, "enriched": enriched}
+""",
+            encoding="utf-8",
+        )
+        v = code_mod.DaprCodeValidator()
+        assert not v.validate_paths([pkg])
+        codes = {x.code for x in v.findings}
+        assert {"DWF-DET-001", "DWF-DET-006", "DWF-DET-007"} <= codes
+
+    def test_dapr_agents_hooks_config_and_tool_docstring(self, temp_dir):
+        f = temp_dir / "bad_agents.py"
+        f.write_text(
+            """
+import uuid
+from dapr_agents import DurableAgent, tool
+from dapr_agents.hooks import Hooks, RequireApproval
+
+@tool
+def missing_doc(x: str) -> str:
+    return x
+
+def bad_before_tool(ctx):
+    return uuid.uuid4()
+
+def bad_before_llm(ctx):
+    return RequireApproval(reason="wrong hook")
+
+hooks = Hooks(before_tool_call=[bad_before_tool], before_llm_call=[bad_before_llm])
+agent = DurableAgent(name="a", role="R", instructions=["x"], approval=True, hooks=hooks, tools=[missing_doc])
+""",
+            encoding="utf-8",
+        )
+        v = code_mod.DaprCodeValidator()
+        assert not v.validate_paths([f])
+        codes = {x.code for x in v.findings}
+        assert {"DAG-HOOK-001", "DAG-HOOK-002", "DAG-CFG-001", "DAG-TOOL-002"} <= codes
+
+    def test_dotnet_scoped_workflow_di_and_state_exists(self, temp_dir):
+        cs = temp_dir / "OrderWorkflow.cs"
+        cs.write_text(
+            """
+using Dapr.Workflow;
+
+public sealed class StampActivity : WorkflowActivity<string, string>
+{
+    public override Task<string> RunAsync(WorkflowActivityContext context, string input) =>
+        Task.FromResult(DateTime.UtcNow.ToString());
+}
+
+public sealed class OrderWorkflow(HttpClient http) : Workflow<string, string>
+{
+    public override async Task<string> RunAsync(WorkflowContext context, string input)
+    {
+        await Task.Delay(100);
+        return input;
+    }
+}
+
+public static class Api
+{
+    public static async Task GetStatus(DaprWorkflowClient client, WorkflowRuntimeOptions opts)
+    {
+        opts.MaxConcurrentActivities = 20;
+        var state = await client.GetWorkflowStateAsync("abc");
+        if (state is null) return;
+    }
+}
+""",
+            encoding="utf-8",
+        )
+        v = code_mod.DaprCodeValidator()
+        assert not v.validate_paths([cs])
+        codes = {x.code for x in v.findings}
+        assert {"DWF-CS-001", "DWF-CS-002", "DWF-MGT-001", "DWF-DET-002"} <= codes
+        assert "DWF-DET-001" not in codes
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="Node.js required for hook smoke test")

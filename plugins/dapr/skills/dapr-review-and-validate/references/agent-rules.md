@@ -1,10 +1,16 @@
 # Open-Source Dapr Agents Audit Rules (`DAG-*`)
 
-Verified against upstream `github.com/dapr/dapr-agents` (`1.0.x` through `>=1.0.9`) and `.NET` `Dapr.AI` + `Dapr.Workflow`.
+Verified against upstream `github.com/dapr/dapr-agents` (`1.0.0` through `1.1.1+`) and `.NET` `Dapr.AI` + `Dapr.Workflow`.
 
 > **Scoping Note Before Applying `DAG-*` Rules**:
 > - **Hosting Mode**: Rules `DAG-HOOK-*`, `DAG-MEM-001/002/008`, and `DAG-ORCH-001/005` apply when `DurableAgent` runs via native `AgentRunner` workflow/pub-sub/multi-agent orchestration. If an application embeds `DurableAgent` or `DaprChatClient` *inside a custom parent Dapr Workflow activity* with `registry=None` and manages state externally, skip native `AgentRunner` registry/hook rules.
-> - **Pinned `dapr-agents` Version**: `Hooks` (`DAG-HOOK-*`) and `ClaudeAgentExecutor` require `dapr-agents>=1.0.9`; do not recommend them on repos pinned to `dapr-agents 1.0.0–1.0.8` without noting the version bump.
+> - **Exact `dapr-agents` Feature Version Floors** (verified from `github.com/dapr/dapr-agents` releases):
+>   - `>=1.0.0`: `DurableAgent`, `AgentRunner`, `Agents-as-Tools` (`sub.register(runtime)`), `ToolExecutionMode`
+>   - `>=1.0.3`: `Hooks` (`before_tool_call`, `before_llm_call`, `after_llm_call`), `RequireApproval` (HITL), `AnthropicChatClient`, `ContextAwareLogger`, `DAPR_GRPC_MAX_INBOUND_MESSAGE_SIZE_BYTES`
+>   - `>=1.0.4`: Sidecar `MCPServer` auto-discovery via metadata API + workflow MCP execution (requires Dapr `1.19+` for `kind: MCPServer` CRD)
+>   - `>=1.0.6`: Streaming agents, `dapr-agents[drasi]`, `LiteLLM`, `Deny(code, details)`
+>   - `>=1.0.7` (`>=1.0.9` for local session resume fix): `ClaudeAgentExecutor` (`dapr-agents[claude]`)
+>   - `>=1.1.0`: `AgentMemoryConfig.summarize_on_completion`, named workflow versions, native Dapr `1.19` `dapr[fastapi,workflow]` packaging
 
 ## 1. Agent Tools & Security Rules (`DAG-TOOL-*`)
 
@@ -36,14 +42,15 @@ Verified against upstream `github.com/dapr/dapr-agents` (`1.0.x` through `>=1.0.
 | `DAG-MEM-008` | critical | Multi-agent `agent-registry` state component omits `keyPrefix: none` | Default `keyPrefix` isolates keys by `appID`, so Coordinator never discovers Specialists! | Add `- name: keyPrefix` with `value: none` on `agent-registry` |
 | `DAG-MEM-009` | critical | Two or more state components in scope set `actorStateStore: "true"` | Dapr permits only one actor state store per app; sidecar startup fails | Keep `actorStateStore: "true"` on `agent-workflow` only |
 | `DAG-MEM-013` | warning | `DurableAgent(name=...)` uses dynamic runtime value (f-string with env/UUID/time) | Changes workflow registration name (`dapr.agents.<name>.workflow`), stranding in-flight runs | Use a constant string literal for `name=` |
-| `DAG-MEM-016` | critical | Legacy imports `from dapr_agents import Agent`, `AssistantAgent`, `WorkflowApp`, OR retired PyPI packages `dapr-ext-workflow` / `dapr-ext-fastapi` alongside `dapr>=1.19.0` | Removed/retired APIs fail import or cause duplicate namespace collisions in Dapr 1.19+ *(note: matching `dapr==1.17.x` + `dapr-ext-workflow==1.17.x` is valid on intentionally pinned `1.15–1.18` stacks)* | Use `DurableAgent`, `AgentRunner`, and `"dapr[workflow,fastapi]>=1.19.0"` on Dapr 1.19+ |
+| `DAG-CFG-001` | critical | Passing top-level `DurableAgent(approval=...)` (`TypeError`) or passing both `llm=` and `executor=` (`ValueError`) | `approval` lives on `AgentExecutionConfig`, and `llm` vs `executor` are mutually exclusive | Pass `execution=AgentExecutionConfig(approval=AgentApprovalConfig(...))`, and configure either `llm=` or `executor=`, never both |
+| `DAG-MEM-016` | critical | Legacy imports `from dapr_agents import Agent`, `AssistantAgent`, `WorkflowApp`, OR retired PyPI packages `dapr-ext-workflow` / `dapr-ext-fastapi` / `flask-dapr` alongside `dapr>=1.19.0` | Removed/retired APIs fail import or cause duplicate namespace collisions in Dapr 1.19+ *(note: matching `dapr==1.17.x` + `dapr-ext-workflow==1.17.x` is valid on intentionally pinned `1.15-1.18` stacks)* | Use `DurableAgent`, `AgentRunner`, and `"dapr[workflow,fastapi]>=1.19.0"` on Dapr 1.19+ |
 
 ## 4. Multi-Agent Orchestration & Observability Rules (`DAG-ORCH-*` & `DAG-OBS-*`)
 
 | Rule ID | Severity | What to Detect | Why It Matters | Fix |
 | :--- | :--- | :--- | :--- | :--- |
 | `DAG-ORCH-001` | critical | `AgentPubSubConfig` sets `agent_topic` equal to `broadcast_topic` | Infinite self-trigger pub/sub loop! | Use `<lowercased-name>.topic` for `agent_topic` and `agents.broadcast` for `broadcast_topic` |
-| `DAG-ORCH-002` | warning | `DurableAgent` omits explicit `execution=AgentExecutionConfig(max_iterations=...)` | Implicit loop cap (10) may be too low for coordinators or hidden during review | Set `max_iterations` explicitly (e.g. 10 for specialists, 15–25 for coordinators) |
+| `DAG-ORCH-002` | warning | `DurableAgent` omits explicit `execution=AgentExecutionConfig(max_iterations=...)` | Implicit loop cap (10) may be too low for coordinators or hidden during review | Set `max_iterations` explicitly (e.g. 10 for specialists, 15-25 for coordinators) |
 | `DAG-ORCH-005` | critical | Coordinator sets `orchestration_mode=OrchestrationMode.AGENT` (or `RANDOM`/`ROUNDROBIN`) with no `agent-registry` component and no `registry=` | Crashes with `RuntimeError: registry_state must be provided to use agent registry` | Add `agent-registry.yaml` (`keyPrefix: none`) and `registry=AgentRegistryConfig(...)` |
 | `DAG-ORCH-007` | critical | Duplicate `appID`, `appPort`, `daprHTTPPort`, `daprGRPCPort`, or `metricsPort` across `dapr.yaml` apps | Port or identity collision prevents multi-agent startup | Assign unique sequential ports per app |
 | `DAG-OBS-001` | warning | Missing sidecar tracing `Configuration` (`configFilePath` in `dapr.yaml` or `dapr.io/config` annotation) | Workflow/activity/sidecar spans are invisible | Add `tracing.yaml` pointing at Zipkin or OTLP collector |

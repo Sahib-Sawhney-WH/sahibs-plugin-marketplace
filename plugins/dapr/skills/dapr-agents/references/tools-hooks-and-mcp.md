@@ -64,13 +64,13 @@ lead = DurableAgent(
 
 ## 3. Lifecycle `Hooks` & Human-in-the-Loop (`RequireApproval`)
 
-Verified against `dapr_agents/hooks.py`:
+Verified against `dapr_agents/hooks.py` (available in `dapr-agents>=1.0.3`):
 - **`before_tool_call`**: Executes in the **workflow orchestrator body** -> **MUST be deterministic** (no network/disk/random/clock calls!). Supports `Proceed()`, `Skip(result=...)`, `Mutate(payload=...)` (replaces tool args), `Deny(reason=...)`, and **`RequireApproval(...)`** (pauses workflow Durably until human responds or `timeout_seconds` expires!).
 - **`before_llm_call` / `after_llm_call`**: Execute inside the **`call_llm` activity** -> non-deterministic work (e.g. RAG retrieval) is safe because activity output is recorded! (`RequireApproval` is NOT supported on LLM hooks.)
 - **`after_tool_call`**: Reserved slot - not dispatched in current releases; do not put logic there.
 
 ```python
-from dapr_agents import AgentApprovalConfig, DurableAgent
+from dapr_agents import AgentApprovalConfig, AgentExecutionConfig, DurableAgent
 from dapr_agents.hooks import Deny, HookDecision, Hooks, Proceed, RequireApproval, ToolHookContext
 
 DESTRUCTIVE_TOOLS = {"delete_cluster", "refund_payment"}
@@ -93,7 +93,10 @@ agent = DurableAgent(
     role="Cloud Operations Assistant",
     instructions=["Help operators inspect and remediate infrastructure safely."],
     hooks=Hooks(before_tool_call=[tool_policy_gate]),
-    approval=AgentApprovalConfig(default_timeout_seconds=1800),
+    execution=AgentExecutionConfig(
+        max_iterations=15,
+        approval=AgentApprovalConfig(default_timeout_seconds=1800),
+    ),
 )
 ```
 

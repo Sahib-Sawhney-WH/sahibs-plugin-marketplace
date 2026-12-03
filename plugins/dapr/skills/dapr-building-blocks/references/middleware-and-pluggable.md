@@ -31,11 +31,11 @@ See [`../../dapr-shared/component-templates/middleware-and-bindings.md`](../../d
 
 ### Invoking Output Bindings & Receiving Input Bindings
 
-**Python (`dapr.clients.aio.DaprClient` + FastAPI):**
+**Python (`dapr.aio.clients.DaprClient` + FastAPI):**
 ```python
 import json
 from fastapi import FastAPI, Request
-from dapr.clients.aio import DaprClient
+from dapr.aio.clients import DaprClient
 
 app = FastAPI()
 

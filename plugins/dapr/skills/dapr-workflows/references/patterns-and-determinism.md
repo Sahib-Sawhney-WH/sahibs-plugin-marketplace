@@ -10,7 +10,7 @@ Whenever a workflow wakes up from an activity completion, timer, external event,
 | :--- | :--- |
 | `datetime.now()`, `DateTime.UtcNow`, `Date.now()`, `time.Now()` | `ctx.current_utc_datetime` (Python) · `context.CurrentUtcDateTime` (.NET) · `ctx.getCurrentUtcDateTime()` (TS) · `ctx.CurrentUTCDateTime()` (Go) |
 | `time.sleep()`, `Task.Delay()`, `setTimeout()` | `yield ctx.create_timer(...)` / `await context.CreateTimer(...)` |
-| `uuid.uuid4()`, `Guid.NewGuid()`, `Math.random()` | `context.NewGuid()` (.NET) or generate inside an Activity and return it |
+| `uuid.uuid4()`, `Guid.NewGuid()`, `Math.random()` | `ctx.new_guid()` (Python) · `context.NewGuid()` (.NET) · or generate inside an Activity and return it |
 | HTTP, DB, file I/O, `os.getenv` (if mutable across pods), `DaprClient` calls | Move into an Activity (`call_activity` / `CallActivityAsync`) |
 | Logging on every replay turn | Guard with `if not ctx.is_replaying:` (Python) / `context.CreateReplaySafeLogger(...)` (.NET) |
 | Unbounded `while True` loops (bloats history!) | Periodically call `ctx.continue_as_new(new_state)` / `context.ContinueAsNew(...)` |
@@ -45,18 +45,17 @@ def onboarding_workflow(ctx: wf.DaprWorkflowContext, emp: dict):
     return {"employee_id": emp_id, "steps": results}
 ```
 
-### Pattern 3: External Events + Timeout Race (Human-in-the-Loop Approval)
-Always pair `wait_for_external_event` with a timer using `wf.when_any` / `Task.WhenAny` (or `@dapr/dapr` 3.19's `timeoutInSeconds` option) so workflows never hang forever:
+### Pattern 3: External Events + Timeout (Human-in-the-Loop Approval)
+Never call `yield ctx.wait_for_external_event(...)` without a timeout or timer race (`DWF-DET-007`), or unapproved instances stay `RUNNING` forever. On Dapr `1.19+`, pass `timeout=timedelta(...)` directly (raises `TimeoutError` on expiry), or race with `wf.when_any` / `Task.WhenAny`:
 ```python
 @wfr.workflow(name="expense_approval")
 def expense_approval(ctx: wf.DaprWorkflowContext, req: dict):
     yield ctx.call_activity(notify_manager, input={"instance_id": ctx.instance_id, **req})
-    approval_event = ctx.wait_for_external_event("manager_decision")
-    timeout_timer = ctx.create_timer(ctx.current_utc_datetime + timedelta(hours=48))
-    winner = yield wf.when_any([approval_event, timeout_timer])
-    if winner == timeout_timer:
+    try:
+        # Dapr 1.19+ native timeout (for Dapr 1.15-1.18, race against ctx.create_timer(...) with wf.when_any)
+        decision = yield ctx.wait_for_external_event("manager_decision", timeout=timedelta(hours=48))
+    except TimeoutError:
         return {"status": "auto_rejected_timeout"}
-    decision = approval_event.get_result()
     if decision.get("approved"):
         yield ctx.call_activity(reimburse_employee, input=req)
         return {"status": "approved"}
@@ -84,7 +83,7 @@ def travel_booking_saga(ctx: wf.DaprWorkflowContext, trip: dict):
         return {"status": "compensated", "error": str(exc)}
 ```
 
-### Pattern 5: Child Workflows (Same-App & Cross-App in Dapr 1.18–1.19)
+### Pattern 5: Child Workflows (Same-App & Cross-App in Dapr 1.18-1.19+)
 Decompose large orchestrations or invoke workflows hosted on **another Dapr `app-id`**:
 ```python
 child_result = yield ctx.call_child_workflow(

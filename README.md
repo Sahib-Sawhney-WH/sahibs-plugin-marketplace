@@ -59,7 +59,7 @@ npx skills add Sahib-Sawhney-WH/sahibs-plugin-marketplace/plugins/dataverse
 <td width="50%" valign="top">
 
 ### Dapr Plugin
-**v3.2.0** | 100% Open-Source CNCF Dapr (`v1.19+`) & Dapr Agents (`v1.x`)
+**v3.3.0** | 100% Open-Source CNCF Dapr (`v1.19+`) & Dapr Agents (`v1.x`)
 
 Build, migrate, validate, diagram, and deploy polyglot microservices, deterministic multi-app workflows, and durable AI agents with live compiler-style guardrails and zero vendor lock-in.
 
@@ -81,7 +81,7 @@ Build, migrate, validate, diagram, and deploy polyglot microservices, determinis
 <td width="50%" valign="top">
 
 ### Dataverse Plugin
-**v2.0.0** | Microsoft Dataverse (`v9.2`), Dynamics 365 & Power Platform
+**v2.0.1** | Microsoft Dataverse (`v9.2`), Dynamics 365 & Power Platform
 
 Query, model, build, package, and audit enterprise Dataverse solutions across Python, .NET, C# `IPlugin`, PCF React controls, and `pac` CLI with a 22-tool MCP server and live guardrails.
 
@@ -107,7 +107,7 @@ Query, model, build, package, and audit enterprise Dataverse solutions across Py
 
 ## Use Cases
 
-| Apex (`v1.2.0`) | Dapr (`v3.2.0`) | Dataverse (`v2.0.0`) |
+| Apex (`v1.2.0`) | Dapr (`v3.3.0`) | Dataverse (`v2.0.1`) |
 |-----------------|-----------------|----------------------|
 | Short specs and trade-off comparisons before multi-file changes | Polyglot microservices, HTTP middleware & Pub/Sub | Dynamics 365, Standard/Elastic/Virtual tables & Alternate Key sync |
 | Opt-in `/apex:autopilot` (`.apex/decisions.tsv`) + `/apex:catchup` & `/apex:pause` | Deterministic Saga, HITL & Multi-App Dapr Workflows | Stateless C# `IPlugin` `.nupkg` packages, Custom APIs & Virtual PCF |
@@ -122,9 +122,9 @@ Query, model, build, package, and audit enterprise Dataverse solutions across Py
 ```text
 sahibs-plugin-marketplace/
 ├── .claude-plugin/
-│   └── marketplace.json        # Claude Code marketplace manifest (v2.2.0)
+│   └── marketplace.json        # Claude Code marketplace manifest (v2.3.0)
 ├── .cursor-plugin/
-│   └── marketplace.json        # Cursor marketplace manifest (v2.2.0)
+│   └── marketplace.json        # Cursor marketplace manifest (v2.3.0)
 ├── .github/
 │   └── workflows/
 │       └── ci.yml              # Cross-OS validation & Pytest CI pipeline
@@ -136,16 +136,16 @@ sahibs-plugin-marketplace/
 │   │   ├── hooks/              # Pure-Node SessionStart + PostToolUse hooks (always or on-demand)
 │   │   ├── rules/              # Cross-agent rules (Antigravity, Cursor, Codex, Copilot, Gemini)
 │   │   ├── scripts/            # Plugin validator & configure_models.py router
-│   │   └── tests/              # Pytest validation suite
-│   ├── dapr/                   # v3.2.0 Open-Source Dapr & Dapr Agents Master Plugin
-│   │   ├── skills/             # 10 cross-agent skills + YAML/AST validators & SVG/PNG diagram engine
+│   │   └── tests/              # 12-test Pytest validation suite
+│   ├── dapr/                   # v3.3.0 Open-Source Dapr & Dapr Agents Master Plugin
+│   │   ├── skills/             # 10 cross-agent skills + YAML/Helm/AST validators & SVG/PNG diagram engine
 │   │   ├── commands/           # 16 /dapr:* slash commands
 │   │   ├── agents/             # 11 specialized subagents
 │   │   ├── hooks/              # Real-time PostToolUse YAML & AST guardrail hook
 │   │   ├── rules/              # Cross-agent rules
 │   │   ├── scripts/            # Plugin validator, cloud auth checks & dependency analyzer
-│   │   └── tests/              # 55-test Pytest validation suite
-│   └── dataverse/              # v2.0.0 Microsoft Dataverse & Power Platform Master Plugin
+│   │   └── tests/              # 61-test Pytest validation suite
+│   └── dataverse/              # v2.0.1 Microsoft Dataverse & Power Platform Master Plugin
 │       ├── mcp/                # 22-tool resilient Web API v9.2 & SDK v1.x MCP server
 │       ├── skills/             # 11 cross-agent skills + Code/IPlugin & Solution/PCF XML validators
 │       ├── commands/           # 12 /dataverse:* slash commands
@@ -153,7 +153,7 @@ sahibs-plugin-marketplace/
 │       ├── hooks/              # Real-time PostToolUse OData/IPlugin/PCF/Solution XML guardrail
 │       ├── rules/              # Cross-agent rules
 │       ├── scripts/            # Plugin validator & Dataverse toolchain readiness checker
-│       └── tests/              # 13-test Pytest validation suite
+│       └── tests/              # 14-test Pytest validation suite
 ├── LICENSE
 └── README.md
 ```

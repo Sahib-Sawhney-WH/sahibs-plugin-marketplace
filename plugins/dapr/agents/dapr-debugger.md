@@ -27,7 +27,7 @@ You systematically diagnose and resolve local, Kubernetes, and cloud Dapr runtim
    - **`--resources-path ./resources` passed to `dapr run`** -> replaces `~/.dapr/components`, so default `statestore`/`pubsub` disappear unless copied into `./resources`.
    - **Multiple `actorStateStore: "true"` components (`DAG-MEM-009`)** -> breaks Actor/Workflow placement registration.
    - **Multi-agent discovery failing (`DAG-MEM-008`)** -> `agent-registry` state store missing `keyPrefix: none`.
-   - **Python `TypeError: 'DaprClient' object does not support the asynchronous context manager protocol`** -> replace `from dapr.clients import DaprClient` with `from dapr.clients.aio import DaprClient` inside `async def`!
+   - **Python `TypeError: 'DaprClient' object does not support the asynchronous context manager protocol` or `ModuleNotFoundError: No module named 'dapr.clients.aio'`** -> import `from dapr.aio.clients import DaprClient` inside `async def` (never sync `dapr.clients` or hallucinated `dapr.clients.aio`)!
    - **Jobs callback 404 (`DK8S-006`)** -> handler mounted under `/api/job/{name}` instead of root `POST /job/{name}`.
    - **`NonDeterministicWorkflowError`** -> non-deterministic code (`datetime.now()`, `uuid4()`, I/O) or an unpatched edit (`is_patched` missing) in a replaying workflow.
    - **ACA component rejected (`DACA-001`/`002`)** -> Kubernetes `apiVersion: dapr.io/v1alpha1` or `secretKeyRef` used instead of ACA `componentType` + `secretRef`.

@@ -85,7 +85,7 @@ dapr init --slim
 
 | Stack | Runtime | Package Manager & Key Check |
 | :--- | :--- | :--- |
-| **Python** | Python `3.11`–`3.14` | `uv` recommended (`uv --version`). Quote extras: `uv add "dapr[workflow,fastapi]>=1.19.0"` or `uv add "dapr-agents>=1.0.9"`. On Windows, keep project paths short or enable `LongPathsEnabled` to avoid 260-char `.venv` DLL errors. |
+| **Python** | Python `3.11`-`3.14` | `uv` recommended (`uv --version`). Quote extras: `uv add "dapr[workflow,fastapi]>=1.19.0"` or `uv add "dapr-agents>=1.1.0"`. On Windows, keep project paths short or enable `LongPathsEnabled` to avoid 260-char `.venv` DLL errors. |
 | **.NET** | .NET `8.0`, `9.0`, or `10.0` SDK | `dotnet --version`. Packages `Dapr.*` `1.19.1+`. |
 | **TypeScript / Node** | Node.js `22+` (LTS) | `node --version`, `npm`/`pnpm`. Package `@dapr/dapr` `3.19.0+`. |
 | **Go** | Go `1.23+` | `go version`. Module `github.com/dapr/go-sdk`. |

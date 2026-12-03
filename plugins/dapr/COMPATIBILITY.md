@@ -1,6 +1,6 @@
-# Dapr & Dapr Agents Plugin Compatibility (`v3.2.0`)
+# Dapr & Dapr Agents Plugin Compatibility (`v3.3.0`)
 
-This plugin targets **100% open-source CNCF Dapr (`v1.19+`, compatible with `1.15+`)** and **CNCF Dapr Agents (`v1.0.9+`)** with zero proprietary vendor lock-in.
+This plugin targets **100% open-source CNCF Dapr (`v1.19+`, compatible with `1.15+`)** and **CNCF Dapr Agents (`v1.0.0+`, `v1.1.0+` recommended on Dapr 1.19+)** with zero proprietary vendor lock-in.
 
 ---
 
@@ -9,8 +9,8 @@ This plugin targets **100% open-source CNCF Dapr (`v1.19+`, compatible with `1.1
 | Ecosystem | Recommended Package / Version | Retired / Avoid |
 | :--- | :--- | :--- |
 | **Dapr Runtime & CLI** | `dapr` CLI & `daprd` **`>= 1.19.0`** (`1.15+` supported) | `dapr init -k` in production (use Helm `dapr/dapr` HA) |
-| **Python Microservices & Workflows** | `"dapr[fastapi,workflow,grpc]>=1.19.0"` (`python>=3.10`) | Retired standalone `dapr-ext-workflow`, `dapr-ext-fastapi`, `dapr-ext-grpc`; sync `dapr.clients.DaprClient` inside `async with` (use `dapr.clients.aio.DaprClient`) |
-| **Python Dapr Agents** | `dapr-agents>=1.0.9` (`DurableAgent`, `AgentRunner`, `DaprChatClient`, `MCPClient`), optional `"dapr-agents[claude]"` (`ClaudeAgentExecutor`) & `"dapr-agents[drasi]"` | Removed pre-1.0 `AssistantAgent`, `AgentService`, `DurableAgent.from_context`, `MCPToolProvider`; proprietary BUSL-1.1 `diagrid[...]` wrappers |
+| **Python Microservices & Workflows** | `"dapr[fastapi,workflow,grpc]>=1.19.0"` (`python>=3.10`) | Retired standalone `dapr-ext-workflow`, `dapr-ext-fastapi`, `dapr-ext-grpc`, `dapr-ext-langgraph`, `dapr-ext-strands`, `flask-dapr`; hallucinated `dapr.clients.aio` or sync `dapr.clients.DaprClient` inside `async with` (use `dapr.aio.clients.DaprClient` and `dapr.ext.workflow.aio.DaprWorkflowClient`) |
+| **Python Dapr Agents** | `dapr-agents>=1.0.0` (`DurableAgent`, `AgentRunner`; `Hooks` `>=1.0.3`; `MCPServer` auto-discovery `>=1.0.4`; `drasi`/streaming `>=1.0.6`; `ClaudeAgentExecutor` `>=1.0.7`; `>=1.1.0` on Dapr 1.19+) | Removed pre-1.0 `AssistantAgent`, `AgentService`, `DurableAgent.from_context`, `MCPToolProvider`; proprietary BUSL-1.1 `diagrid[...]` wrappers |
 | **.NET 8 / 9 / 10** | `Dapr.Client`, `Dapr.AspNetCore`, `Dapr.Workflow`, `Dapr.Messaging`, `Dapr.Jobs`, `Dapr.AI` **`>= 1.19.1`** + Testcontainers | Proprietary `Diagrid.AI.Microsoft.AgentFramework` |
 | **TypeScript / Node.js 20+** | `@dapr/dapr` **`>= 3.19.0`** | Legacy callback-only SDKs |
 | **Go 1.22+** | `github.com/dapr/go-sdk` **`>= v1.13.0`** | - |

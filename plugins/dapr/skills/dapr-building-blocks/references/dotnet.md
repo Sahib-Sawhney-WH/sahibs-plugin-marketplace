@@ -144,12 +144,15 @@ app.MapPost("/jobs/schedule/{name}", async (string name, DaprJobsClient jobs, Ca
 
 ## 5. Open-Source AI Conversation (`Dapr.AI.Microsoft.Extensions` `IChatClient`)
 
-100% Apache-2.0 open-source integration with `Microsoft.Extensions.AI`:
+100% Apache-2.0 open-source integration with `Microsoft.Extensions.AI` (`GetResponseAsync` supported; note `GetStreamingResponseAsync` is not yet implemented on `DaprChatClient`):
 ```csharp
 using Dapr.AI.Conversation.Extensions;
-using Microsoft.Extensions.AI;
+using Dapr.AI.Microsoft.Extensions;
 
+#pragma warning disable DAPR_CONVERSATION
 builder.Services.AddDaprConversationClient();
-builder.Services.AddChatClient(sp =>
-    new DaprChatClient(sp.GetRequiredService<DaprConversationClient>(), "llm-provider"));
+builder.Services.AddDaprChatClient("llm-provider");
+#pragma warning restore DAPR_CONVERSATION
 ```
+
+*(Also available in `dotnet-sdk` `1.19+` / `net8.0`-`net10.0`: source-generated `[StateStore]` in `Dapr.StateManagement`, `Dapr.SecretsManagement`, `Dapr.BinaryStore` for large payload offloading, `Dapr.Search`, `Dapr.Vector`, `Dapr.AI.A2a`, AOT-ready `Dapr.Actors.Next`, and `Dapr.Testcontainers`.)*

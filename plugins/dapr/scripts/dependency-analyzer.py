@@ -95,7 +95,11 @@ class DependencyAnalyzer:
         candidate_dirs = [
             self.config_dir / "resources",
             self.config_dir / "components",
+            self.config_dir / "dapr" / "components",
             self.config_dir / "k8s",
+            self.config_dir / "infra",
+            self.config_dir / "deploy",
+            self.config_dir / "manifests",
             self.config_dir / "middleware",
             self.config_dir / "bindings",
         ]
@@ -111,9 +115,12 @@ class DependencyAnalyzer:
                         self._parse_yaml_file(yaml_file)
 
     def _parse_yaml_file(self, file_path: Path) -> None:
+        helm_re = re.compile(r"\{\{-?\s*(?:if|with|range|define|include|template|toYaml|\.Values|\.Release|\.Chart)\b")
         try:
-            with open(file_path, "r", encoding="utf-8") as f:
-                docs = list(yaml.safe_load_all(f))
+            raw = file_path.read_text(encoding="utf-8")
+            if helm_re.search(raw):
+                return
+            docs = list(yaml.safe_load_all(raw))
             for content in docs:
                 if not isinstance(content, dict):
                     continue

@@ -1,4 +1,4 @@
-# Contributing to the Dapr & Dapr Agents Plugin (`v3.2.0`)
+# Contributing to the Dapr & Dapr Agents Plugin (`v3.3.0`)
 
 Thank you for contributing! This guide covers local setup, repository layout, authoring rules, and validation checks.
 

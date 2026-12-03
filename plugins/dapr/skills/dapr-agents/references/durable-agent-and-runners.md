@@ -1,4 +1,4 @@
-# `DurableAgent` & `AgentRunner` Execution Modes (`dapr-agents>=1.0.9`)
+# `DurableAgent` & `AgentRunner` Execution Modes (`dapr-agents` `1.x`)
 
 ## 1. `pyproject.toml` Template (Pure Open-Source)
 
@@ -10,7 +10,7 @@ name = "weather-agent"
 version = "0.1.0"
 requires-python = ">=3.11,<3.15"
 dependencies = [
-    "dapr-agents>=1.0.9",
+    "dapr-agents>=1.1.0",
 ]
 ```
 
@@ -24,6 +24,7 @@ Every LLM call and every tool call executes as a checkpointed Dapr Workflow acti
 from dapr_agents import AgentRunner, DurableAgent
 from dapr_agents.agents.configs import (
     AgentExecutionConfig,
+    AgentMemoryConfig,
     AgentObservabilityConfig,
     AgentStateConfig,
     AgentTracingExporter,
@@ -46,6 +47,9 @@ agent = DurableAgent(
     state=AgentStateConfig(
         store=StateStoreService(store_name="agent-workflow"),
     ),
+    # Tip (dapr-agents>=1.1.0): set summarize_on_completion=False on single-turn or latency-sensitive
+    # agents to skip the extra post-run LLM summarization call!
+    memory=AgentMemoryConfig(summarize_on_completion=False),
     execution=AgentExecutionConfig(max_iterations=10),
     agent_observability=AgentObservabilityConfig(
         enabled=True,
@@ -67,9 +71,10 @@ agent = DurableAgent(
 
 Choose the hosting mode on `AgentRunner` without changing a single line of `DurableAgent`:
 
-### Mode A: HTTP Service (`runner.serve`) - Production REST API
+### Mode A: HTTP Service (`runner.serve`) - Production REST & SSE Streaming API
 Starts a FastAPI server exposing:
 - `POST /agent/run` (`{"task": "..."}` -> schedules durable workflow immediately, returns `instance_id` and `status_url`)
+- `POST /agent/run/stream` (`dapr-agents>=1.0.6` -> streams live SSE token/step events; also available in Python via `async for event in runner.run_stream(agent, payload={"task": "..."})`)
 - `GET /agent/instances/{instance_id}` (queries workflow status & final output)
 
 ```python

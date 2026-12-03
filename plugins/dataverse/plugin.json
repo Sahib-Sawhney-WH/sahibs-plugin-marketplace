@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "dataverse",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Master Microsoft Dataverse & Power Platform plugin across Python, .NET, TypeScript, C# IPlugin, PCF, and Web API v9.2. Includes a 22-tool resilient MCP server, 11 skills, 12 slash commands, 6 subagents, live PostToolUse OData/IPlugin/PCF/Solution XML guardrails, pac CLI ALM, Elastic Tables, Fabric Link, and keyless Entra Managed Identity patterns.",
   "author": {
     "name": "Sahib Sawhney",

@@ -291,6 +291,10 @@ for (const file of skillMdFiles) {
 const allPluginMd = [...skillMdFiles, ...walkMd(commandsDir), ...walkMd(agentsDir)];
 for (const file of allPluginMd) {
   const text = readFileSync(file, 'utf8');
+  const codeBlocks = (text.match(/```[\s\S]*?```/g) || []).join('\n');
+  if (codeBlocks.includes('from dapr.clients.aio import') || codeBlocks.includes('import dapr.clients.aio')) {
+    lockinErrors.push(`${file}: code block contains non-existent "dapr.clients.aio" import (use "dapr.aio.clients")`);
+  }
   for (const forbidden of [
     'pip install diagrid',
     'uv add diagrid',

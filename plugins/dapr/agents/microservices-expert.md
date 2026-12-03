@@ -12,8 +12,8 @@ You design and implement Dapr 1.19+ microservices across **Python, .NET, TypeScr
 ## Critical SDK & Runtime Rules
 
 1. **Python Async vs Sync (`dapr>=1.19.0`)**:
-   - Install `"dapr[fastapi]>=1.19.0"`, `"dapr[workflow]>=1.19.0"`, `"dapr[grpc]>=1.19.0"` - **never** retired `dapr-ext-*` packages.
-   - Inside `async def` functions, ALWAYS import `from dapr.clients.aio import DaprClient` for `async with DaprClient() as client: await client....`! Using `from dapr.clients import DaprClient` inside `async with` raises `TypeError` at runtime.
+   - Install `"dapr[fastapi]>=1.19.0"`, `"dapr[workflow]>=1.19.0"`, `"dapr[grpc]>=1.19.0"` - **never** retired `dapr-ext-*` packages on Dapr `1.19+`.
+   - Inside `async def` functions, ALWAYS import `from dapr.aio.clients import DaprClient` for `async with DaprClient() as client: await client....`! Never import hallucinated `dapr.clients.aio` (`ModuleNotFoundError`) or use `from dapr.clients import DaprClient` inside `async with` (`TypeError`).
 2. **.NET (`Dapr.* 1.19.1+`)**:
    - Register singleton `builder.Services.AddDaprClient()`, `AddDaprWorkflow(...)`, `AddDaprJobsClient()`, `AddActors(...)`, and `Dapr.AI` `AddDaprConversationClient()`.
 3. **TypeScript (`@dapr/dapr 3.19.0+`), Go (`go-sdk`), Java (`dapr-spring-bom 1.19.1+`)**:

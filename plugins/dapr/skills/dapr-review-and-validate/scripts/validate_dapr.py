@@ -1,28 +1,30 @@
 #!/usr/bin/env python3
 """
-Unified Open-Source Dapr Validator (v3.2)
+Unified Open-Source Dapr Validator (v3.3)
 Validates:
   1. All 7 Dapr CRDs (Component, Configuration, Subscription v1alpha1/v2alpha1,
      Resiliency, HTTPEndpoint, MCPServer, WorkflowAccessPolicy)
-     verified against github.com/dapr/dapr/pkg/apis Go structs.
+     verified against github.com/dapr/dapr/pkg/apis Go structs & OpenAPI schemas.
   2. Kubernetes Workloads (Deployment, StatefulSet, DaemonSet, Job, CronJob)
-     with Dapr sidecar annotations, maxBodySize-aware memory sizing, and Helm template awareness.
-  3. Multi-App Run files (dapr.yaml) for appID/port collisions and missing paths.
+     against all 65 canonical `dapr.io/*` pod annotations, type/unit constraints,
+     maxBodySize-aware memory sizing, and Helm chart `values.yaml` wiring (`DHELM-001`).
+  3. Multi-App Run files (dapr.yaml) for appID/port collisions, invalid dots, and missing paths.
   4. Azure Container Apps Dapr component YAML/JSON files.
   5. HTTP Middleware security & pipeline ordering (DMW-001..DMW-004).
 
-Supports `--mode auto | k8s | local | aca`, stdin `-` (`helm template ./chart | python validate_dapr.py - --mode k8s`), and `--self-test`.
+Supports `--mode auto | k8s | local | aca`, `--exclude`, stdin `-` (`helm template ./chart | python validate_dapr.py - --mode k8s`), and `--self-test`.
 """
 
 from __future__ import annotations
 
 import argparse
+import fnmatch
 import json
 import re
 import sys
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
+from typing import Any, Dict, Iterable, List, Optional, Sequence, Set, Tuple
 
 try:
     import yaml  # type: ignore[import-untyped]
@@ -114,15 +116,117 @@ SCOPED_DAPR_KINDS = {
     "MCPServer",
     "WorkflowAccessPolicy",
 }
-AUTH_ROOT_KINDS = {"Component", "HTTPEndpoint"}
+AUTH_ROOT_KINDS = {"Component", "Subscription", "HTTPEndpoint"}
 K8S_WORKLOAD_KINDS = {"Deployment", "StatefulSet", "DaemonSet", "Job", "CronJob"}
-SIDECAR_RESOURCE_ANNOTATIONS = (
+SIDECAR_REQUEST_ANNOTATIONS = (
     "dapr.io/sidecar-cpu-request",
     "dapr.io/sidecar-memory-request",
+)
+SIDECAR_RESOURCE_ANNOTATIONS = (
+    "dapr.io/sidecar-cpu-request",
     "dapr.io/sidecar-cpu-limit",
+    "dapr.io/sidecar-memory-request",
     "dapr.io/sidecar-memory-limit",
 )
+# Exact 65 pod annotations from pkg/injector/annotations/annotations.go (excluding Component-only `dapr.io/component-container`)
+CANONICAL_POD_ANNOTATIONS = {
+    "dapr.io/enabled",
+    "dapr.io/app-id",
+    "dapr.io/app-port",
+    "dapr.io/app-protocol",
+    "dapr.io/app-ssl",
+    "dapr.io/config",
+    "dapr.io/enable-profiling",
+    "dapr.io/log-level",
+    "dapr.io/log-as-json",
+    "dapr.io/enable-api-logging",
+    "dapr.io/api-token-secret",
+    "dapr.io/app-token-secret",
+    "dapr.io/app-max-concurrency",
+    "dapr.io/enable-metrics",
+    "dapr.io/metrics-port",
+    "dapr.io/enable-debug",
+    "dapr.io/debug-port",
+    "dapr.io/env",
+    "dapr.io/env-from-secret",
+    "dapr.io/grpc-port",
+    "dapr.io/internal-grpc-port",
+    "dapr.io/sidecar-cpu-request",
+    "dapr.io/sidecar-cpu-limit",
+    "dapr.io/sidecar-memory-request",
+    "dapr.io/sidecar-memory-limit",
+    "dapr.io/sidecar-listen-addresses",
+    "dapr.io/sidecar-liveness-probe-delay-seconds",
+    "dapr.io/sidecar-liveness-probe-timeout-seconds",
+    "dapr.io/sidecar-liveness-probe-period-seconds",
+    "dapr.io/sidecar-liveness-probe-threshold",
+    "dapr.io/sidecar-readiness-probe-delay-seconds",
+    "dapr.io/sidecar-readiness-probe-timeout-seconds",
+    "dapr.io/sidecar-readiness-probe-period-seconds",
+    "dapr.io/sidecar-readiness-probe-threshold",
+    "dapr.io/sidecar-image",
+    "dapr.io/sidecar-seccomp-profile-type",
+    "dapr.io/http-max-request-size",
+    "dapr.io/max-body-size",
+    "dapr.io/http-read-buffer-size",
+    "dapr.io/read-buffer-size",
+    "dapr.io/graceful-shutdown-seconds",
+    "dapr.io/block-shutdown-duration",
+    "dapr.io/unix-domain-socket-path",
+    "dapr.io/volume-mounts",
+    "dapr.io/volume-mounts-rw",
+    "dapr.io/disable-builtin-k8s-secret-store",
+    "dapr.io/enable-app-health-check",
+    "dapr.io/app-health-check-path",
+    "dapr.io/app-health-probe-interval",
+    "dapr.io/app-health-probe-timeout",
+    "dapr.io/app-health-threshold",
+    "dapr.io/app-binding-options-timeout",
+    "dapr.io/placement-host-address",
+    "dapr.io/actors-disseminate-timeout",
+    "dapr.io/actors-placement-startup-timeout",
+    "dapr.io/scheduler-host-address",
+    "dapr.io/pluggable-components",
+    "dapr.io/pluggable-components-sockets-folder",
+    "dapr.io/inject-pluggable-components",
+    "dapr.io/app-channel-address",
+    "dapr.io/sentry-request-jwt-audiences",
+    "dapr.io/workload-key-algorithm",
+    "dapr.io/sidecar-svc-annotations",
+    "dapr.io/disable-init-endpoints",
+    "dapr.io/enable-native-sidecar",
+}
+INT_ONLY_POD_ANNOTATIONS = (
+    "dapr.io/graceful-shutdown-seconds",
+    "dapr.io/app-health-probe-interval",
+    "dapr.io/app-health-probe-timeout",
+    "dapr.io/app-health-threshold",
+    "dapr.io/sidecar-liveness-probe-delay-seconds",
+    "dapr.io/sidecar-liveness-probe-timeout-seconds",
+    "dapr.io/sidecar-liveness-probe-period-seconds",
+    "dapr.io/sidecar-liveness-probe-threshold",
+    "dapr.io/sidecar-readiness-probe-delay-seconds",
+    "dapr.io/sidecar-readiness-probe-timeout-seconds",
+    "dapr.io/sidecar-readiness-probe-period-seconds",
+    "dapr.io/sidecar-readiness-probe-threshold",
+)
+DURATION_POD_ANNOTATIONS = (
+    "dapr.io/block-shutdown-duration",
+    "dapr.io/actors-disseminate-timeout",
+    "dapr.io/actors-placement-startup-timeout",
+    "dapr.io/app-binding-options-timeout",
+)
+BUILTIN_RESILIENCY_RETRIES = {
+    "DaprBuiltInServiceRetries",
+    "DaprBuiltInActorRetries",
+    "DaprBuiltInActorReminderRetries",
+    "DaprBuiltInInitializationRetries",
+    "DaprBuiltInActorNotFoundRetries",
+}
+
 APP_ID_RE = re.compile(r"^[a-z0-9]([a-z0-9-]*[a-z0-9])?$")
+K8S_CPU_QUANTITY_RE = re.compile(r"^(?:\d+(?:\.\d+)?|\.\d+)(?:m|k|M|G|T|P|E|Ki|Mi|Gi|Ti|Pi|Ei)?$")
+GO_DURATION_RE = re.compile(r"^(?:\d+(?:\.\d+)?(?:ns|us|µs|ms|s|m|h))+$")
 TEMPLATE_VAR_RE = re.compile(r"^\{\{[A-Za-z0-9_.-]+\}\}$")
 HELM_DIRECTIVE_RE = re.compile(r"\{\{-?\s*(?:if|with|range|define|include|template|toYaml|\.Values|\.Release|\.Chart)\b")
 CEL_UNCAS_NUM_RE = re.compile(r"\bevent\.data\.[A-Za-z0-9_.]+\s*(?:==|!=|>=|<=|>|<)\s*-?\d+(?:\.\d+)?\b")
@@ -160,6 +264,17 @@ def _parse_bytes(raw: Any, default_unit_mib: bool = False) -> Optional[int]:
         return None
 
 
+def _is_valid_k8s_quantity(raw: Any, is_memory: bool) -> bool:
+    if raw is None:
+        return True
+    s = str(raw).strip()
+    if not s or "{{" in s or "$" in s:
+        return True
+    if is_memory:
+        return _parse_bytes(s) is not None and not s.startswith("-")
+    return bool(K8S_CPU_QUANTITY_RE.match(s))
+
+
 def _is_sensitive_field(raw_name: str, val: Any) -> bool:
     """True only when metadata key represents secret material rather than paths/URLs/booleans/schema."""
     if isinstance(val, bool) or str(val).strip().lower() in {"true", "false"}:
@@ -191,11 +306,29 @@ class _ScopeBucket:
     dlq_subscriptions: List[Tuple[str, str, str]] = field(default_factory=list)
     declared_app_ids: Set[str] = field(default_factory=set)
     scoped_resources: List[Tuple[str, str, List[str], str]] = field(default_factory=list)
+    has_configuration: bool = False
+    workflow_history_signing_enabled: bool = False
+    wap_requires_locs: List[Tuple[str, str]] = field(default_factory=list)
+
+
+def _matches_exclude(filepath: Path, excludes: Sequence[str]) -> bool:
+    if not excludes:
+        return False
+    norm = filepath.as_posix()
+    parts = set(filepath.parts)
+    for pat in excludes:
+        clean = pat.strip().replace("\\", "/").strip("/")
+        if not clean:
+            continue
+        if clean in parts or f"/{clean}/" in f"/{norm}/" or norm.endswith(f"/{clean}") or fnmatch.fnmatch(norm, pat):
+            return True
+    return False
 
 
 class DaprProjectValidator:
-    def __init__(self, mode: str = "auto") -> None:
+    def __init__(self, mode: str = "auto", excludes: Sequence[str] = ()) -> None:
         self.mode = mode  # auto | k8s | local | aca
+        self.excludes = tuple(excludes)
         self.findings: List[Finding] = []
         self._buckets: Dict[str, _ScopeBucket] = {}
 
@@ -213,20 +346,29 @@ class DaprProjectValidator:
 
     def validate_paths(self, paths: Iterable[Path]) -> bool:
         files: List[Path] = []
+        helm_chart_dirs: Set[Path] = set()
         for p in paths:
             if str(p) == "-":
                 self._validate_text(sys.stdin.read(), Path("<stdin>"), forced_mode="k8s" if self.mode == "auto" else self.mode)
                 continue
             if p.is_file():
                 files.append(p)
+                if p.name in {"Chart.yaml", "values.yaml"} and (p.parent / "Chart.yaml").is_file() and (p.parent / "templates").is_dir():
+                    helm_chart_dirs.add(p.parent.resolve())
             elif p.is_dir():
                 for ext in ("*.yaml", "*.yml", "*.json"):
                     files.extend(sorted(p.rglob(ext)))
+                for chart_yaml in sorted(p.rglob("Chart.yaml")):
+                    if not any(part in {"node_modules", ".venv", ".git", "__pycache__"} for part in chart_yaml.parts):
+                        if not _matches_exclude(chart_yaml, self.excludes) and (chart_yaml.parent / "templates").is_dir():
+                            helm_chart_dirs.add(chart_yaml.parent.resolve())
             else:
                 self.add("PARSE-000", "CRITICAL", str(p), "Path does not exist", "Cannot read target file or folder.", "Pass an existing YAML/JSON file, directory, or `-` for stdin.")
 
         for filepath in files:
             if any(part in {"node_modules", ".venv", ".git", "__pycache__"} for part in filepath.parts):
+                continue
+            if _matches_exclude(filepath, self.excludes):
                 continue
             if filepath.suffix == ".json" and "dapr" not in filepath.name.lower():
                 continue
@@ -236,6 +378,9 @@ class DaprProjectValidator:
                 self.add("PARSE-001", "CRITICAL", str(filepath), f"Failed to read file: {exc}", "Unreadable manifest.", "Check file encoding/permissions.")
                 continue
             self._validate_text(text, filepath)
+
+        for chart_dir in sorted(helm_chart_dirs):
+            self._validate_helm_chart_dir(chart_dir)
 
         self._run_cross_resource_checks()
         return not any(f.severity == "CRITICAL" for f in self.findings)
@@ -276,8 +421,159 @@ class DaprProjectValidator:
                 str(filepath),
                 f"Helm template enables Dapr injection without {', '.join(missing)}",
                 "With no CPU/memory request in a Burstable pod, `daprd` receives the worst OOM score and minimum CPU share under node pressure.",
-                "Render `dapr.io/sidecar-cpu-request` and `dapr.io/sidecar-memory-request` from measured working set (and `sidecar-memory-limit >= 4x maxBodySize`), then pipe `helm template <chart> | python validate_dapr.py - --mode k8s`.",
+                "Render `dapr.io/sidecar-cpu-request` and `dapr.io/sidecar-memory-request` from measured working set (and `sidecar-memory-limit >= 4x maxBodySize + baseline`), then pipe `helm template <chart> | python validate_dapr.py - --mode k8s`.",
             )
+
+    def _validate_helm_chart_dir(self, chart_dir: Path) -> None:
+        """Detect unreferenced Dapr sidecar blocks in `values.yaml` (`DHELM-001`) and check `values.yaml` memory math."""
+        values_path = chart_dir / "values.yaml"
+        chart_yaml_path = chart_dir / "Chart.yaml"
+        templates_dir = chart_dir / "templates"
+        if not values_path.is_file() or not templates_dir.is_dir():
+            return
+        if _matches_exclude(values_path, self.excludes):
+            return
+
+        try:
+            values_doc = yaml.safe_load(values_path.read_text(encoding="utf-8"))
+        except Exception:  # noqa: BLE001
+            return
+        if not isinstance(values_doc, dict):
+            return
+
+        # Identify subchart keys from Chart.yaml dependencies and charts/ subdirs so umbrella charts never false-positive
+        subchart_keys: Set[str] = set()
+        if chart_yaml_path.is_file():
+            try:
+                chart_meta = yaml.safe_load(chart_yaml_path.read_text(encoding="utf-8"))
+                if isinstance(chart_meta, dict):
+                    for dep in chart_meta.get("dependencies") or []:
+                        if isinstance(dep, dict):
+                            for k in ("alias", "name"):
+                                if dep.get(k):
+                                    subchart_keys.add(str(dep[k]))
+            except Exception:  # noqa: BLE001
+                pass
+        charts_subdir = chart_dir / "charts"
+        if charts_subdir.is_dir():
+            for child in charts_subdir.iterdir():
+                if child.is_dir():
+                    subchart_keys.add(child.name)
+
+        tpl_chunks: List[str] = []
+        for ext in ("*.yaml", "*.yml", "*.tpl"):
+            for tf in sorted(templates_dir.rglob(ext)):
+                try:
+                    tpl_chunks.append(tf.read_text(encoding="utf-8"))
+                except Exception:  # noqa: BLE001
+                    continue
+        if not tpl_chunks:
+            return
+        corpus = "\n".join(tpl_chunks)
+
+        dapr_blocks: List[Tuple[str, Dict[str, Any]]] = []
+
+        def _walk_values(node: Dict[str, Any], prefix: str) -> None:
+            for k, v in node.items():
+                key_str = str(k)
+                if not prefix and key_str in subchart_keys:
+                    continue
+                path_str = f"{prefix}.{key_str}" if prefix else key_str
+                if isinstance(v, dict):
+                    if key_str.lower() in {"dapr", "daprsidecar"} or (
+                        key_str.lower() == "sidecar"
+                        and any(
+                            sk.lower() in {"appid", "appport", "maxbodysize", "httpmaxrequestsize", "memorylimit", "cpurequest"}
+                            for sk in v
+                        )
+                    ):
+                        dapr_blocks.append((path_str, v))
+                    else:
+                        _walk_values(v, path_str)
+
+        _walk_values(values_doc, "")
+
+        for block_path, block_dict in dapr_blocks:
+            # Skip disabled Dapr blocks (`enabled: false`) unless other keys are examined
+            if block_dict.get("enabled") is False:
+                continue
+
+            # Check if parent map is passed wholesale (`toYaml .Values.<block>`, `merge`, `range`, or `with .Values.<block>`)
+            parent_scoped = bool(
+                re.search(
+                    rf"(?:with|range|toYaml|toJson|merge|mustMerge|dig|index)\b[^}}]*\.Values\.{re.escape(block_path)}\b"
+                    rf"|:= *\s*\.Values\.{re.escape(block_path)}\b",
+                    corpus,
+                )
+            )
+            whole_map_serialized = bool(
+                re.search(rf"(?:toYaml|toJson|merge|mustMerge)\b[^}}]*\.Values\.{re.escape(block_path)}\b", corpus)
+            )
+
+            dead_leaves: List[str] = []
+            max_body_candidates: List[int] = []
+            mem_limit_val: Optional[Any] = None
+
+            def _collect_leaves(sub_dict: Dict[str, Any], rel_prefix: str) -> None:
+                nonlocal mem_limit_val
+                for lk, lv in sub_dict.items():
+                    lstr = str(lk)
+                    rel_path = f"{rel_prefix}.{lstr}" if rel_prefix else lstr
+                    full_path = f"{block_path}.{rel_path}"
+                    if isinstance(lv, dict):
+                        _collect_leaves(lv, rel_path)
+                        continue
+                    low_lk = lstr.lower()
+                    if low_lk in {"maxbodysize", "max_body_size"}:
+                        b = _parse_bytes(lv)
+                        if b is not None:
+                            max_body_candidates.append(b)
+                    elif low_lk in {"httpmaxrequestsize", "http_max_request_size"}:
+                        b = _parse_bytes(lv, default_unit_mib=True)
+                        if b is not None:
+                            max_body_candidates.append(b)
+                    elif low_lk in {"memorylimit", "sidecarmemorylimit", "memory_limit"} or (
+                        rel_prefix.lower().endswith("limits") and low_lk == "memory"
+                    ):
+                        mem_limit_val = lv
+
+                    if whole_map_serialized:
+                        continue
+                    direct_ref = f".Values.{full_path}" in corpus
+                    scoped_ref = parent_scoped and bool(re.search(rf"\.{re.escape(lstr)}\b", corpus))
+                    if not direct_ref and not scoped_ref:
+                        dead_leaves.append(full_path)
+
+            _collect_leaves(block_dict, "")
+
+            if dead_leaves:
+                sample = ", ".join(f"`.Values.{p}`" for p in dead_leaves[:5])
+                more = f" (+{len(dead_leaves) - 5} more)" if len(dead_leaves) > 5 else ""
+                self.add(
+                    "DHELM-001",
+                    "WARNING",
+                    f"{values_path}:{block_path}",
+                    f"Helm `values.yaml` defines Dapr settings ({sample}{more}) never referenced by any file in `templates/`",
+                    "Dead Dapr settings in `values.yaml` create a false sense of security while rendered Pods receive no `dapr.io/*` annotations for those keys.",
+                    f"Wire `.Values.{block_path}.*` into `templates/` pod `metadata.annotations` (or remove unused keys from `values.yaml`), and verify with `helm template <chart> | python validate_dapr.py - --mode k8s`.",
+                )
+
+            # Validate memory-limit vs max-body-size directly inside values.yaml too!
+            if mem_limit_val is not None and max_body_candidates:
+                mem_bytes = _parse_bytes(mem_limit_val)
+                max_body = max(max_body_candidates)
+                baseline = 128 * (1024**2)
+                if mem_bytes is not None and mem_bytes < (4 * max_body + baseline):
+                    min_rec_mib = max(256, int((4 * max_body + baseline) / (1024**2)))
+                    sev = "CRITICAL" if mem_bytes <= (2 * max_body + baseline) else "WARNING"
+                    self.add(
+                        "DK8S-007",
+                        sev,
+                        f"{values_path}:{block_path}",
+                        f"Helm `values.yaml` Dapr memory limit (`{mem_limit_val}`) is undersized for `{int(max_body / (1024**2))}Mi` max body size",
+                        "If wired to `dapr.io/sidecar-memory-limit`, `daprd` will OOMKill when buffering large payloads on top of its baseline working set.",
+                        f"Increase the sidecar memory limit in `values.yaml` to `measured working set + >=3x-4x maxBodySize` (at least `{min_rec_mib}Mi`).",
+                    )
 
     def _validate_text(self, text: str, filepath: Path, forced_mode: Optional[str] = None) -> None:
         # Gracefully inspect raw Helm Go templates instead of emitting false YAML syntax errors
@@ -391,8 +687,17 @@ class DaprProjectValidator:
                 "CRITICAL",
                 f"{loc}:spec.auth",
                 f"`auth` is nested inside `spec` on {kind} `{name}`",
-                "On `Component` and `HTTPEndpoint`, `auth: { secretStore: ... }` is a TOP-LEVEL field.",
+                "On `Component`, `Subscription`, and `HTTPEndpoint`, `auth: { secretStore: ... }` is a TOP-LEVEL field.",
                 "Move `auth:` to the root level (sibling of `metadata:` and `spec:`).",
+            )
+        if kind == "MCPServer" and "auth" in doc:
+            self.add(
+                "DCRD-004",
+                "WARNING",
+                f"{loc}:auth",
+                f"`MCPServer` `{name}` defines root-level `auth:` (which Kubernetes strips)",
+                "Unlike `Component`/`HTTPEndpoint`, `MCPServer` has no root `auth` field; authentication sits under `spec.endpoint.streamableHTTP.auth` or `spec.endpoint.sse.auth`.",
+                "Move `auth:` inside `spec.endpoint.<transport>.auth`.",
             )
 
         if kind == "Configuration" and ("scopes" in doc or "scopes" in spec):
@@ -408,7 +713,7 @@ class DaprProjectValidator:
         if kind == "Component":
             self._validate_component(name, spec, loc, eff_mode, bucket)
         elif kind == "Configuration":
-            self._validate_configuration(name, spec, loc, eff_mode)
+            self._validate_configuration(name, spec, loc, eff_mode, bucket)
         elif kind == "Subscription":
             self._validate_subscription(name, api_version, spec, loc, bucket)
         elif kind == "Resiliency":
@@ -418,7 +723,7 @@ class DaprProjectValidator:
         elif kind == "MCPServer":
             self._validate_mcp_server(name, spec, loc, eff_mode)
         elif kind == "WorkflowAccessPolicy":
-            self._validate_workflow_access_policy(name, spec, loc)
+            self._validate_workflow_access_policy(name, spec, loc, bucket)
         else:
             self.add("DCRD-099", "WARNING", f"{loc}:kind", f"Unrecognized Dapr kind `{kind}`", "May be a typo or unsupported CRD.", "Use Component, Configuration, Subscription, Resiliency, HTTPEndpoint, MCPServer, or WorkflowAccessPolicy.")
 
@@ -499,8 +804,14 @@ class DaprProjectValidator:
 
         if comp_type.startswith("pubsub."):
             bucket.pubsub_components.add(name)
-            if comp_type == "pubsub.redis" and "maxlenapprox" not in kv and "streamttl" not in kv:
-                self.add("DPS-CFG-007", "SUGGESTION", f"{loc}:spec.metadata", f"`pubsub.redis` component `{name}` sets neither `maxLenApprox` nor `streamTTL`", "Unbounded Redis streams grow memory indefinitely if deployed to an active environment.", "Add `maxLenApprox` (e.g. `\"50000\"`) or `streamTTL` (ignore if manifest is unused).")
+            if (
+                eff_mode in {"k8s", "aca"}
+                and not is_local
+                and comp_type == "pubsub.redis"
+                and "maxlenapprox" not in kv
+                and "streamttl" not in kv
+            ):
+                self.add("DPS-CFG-007", "SUGGESTION", f"{loc}:spec.metadata", f"`pubsub.redis` component `{name}` sets neither `maxLenApprox` nor `streamTTL`", "Unbounded Redis streams grow memory indefinitely if deployed to an active production environment.", "Add `maxLenApprox` (e.g. `\"50000\"`) or `streamTTL` (or pass `--exclude` if this manifest is not deployed).")
 
         if str(kv.get("actorstatestore", "")).lower() == "true":
             bucket.actor_state_stores.append((name, f"{loc}:spec.metadata.actorStateStore"))
@@ -559,7 +870,12 @@ class DaprProjectValidator:
                         "Set `maxRequestsPerSecond` to a positive integer string (e.g. `\"100\"`).",
                     )
 
-    def _validate_configuration(self, name: str, spec: Dict[str, Any], loc: str, eff_mode: str) -> None:
+    def _validate_configuration(self, name: str, spec: Dict[str, Any], loc: str, eff_mode: str, bucket: _ScopeBucket) -> None:
+        bucket.has_configuration = True
+        for feat in spec.get("features") or []:
+            if isinstance(feat, dict) and feat.get("name") == "WorkflowHistorySigning" and feat.get("enabled") is True:
+                bucket.workflow_history_signing_enabled = True
+
         if "authentication" in spec:
             self.add(
                 "DCRD-003",
@@ -573,31 +889,101 @@ class DaprProjectValidator:
             self.add("DCRD-011", "SUGGESTION", f"{loc}:spec.metric", f"Configuration `{name}` uses legacy singular `spec.metric`", "`spec.metrics` is the canonical field name in modern Dapr.", "Rename `spec.metric` to `spec.metrics`.")
 
         mtls = spec.get("mtls")
-        if eff_mode == "k8s" and isinstance(mtls, dict) and mtls.get("enabled") is False:
-            self.add(
-                "DSEC-002",
-                "CRITICAL",
-                f"{loc}:spec.mtls.enabled",
-                f"Configuration `{name}` explicitly disables mTLS (`enabled: false`)",
-                "Disables SPIFFE workload certificates and sidecar-to-sidecar encryption across the cluster.",
-                "Set `mtls.enabled: true` (or omit `mtls`, which defaults to enabled).",
-            )
+        if eff_mode == "k8s" and isinstance(mtls, dict):
+            if mtls.get("enabled") is False:
+                self.add(
+                    "DSEC-002",
+                    "CRITICAL",
+                    f"{loc}:spec.mtls.enabled",
+                    f"Configuration `{name}` explicitly disables mTLS (`enabled: false`)",
+                    "Disables SPIFFE workload certificates and sidecar-to-sidecar encryption across the cluster.",
+                    "Omit `spec.mtls` on app-level `Configuration` CRDs (mTLS is enabled cluster-wide by `daprsystem`).",
+                )
+            elif name != "daprsystem" and ("controlPlaneTrustDomain" not in mtls or "sentryAddress" not in mtls):
+                self.add(
+                    "DCRD-015",
+                    "CRITICAL",
+                    f"{loc}:spec.mtls",
+                    f"Kubernetes Configuration `{name}` sets `spec.mtls` without required `controlPlaneTrustDomain` and `sentryAddress`",
+                    "In Dapr's `configuration.yaml` CRD OpenAPI schema, `enabled`, `controlPlaneTrustDomain`, and `sentryAddress` are all `required` whenever `spec.mtls` is present (`kubectl apply` rejects partial blocks).",
+                    "Omit `spec.mtls` on app-level `Configuration` CRDs (cluster-wide `daprsystem` manages mTLS and defaults `enabled: true`), or specify all three required fields.",
+                )
+
+        acl = spec.get("accessControl")
+        if isinstance(acl, dict):
+            for idx, pol in enumerate(acl.get("policies") or []):
+                if not isinstance(pol, dict):
+                    continue
+                missing_acl = [f for f in ("appId", "trustDomain", "namespace") if not pol.get(f)]
+                if missing_acl:
+                    self.add(
+                        "DCRD-016",
+                        "CRITICAL",
+                        f"{loc}:spec.accessControl.policies[{idx}]",
+                        f"`accessControl.policies[{idx}]` in Configuration `{name}` omits `{', '.join(missing_acl)}`",
+                        "`ParseAccessControlSpec` in `daprd` (`pkg/acl/acl.go`) rejects policies missing `appId`, `trustDomain`, or `namespace` (policies do NOT inherit top-level `trustDomain`), crashing sidecar startup!",
+                        "Explicitly set `appId`, `trustDomain` (e.g. `\"public\"`), and `namespace` on every policy entry.",
+                    )
+
+        api_spec = spec.get("api")
+        if isinstance(api_spec, dict):
+            for list_key in ("allowed", "denied"):
+                for idx, rule in enumerate(api_spec.get(list_key) or []):
+                    if isinstance(rule, dict) and str(rule.get("protocol", "")).lower() not in {"http", "grpc"}:
+                        self.add(
+                            "DCRD-017",
+                            "WARNING",
+                            f"{loc}:spec.api.{list_key}[{idx}]",
+                            f"`spec.api.{list_key}[{idx}]` in Configuration `{name}` omits valid `protocol` (`http` or `grpc`)",
+                            "Without `protocol: http` or `protocol: grpc`, `GetRulesByProtocol` matches neither HTTP nor gRPC endpoints.",
+                            "Add `protocol: http` or `protocol: grpc` to every API allow/deny entry.",
+                        )
 
         tracing = spec.get("tracing")
-        if isinstance(tracing, dict) and str(tracing.get("samplingRate", "")) == "0":
-            self.add("DAG-OBS-002", "WARNING", f"{loc}:spec.tracing.samplingRate", f"Configuration `{name}` sets `samplingRate: \"0\"`", "All distributed traces are dropped.", "Use `\"1\"` in dev or `\"0.05\"`–`\"0.1\"` in production.")
+        if isinstance(tracing, dict):
+            if str(tracing.get("samplingRate", "")) == "0":
+                self.add("DAG-OBS-002", "WARNING", f"{loc}:spec.tracing.samplingRate", f"Configuration `{name}` sets `samplingRate: \"0\"`", "All distributed traces are dropped.", "Use `\"1\"` in dev or `\"0.05\"`-`\"0.1\"` in production.")
+            otel = tracing.get("otel")
+            if isinstance(otel, dict) and isinstance(otel.get("headers"), list):
+                ep = str(otel.get("endpointAddress", "")).lower()
+                self._check_name_value_pairs(otel.get("headers"), f"{loc}:spec.tracing.otel.headers", eff_mode, "localhost" in ep or "127.0.0.1" in ep)
 
         wf = spec.get("workflow")
         if isinstance(wf, dict):
-            if wf.get("activityDispatchMode") == "pull" and not wf.get("maxConcurrentActivityInvocations"):
+            if "activityDispatchMode" in wf:
+                has_act_cap = bool(wf.get("maxConcurrentActivityInvocations"))
                 self.add(
                     "DCRD-012",
-                    "CRITICAL",
+                    "CRITICAL" if (wf.get("activityDispatchMode") == "pull" and not has_act_cap) else "WARNING",
                     f"{loc}:spec.workflow.activityDispatchMode",
-                    "`activityDispatchMode: pull` requires `maxConcurrentActivityInvocations`",
-                    "Per `ConfigurationSpec.WorkflowSpec`, pull dispatch requires each replica to advertise a non-zero slot count via `maxConcurrentActivityInvocations`.",
-                    "Set `maxConcurrentActivityInvocations` (e.g. `50`).",
+                    f"Configuration `{name}` uses obsolete `spec.workflow.activityDispatchMode`",
+                    "Upstream `WorkflowSpec` (`pkg/apis/configuration/v1alpha1`) replaced `activityDispatchMode` with app-wide `spec.workflow.dispatchMode` (`hashed` | `pull`) and per-activity `spec.workflow.activityConcurrencyLimits[].dispatchMode`.",
+                    "Use `spec.workflow.dispatchMode: pull` (with both `maxConcurrentWorkflowInvocations` and `maxConcurrentActivityInvocations` > 0) or `activityConcurrencyLimits[].dispatchMode: pull` (with `maxConcurrentActivityInvocations` > 0).",
                 )
+            if wf.get("dispatchMode") == "pull":
+                wf_cap = wf.get("maxConcurrentWorkflowInvocations")
+                act_cap = wf.get("maxConcurrentActivityInvocations")
+                if not (isinstance(wf_cap, int) and wf_cap > 0 and isinstance(act_cap, int) and act_cap > 0):
+                    self.add(
+                        "DCRD-012",
+                        "CRITICAL",
+                        f"{loc}:spec.workflow.dispatchMode",
+                        f"`spec.workflow.dispatchMode: pull` in Configuration `{name}` requires BOTH `maxConcurrentWorkflowInvocations > 0` and `maxConcurrentActivityInvocations > 0`",
+                        "`validateWorkflowSpec()` in `daprd` rejects app-wide `dispatchMode: pull` unless both workflow and activity per-replica concurrency caps are positive integers.",
+                        "Set both `maxConcurrentWorkflowInvocations` and `maxConcurrentActivityInvocations` to positive integers.",
+                    )
+            for idx, item in enumerate(wf.get("activityConcurrencyLimits") or []):
+                if isinstance(item, dict) and item.get("dispatchMode") == "pull":
+                    act_cap = wf.get("maxConcurrentActivityInvocations")
+                    if not (isinstance(act_cap, int) and act_cap > 0):
+                        self.add(
+                            "DCRD-012",
+                            "CRITICAL",
+                            f"{loc}:spec.workflow.activityConcurrencyLimits[{idx}]",
+                            f"Per-activity `dispatchMode: pull` in Configuration `{name}` requires `maxConcurrentActivityInvocations > 0`",
+                            "`validateWorkflowSpec()` requires `maxConcurrentActivityInvocations > 0` whenever any activity uses pull dispatch.",
+                            "Set `spec.workflow.maxConcurrentActivityInvocations` to a positive integer.",
+                        )
 
         for pipe_key in ("httpPipeline", "appHttpPipeline"):
             pipe = spec.get(pipe_key)
@@ -656,20 +1042,79 @@ class DaprProjectValidator:
                         )
 
     def _validate_resiliency(self, name: str, spec: Dict[str, Any], loc: str, bucket: _ScopeBucket) -> None:
+        policies = spec.get("policies") if isinstance(spec.get("policies"), dict) else {}
+        defined_timeouts = set((policies.get("timeouts") or {}).keys()) if isinstance(policies.get("timeouts"), dict) else set()
+        defined_retries = (
+            set((policies.get("retries") or {}).keys()) | BUILTIN_RESILIENCY_RETRIES
+            if isinstance(policies.get("retries"), dict)
+            else set(BUILTIN_RESILIENCY_RETRIES)
+        )
+        defined_cbs = set((policies.get("circuitBreakers") or {}).keys()) if isinstance(policies.get("circuitBreakers"), dict) else set()
+
+        def _check_policy_refs(target_dict: Dict[str, Any], t_loc: str, is_component: bool = False) -> None:
+            t_val = target_dict.get("timeout")
+            r_val = target_dict.get("retry")
+            cb_val = target_dict.get("circuitBreaker")
+            if t_val and str(t_val) not in defined_timeouts:
+                self.add("DCRD-018", "CRITICAL", f"{t_loc}.timeout", f"Resiliency `{name}` references undefined timeout `{t_val}`", "Target references a policy missing from `spec.policies.timeouts`.", f"Define `{t_val}` under `spec.policies.timeouts`.")
+            if r_val and str(r_val) not in defined_retries:
+                self.add("DCRD-018", "CRITICAL", f"{t_loc}.retry", f"Resiliency `{name}` references undefined retry `{r_val}`", "Target references a policy missing from `spec.policies.retries`.", f"Define `{r_val}` under `spec.policies.retries`.")
+            if cb_val and str(cb_val) not in defined_cbs:
+                extra = " (causes an unchecked nil-pointer panic in `daprd` `pkg/resiliency`!)" if is_component else ""
+                self.add("DCRD-018", "CRITICAL", f"{t_loc}.circuitBreaker", f"Resiliency `{name}` references undefined circuitBreaker `{cb_val}`{extra}", "Target references a policy missing from `spec.policies.circuitBreakers`.", f"Define `{cb_val}` under `spec.policies.circuitBreakers`.")
+
         targets = spec.get("targets") if isinstance(spec.get("targets"), dict) else {}
+        apps = targets.get("apps") if isinstance(targets.get("apps"), dict) else {}
+        for app_name, app_cfg in apps.items():
+            if isinstance(app_cfg, dict):
+                _check_policy_refs(app_cfg, f"{loc}:spec.targets.apps.{app_name}")
+
+        actors = targets.get("actors") if isinstance(targets.get("actors"), dict) else {}
+        for actor_type, actor_cfg in actors.items():
+            if isinstance(actor_cfg, dict):
+                _check_policy_refs(actor_cfg, f"{loc}:spec.targets.actors.{actor_type}")
+                if actor_cfg.get("circuitBreaker") and str(actor_cfg.get("circuitBreakerScope", "")) not in {"type", "id", "both"}:
+                    self.add(
+                        "DCRD-018",
+                        "CRITICAL",
+                        f"{loc}:spec.targets.actors.{actor_type}.circuitBreakerScope",
+                        f"Resiliency `{name}` actor `{actor_type}` sets `circuitBreaker` without valid `circuitBreakerScope` (`type`, `id`, or `both`)",
+                        "`DecodeConfiguration` in `daprd` rejects actor circuit breakers missing `circuitBreakerScope` and drops the entire `Resiliency` CRD.",
+                        "Set `circuitBreakerScope: type` (or `id` / `both`).",
+                    )
+
         comps = targets.get("components") if isinstance(targets.get("components"), dict) else {}
         for comp_name, comp_cfg in comps.items():
-            if isinstance(comp_cfg, dict):
-                inbound = comp_cfg.get("inbound")
-                if isinstance(inbound, dict) and inbound.get("retry"):
-                    bucket.resiliency_inbound_retries.add(str(comp_name))
+            if not isinstance(comp_cfg, dict):
+                continue
+            if any(k in comp_cfg for k in ("timeout", "retry", "circuitBreaker")):
+                _check_policy_refs(comp_cfg, f"{loc}:spec.targets.components.{comp_name}", is_component=True)
+            for dir_key in ("inbound", "outbound"):
+                sub_cfg = comp_cfg.get(dir_key)
+                if isinstance(sub_cfg, dict):
+                    _check_policy_refs(sub_cfg, f"{loc}:spec.targets.components.{comp_name}.{dir_key}", is_component=True)
+                    if dir_key == "inbound" and sub_cfg.get("retry"):
+                        bucket.resiliency_inbound_retries.add(str(comp_name))
 
     def _validate_http_endpoint(self, name: str, spec: Dict[str, Any], loc: str, eff_mode: str) -> None:
         base_url = str(spec.get("baseUrl", ""))
         if not (base_url.startswith("http://") or base_url.startswith("https://")):
             self.add("DCRD-013", "CRITICAL", f"{loc}:spec.baseUrl", f"HTTPEndpoint `{name}` has invalid `baseUrl` (`{base_url}`)", "`baseUrl` is required and must start with `http://` or `https://`.", "Set a valid `http://` or `https://` URL.")
+        is_local_ep = "localhost" in base_url or "127.0.0.1" in base_url
         headers = spec.get("headers") if isinstance(spec.get("headers"), list) else []
-        self._check_name_value_pairs(headers, f"{loc}:spec.headers", eff_mode, "localhost" in base_url or "127.0.0.1" in base_url)
+        self._check_name_value_pairs(headers, f"{loc}:spec.headers", eff_mode, is_local_ep)
+        client_tls = spec.get("clientTLS")
+        if isinstance(client_tls, dict):
+            pk = client_tls.get("privateKey")
+            if isinstance(pk, dict) and pk.get("value") and not pk.get("secretKeyRef") and not (eff_mode == "local" and is_local_ep):
+                self.add(
+                    "DSEC-001",
+                    "CRITICAL",
+                    f"{loc}:spec.clientTLS.privateKey.value",
+                    f"Inline plaintext TLS private key on HTTPEndpoint `{name}`",
+                    "Private keys committed to manifests expose mTLS credentials.",
+                    "Reference `secretKeyRef` + root `auth.secretStore` instead of inline `value`.",
+                )
 
     def _validate_mcp_server(self, name: str, spec: Dict[str, Any], loc: str, eff_mode: str) -> None:
         endpoint = spec.get("endpoint")
@@ -694,8 +1139,20 @@ class DaprProjectValidator:
         stdio_cfg = endpoint.get("stdio")
         if isinstance(stdio_cfg, dict):
             self._check_name_value_pairs(stdio_cfg.get("env"), f"{loc}:spec.endpoint.stdio.env", eff_mode, True)
+        mw = spec.get("middleware")
+        if isinstance(mw, dict):
+            for idx, hook in enumerate(mw.get("beforeListTools") or []):
+                if isinstance(hook, dict) and "mutate" in hook:
+                    self.add(
+                        "DCRD-004",
+                        "CRITICAL",
+                        f"{loc}:spec.middleware.beforeListTools[{idx}].mutate",
+                        f"MCPServer `{name}` sets unsupported `mutate` on `beforeListTools`",
+                        "Per `MCPMiddlewareHook` (`pkg/apis/mcpserver/v1alpha1`), `mutate` is supported on `beforeCallTool`, `afterCallTool`, and `afterListTools`, not `beforeListTools`.",
+                        "Remove `mutate` from `beforeListTools` (or move mutation logic to `afterListTools`).",
+                    )
 
-    def _validate_workflow_access_policy(self, name: str, spec: Dict[str, Any], loc: str) -> None:
+    def _validate_workflow_access_policy(self, name: str, spec: Dict[str, Any], loc: str, bucket: _ScopeBucket) -> None:
         rules = spec.get("rules") or []
         for idx, rule in enumerate(rules):
             if not isinstance(rule, dict):
@@ -706,6 +1163,7 @@ class DaprProjectValidator:
                 self.add("DCRD-005", "CRITICAL", f"{loc}:spec.rules[{idx}]", f"WorkflowAccessPolicy `{name}` rule #{idx + 1} has neither `workflows` nor `activities`", "Violates CRD XValidation requiring at least one workflow or activity rule.", "Specify `workflows` and/or `activities`.")
             for wf_rule in wfs:
                 if isinstance(wf_rule, dict) and wf_rule.get("requires"):
+                    bucket.wap_requires_locs.append((name, f"{loc}:spec.rules[{idx}].workflows"))
                     ops = wf_rule.get("operations") or []
                     if ops != ["schedule"]:
                         self.add(
@@ -716,6 +1174,9 @@ class DaprProjectValidator:
                             "Violates CRD XValidation: `requires` inspects propagated history and is only valid when `operations` is `[\"schedule\"]`.",
                             "Split non-`schedule` operations (`get`, `terminate`, etc.) into a separate rule without `requires`.",
                         )
+            for act_rule in acts:
+                if isinstance(act_rule, dict) and act_rule.get("requires"):
+                    bucket.wap_requires_locs.append((name, f"{loc}:spec.rules[{idx}].activities"))
 
     def _validate_k8s_workload(self, doc: Dict[str, Any], kind: str, loc: str, skey: str) -> None:
         bucket = self._bucket(skey)
@@ -730,70 +1191,220 @@ class DaprProjectValidator:
         if str(annotations.get("dapr.io/enabled", "false")).lower() != "true":
             return
 
+        # 1. Flag unknown/misplaced `dapr.io/*` pod annotations (`DK8S-010`)
+        for ann_key in annotations:
+            if ann_key.startswith("dapr.io/") and ann_key not in CANONICAL_POD_ANNOTATIONS:
+                hint = (
+                    "`dapr.io/component-container` belongs on `kind: Component` metadata, not a Pod."
+                    if ann_key == "dapr.io/component-container"
+                    else (
+                        "No `dapr.io/grpc-max-request-size` annotation exists; use `dapr.io/max-body-size` on the Pod plus SDK gRPC message limits in app code."
+                        if ann_key == "dapr.io/grpc-max-request-size"
+                        else "Check `pkg/injector/annotations` for the exact `dapr.io/*` annotation name."
+                    )
+                )
+                self.add(
+                    "DK8S-010",
+                    "WARNING",
+                    f"{loc}:annotations.{ann_key}",
+                    f"Unrecognized Dapr pod annotation `{ann_key}` (ignored by `dapr-sidecar-injector`)",
+                    "`dapr-sidecar-injector` silently ignores unknown `dapr.io/*` pod annotations.",
+                    hint,
+                )
+
+        # 2. Strict `dapr.io/app-id` validation (`DK8S-001` - max 58 chars RFC 1123)
         app_id = str(annotations.get("dapr.io/app-id", "")).strip()
         if not app_id:
             self.add("DK8S-001", "CRITICAL", f"{loc}:annotations", f"Dapr-enabled {kind} is missing `dapr.io/app-id`", "Every Dapr workload needs a stable, explicit `dapr.io/app-id`.", "Add `dapr.io/app-id: \"<service-name>\"`.")
         else:
             bucket.declared_app_ids.add(app_id)
-            if not APP_ID_RE.match(app_id):
-                self.add("DK8S-001", "WARNING", f"{loc}:annotations.dapr.io/app-id", f"`dapr.io/app-id` `{app_id}` is not lowercase kebab-case", "Mixed case or underscores cause DNS/service-invocation surprises.", "Use lowercase letters, digits, and hyphens.")
+            if "{{" not in app_id:
+                if not APP_ID_RE.match(app_id) or len(app_id) > 58:
+                    self.add(
+                        "DK8S-001",
+                        "CRITICAL",
+                        f"{loc}:annotations.dapr.io/app-id",
+                        f"Invalid `dapr.io/app-id` `{app_id}` (must be lowercase RFC 1123 label <= 58 chars)",
+                        "`dapr-sidecar-injector` (`pkg/validation`) rejects non-RFC1123 IDs or `len(app-id) > 58` (`<app-id>-dapr` Service label must fit within 63 chars).",
+                        "Use lowercase letters, digits, and hyphens with length <= 58 characters.",
+                    )
+
+        # 3. `app-port` & port collision checks (`DK8S-002`)
+        grpc_port_val = 50001
+        if annotations.get("dapr.io/grpc-port") not in (None, ""):
+            try:
+                grpc_port_val = int(str(annotations.get("dapr.io/grpc-port")))
+            except ValueError:
+                self.add("DK8S-011", "CRITICAL", f"{loc}:annotations.dapr.io/grpc-port", f"Invalid `dapr.io/grpc-port` `{annotations.get('dapr.io/grpc-port')}`", "Must be a valid integer port.", "Use a valid integer port (default `50001`).")
 
         app_port = annotations.get("dapr.io/app-port")
-        if app_port is not None and str(app_port) != "":
+        if app_port is not None and str(app_port) != "" and "{{" not in str(app_port):
             try:
                 p = int(str(app_port))
                 if not (1 <= p <= 65535):
                     raise ValueError
+                if p in {3500, grpc_port_val}:
+                    self.add(
+                        "DK8S-002",
+                        "CRITICAL",
+                        f"{loc}:annotations.dapr.io/app-port",
+                        f"`dapr.io/app-port` (`{p}`) collides with `daprd` sidecar port (`3500` HTTP / `{grpc_port_val}` gRPC)",
+                        "`daprd` refuses to start when `app-port` equals the sidecar HTTP or gRPC API port.",
+                        "Use a distinct application port (e.g. `8080` or `8000`).",
+                    )
             except ValueError:
                 self.add("DK8S-002", "CRITICAL", f"{loc}:annotations.dapr.io/app-port", f"Invalid `dapr.io/app-port` `{app_port}`", "Port must be an integer in 1..65535.", "Set a valid numeric container port.")
-        else:
+        elif app_port is None or str(app_port) == "":
             self.add("DK8S-002", "SUGGESTION", f"{loc}:annotations", f"Dapr-enabled {kind} `{app_id or '<unnamed>'}` omits `dapr.io/app-port`", "Valid for outbound-only or streaming subscribers, but required if `daprd` delivers HTTP/gRPC callbacks (Service Invocation, Pub/Sub, Jobs, Actors).", "Confirm no inbound Dapr callbacks are used, or add `dapr.io/app-port`.")
 
-        missing_res = [a for a in SIDECAR_RESOURCE_ANNOTATIONS if a not in annotations]
-        if missing_res:
+        # 4. Type/unit & enum startup traps (`DK8S-011`)
+        for int_ann in INT_ONLY_POD_ANNOTATIONS:
+            raw_v = annotations.get(int_ann)
+            if raw_v not in (None, "") and "{{" not in str(raw_v):
+                try:
+                    int(str(raw_v).strip())
+                except ValueError:
+                    self.add(
+                        "DK8S-011",
+                        "WARNING",
+                        f"{loc}:annotations.{int_ann}",
+                        f"`{int_ann}: \"{raw_v}\"` includes a non-integer unit suffix and is silently ignored!",
+                        "`dapr-sidecar-injector` parses this annotation with `strconv.ParseInt` and drops values like `\"10s\"` or `\"500ms\"`.",
+                        f"Set `{int_ann}` to a bare integer string without units.",
+                    )
+
+        for dur_ann in DURATION_POD_ANNOTATIONS:
+            raw_v = annotations.get(dur_ann)
+            if raw_v not in (None, "") and "{{" not in str(raw_v):
+                s_v = str(raw_v).strip()
+                if s_v != "0" and not GO_DURATION_RE.match(s_v):
+                    self.add(
+                        "DK8S-011",
+                        "CRITICAL",
+                        f"{loc}:annotations.{dur_ann}",
+                        f"`{dur_ann}: \"{raw_v}\"` is not a valid Go duration string",
+                        "`daprd` parses this flag with `time.ParseDuration` and fails startup on bare integers without units.",
+                        f"Include an explicit duration unit (`ms`, `s`, `m`), e.g. `\"20s\"`.",
+                    )
+
+        if annotations.get("dapr.io/app-health-probe-interval") and annotations.get("dapr.io/app-health-probe-timeout"):
+            try:
+                iv_s = int(str(annotations["dapr.io/app-health-probe-interval"]).strip())
+                to_ms = int(str(annotations["dapr.io/app-health-probe-timeout"]).strip())
+                if to_ms > iv_s * 1000:
+                    self.add(
+                        "DK8S-011",
+                        "CRITICAL",
+                        f"{loc}:annotations.dapr.io/app-health-probe-timeout",
+                        f"`app-health-probe-timeout` (`{to_ms}` ms) exceeds `app-health-probe-interval` (`{iv_s}` s = `{iv_s * 1000}` ms)",
+                        "`daprd` (`pkg/runtime/config.go`) refuses to start when probe timeout exceeds probe interval.",
+                        "Keep `app-health-probe-timeout` (milliseconds) <= `app-health-probe-interval` (seconds) * 1000.",
+                    )
+            except ValueError:
+                pass
+
+        for res_ann in SIDECAR_RESOURCE_ANNOTATIONS:
+            if res_ann in annotations and not _is_valid_k8s_quantity(annotations[res_ann], is_memory="memory" in res_ann):
+                self.add(
+                    "DK8S-011",
+                    "CRITICAL",
+                    f"{loc}:annotations.{res_ann}",
+                    f"Invalid Kubernetes quantity `{annotations[res_ann]}` on `{res_ann}`",
+                    "In `dapr-sidecar-injector` (`getResourceRequirements`), if ANY of the 4 sidecar resource annotations fails `ParseQuantity`, ALL FOUR sidecar resource requests/limits are discarded!",
+                    "Use a valid Kubernetes quantity (e.g. `\"100m\"` for CPU, `\"256Mi\"` for memory).",
+                )
+
+        if "dapr.io/app-protocol" in annotations:
+            proto = str(annotations["dapr.io/app-protocol"]).strip().lower()
+            if proto and "{{" not in proto and proto not in {"http", "https", "grpc", "grpcs", "h2c"}:
+                self.add("DK8S-011", "CRITICAL", f"{loc}:annotations.dapr.io/app-protocol", f"Invalid `dapr.io/app-protocol` `{proto}`", "`daprd` supports only `http`, `https`, `grpc`, `grpcs`, or `h2c`.", "Set a supported `dapr.io/app-protocol`.")
+
+        if "dapr.io/workload-key-algorithm" in annotations:
+            algo = str(annotations["dapr.io/workload-key-algorithm"]).strip().lower()
+            if algo and "{{" not in algo and algo not in {"ed25519", "ecdsa"}:
+                self.add("DK8S-011", "CRITICAL", f"{loc}:annotations.dapr.io/workload-key-algorithm", f"Invalid `dapr.io/workload-key-algorithm` `{algo}`", "`daprd` crashes unless algorithm is `ed25519` (default) or `ecdsa` (required for AWS IAM Roles Anywhere).", "Use `\"ed25519\"` or `\"ecdsa\"`.")
+
+        if "dapr.io/disable-init-endpoints" in annotations:
+            raw_ep = str(annotations["dapr.io/disable-init-endpoints"]).strip()
+            if raw_ep and "{{" not in raw_ep:
+                bad_eps = [e.strip() for e in raw_ep.split(",") if e.strip() and e.strip() not in {"subscribe", "config"}]
+                if bad_eps:
+                    self.add("DK8S-011", "CRITICAL", f"{loc}:annotations.dapr.io/disable-init-endpoints", f"Invalid `dapr.io/disable-init-endpoints` value(s): `{', '.join(bad_eps)}`", "`daprd` crashes on any value other than `subscribe` and `config`.", "Only pass `\"subscribe\"`, `\"config\"`, or `\"subscribe,config\"`.")
+
+        # 5. Sidecar resource requests & limits (`DK8S-003`)
+        missing_req = [a for a in SIDECAR_REQUEST_ANNOTATIONS if a not in annotations]
+        if missing_req:
             self.add(
                 "DK8S-003",
                 "WARNING",
                 f"{loc}:annotations",
-                f"Missing sidecar resource annotations: {', '.join(missing_res)}",
-                "With no memory/CPU request in a Burstable pod, `daprd` gets the highest OOM score under node pressure (and GKE Autopilot rejects unbounded sidecars).",
-                "Size `dapr.io/sidecar-cpu-request` and `sidecar-memory-request` from measured working set (`kubectl top pod --containers`), and set `sidecar-memory-limit` >= max(2x working set, 4x `max-body-size` / `http-max-request-size`).",
+                f"Missing sidecar resource request annotations: {', '.join(missing_req)}",
+                "With no memory or CPU request in a Burstable pod, `daprd` gets the highest OOM score and minimum CPU share under node pressure (and GKE Autopilot rejects unbounded sidecars). Do NOT copy arbitrary tight memory limits (like `256Mi`) onto large-body workloads without measuring working set first.",
+                "Measure real sidecar usage (`kubectl top pod --containers`), set `dapr.io/sidecar-cpu-request` + `sidecar-memory-request` from measured working set, and if setting `sidecar-memory-limit`, size it to `measured working set + >=3x-4x max-body-size` (omit `sidecar-cpu-limit` unless required by cluster policy to avoid CFS gRPC throttling).",
             )
-
-        # Flag deprecated http-max-request-size annotation in favor of unified max-body-size (DK8S-008)
-        if "dapr.io/http-max-request-size" in annotations:
-            old_val = annotations.get("dapr.io/http-max-request-size")
+        elif "dapr.io/sidecar-memory-limit" not in annotations:
             self.add(
-                "DK8S-008",
+                "DK8S-003",
                 "SUGGESTION",
-                f"{loc}:annotations.dapr.io/http-max-request-size",
-                f"Deprecated `dapr.io/http-max-request-size: \"{old_val}\"` used (prefer `dapr.io/max-body-size`)",
-                "`dapr.io/max-body-size` (e.g. `\"64Mi\"`) supersedes `http-max-request-size` and applies consistently across HTTP, gRPC, Actors, and Bindings.",
-                f"Remove `dapr.io/http-max-request-size` and use `dapr.io/max-body-size: \"{old_val}Mi\"` (plus SDK gRPC max message size if >4Mi).",
+                f"{loc}:annotations",
+                f"Workload `{app_id or '<unnamed>'}` sets sidecar requests without `dapr.io/sidecar-memory-limit`",
+                "Requests protect OOM priority; if your cluster enforces memory limits, size `sidecar-memory-limit` from measured working set plus payload buffering headroom.",
+                "If adding `dapr.io/sidecar-memory-limit`, set it to `measured working set + >=3x-4x max-body-size` (never a blind `128Mi`/`256Mi` cap).",
             )
 
-        # Check sidecar-memory-limit against max-body-size / http-max-request-size (DK8S-007)
+        # 6. Deprecated pod annotations (`DK8S-008`)
+        deprecated_map = (
+            ("dapr.io/http-max-request-size", "Use `dapr.io/max-body-size: \"<N>Mi\"` (covers HTTP, gRPC, Actors, Pluggable Components, and Workflows; also raise SDK gRPC message limits if >4Mi)."),
+            ("dapr.io/http-read-buffer-size", "Use `dapr.io/read-buffer-size: \"<N>Ki\"`."),
+            ("dapr.io/app-ssl", "Use `dapr.io/app-protocol: \"https\"` or `\"grpcs\"`."),
+            ("dapr.io/sentry-request-jwt-audiences", "Remove it; Dapr components now mint JWT SVIDs per audience on demand."),
+        )
+        for dep_ann, dep_fix in deprecated_map:
+            if dep_ann in annotations:
+                self.add(
+                    "DK8S-008",
+                    "SUGGESTION",
+                    f"{loc}:annotations.{dep_ann}",
+                    f"Deprecated pod annotation `{dep_ann}` used",
+                    f"`{dep_ann}` is marked deprecated in upstream `daprd` / `dapr-sidecar-injector`.",
+                    dep_fix,
+                )
+
+        # 7. Sidecar memory limit vs max-body-size + baseline working set (`DK8S-007`)
         mem_limit_raw = annotations.get("dapr.io/sidecar-memory-limit")
         mem_limit_bytes = _parse_bytes(mem_limit_raw)
         body_candidates = [
             _parse_bytes(annotations.get("dapr.io/max-body-size")),
             _parse_bytes(annotations.get("dapr.io/http-max-request-size"), default_unit_mib=True),
-            _parse_bytes(annotations.get("dapr.io/grpc-max-request-size"), default_unit_mib=True),
         ]
         max_body_bytes = max((b for b in body_candidates if b is not None), default=None)
-        if mem_limit_bytes is not None and max_body_bytes is not None and mem_limit_bytes < 4 * max_body_bytes:
-            min_rec_mib = max(256, int((4 * max_body_bytes) / (1024**2)) + 128)
-            self.add(
-                "DK8S-007",
-                "WARNING",
-                f"{loc}:annotations.dapr.io/sidecar-memory-limit",
-                f"`dapr.io/sidecar-memory-limit` (`{mem_limit_raw}`) is undersized for configured max request/body size ({int(max_body_bytes / (1024**2))}Mi)",
-                "`daprd` buffers inbound/outbound payloads plus JSON/protobuf serialization in Go heap; a limit below ~4x max body size risks OOMKilling `daprd` under concurrent large requests!",
-                f"Increase `dapr.io/sidecar-memory-limit` to at least `{min_rec_mib}Mi` (measured working set + >= 4x max body cap).",
-            )
+        baseline_bytes = 128 * (1024**2)
+        if mem_limit_bytes is not None and max_body_bytes is not None:
+            min_safe_bytes = (4 * max_body_bytes) + baseline_bytes
+            if mem_limit_bytes < min_safe_bytes:
+                min_rec_mib = max(256, int(min_safe_bytes / (1024**2)))
+                sev = "CRITICAL" if mem_limit_bytes <= (2 * max_body_bytes + baseline_bytes) else "WARNING"
+                self.add(
+                    "DK8S-007",
+                    sev,
+                    f"{loc}:annotations.dapr.io/sidecar-memory-limit",
+                    f"`dapr.io/sidecar-memory-limit` (`{mem_limit_raw}`) is undersized for `{int(max_body_bytes / (1024**2))}Mi` max body size plus `daprd` working set",
+                    "`daprd` holds its Go runtime/actor/workflow working set PLUS inbound/outbound payload buffers and JSON/protobuf marshal copies (so e.g. a `256Mi` limit with `64Mi` payloads OOMKills `daprd` under real load).",
+                    f"Measure production working set (`kubectl top pod --containers`) and set `dapr.io/sidecar-memory-limit` to `measured working set + >=3x-4x max-body-size` (at least `{min_rec_mib}Mi`, e.g. `>=512Mi` for `64Mi` bodies).",
+                )
 
+        # 8. Graceful shutdown & batch Job native sidecar (`DK8S-004`, `DK8S-012`)
         if kind == "Deployment" and "dapr.io/block-shutdown-duration" not in annotations and "dapr.io/graceful-shutdown-seconds" not in annotations:
-            self.add("DK8S-004", "SUGGESTION", f"{loc}:annotations", f"Deployment `{app_id or '<unnamed>'}` omits `dapr.io/block-shutdown-duration`", "Rolling restarts can drop in-flight pub/sub or workflow callbacks.", "Add `dapr.io/block-shutdown-duration: \"20s\"` and `dapr.io/graceful-shutdown-seconds: \"10\"`.")
+            self.add("DK8S-004", "SUGGESTION", f"{loc}:annotations", f"Deployment `{app_id or '<unnamed>'}` omits `dapr.io/block-shutdown-duration`", "Rolling restarts can drop in-flight pub/sub or workflow callbacks.", "Add `dapr.io/block-shutdown-duration: \"20s\"` and `dapr.io/graceful-shutdown-seconds: \"10\"` (note: bare integer for `graceful-shutdown-seconds`, duration string for `block-shutdown-duration`).")
+        if kind in {"Job", "CronJob"} and str(annotations.get("dapr.io/enable-native-sidecar", "false")).lower() != "true":
+            self.add(
+                "DK8S-012",
+                "SUGGESTION",
+                f"{loc}:annotations",
+                f"{kind} `{app_id or '<unnamed>'}` omits `dapr.io/enable-native-sidecar: \"true\"`",
+                "Classic sidecar containers keep `Job` pods `Running` indefinitely after batch completion unless the app calls `POST /v1.0/shutdown`.",
+                "On Dapr 1.18+ / Kubernetes 1.29+, add `dapr.io/enable-native-sidecar: \"true\"` so `daprd` injects as a KEP-753 native `initContainer` (`restartPolicy: Always`) and terminates automatically.",
+            )
 
     def _validate_dapr_yaml(self, doc: Dict[str, Any], loc: str, base_dir: Path) -> None:
         apps = doc.get("apps")
@@ -810,6 +1421,15 @@ class DaprProjectValidator:
             if not isinstance(app, dict):
                 continue
             app_id = str(app.get("appID", "")).strip()
+            if "." in app_id:
+                self.add(
+                    "DK8S-001",
+                    "CRITICAL",
+                    f"{loc}:apps[{idx}].appID",
+                    f"`dapr.yaml` `appID` `{app_id}` contains `.` (rejected by `ValidateSelfHostedAppID`)",
+                    "`daprd` rejects self-hosted `appID` values containing dots.",
+                    "Replace `.` with `-` in `appID`.",
+                )
             res_path = app.get("resourcesPath") or common.get("resourcesPath")
             if isinstance(res_path, str):
                 resolved = (base_dir / res_path).resolve()
@@ -869,6 +1489,17 @@ class DaprProjectValidator:
                 if pubsub_name not in bucket.resiliency_inbound_retries:
                     self.add("DPS-CFG-003", "WARNING", loc, f"Subscription `{sub_name}` sets `deadLetterTopic` on `{pubsub_name}` with no inbound `Resiliency` retry policy in scope", "A single transient error will dead-letter messages immediately without retrying.", f"Add a `kind: Resiliency` policy targeting `components.{pubsub_name}.inbound.retry`.")
 
+            if bucket.wap_requires_locs and bucket.has_configuration and not bucket.workflow_history_signing_enabled:
+                wap_name, wap_loc = bucket.wap_requires_locs[0]
+                self.add(
+                    "DCRD-019",
+                    "WARNING",
+                    wap_loc,
+                    f"WorkflowAccessPolicy `{wap_name}` uses `requires:` while no `Configuration` in scope enables `WorkflowHistorySigning`",
+                    "`WorkflowHistorySigning` is disabled by default (`pkg/acl/workflow/policy.go`); when disabled, `Evaluate()` fails closed and denies 100% of `requires:` rules.",
+                    "Enable `features: [{ name: WorkflowHistorySigning, enabled: true }]` in your `Configuration` CRD (requires mTLS).",
+                )
+
             if bucket.declared_app_ids:
                 for kind, name, scopes, loc in bucket.scoped_resources:
                     if not any(s in bucket.declared_app_ids for s in scopes):
@@ -915,7 +1546,7 @@ def run_self_test() -> int:
     with tempfile.TemporaryDirectory() as tmp:
         tmp_path = Path(tmp)
 
-        # 1. Valid K8s Component + local secretstores.local.file (`secretsFile`) + Deployment + Resiliency + Subscription
+        # 1. Valid K8s Component + Deployment + Resiliency + Subscription + Configuration + MCPServer
         (tmp_path / "good.yaml").write_text(
             """
 apiVersion: dapr.io/v1alpha1
@@ -999,6 +1630,10 @@ spec:
     samplingRate: "0.1"
   metrics:
     enabled: true
+  workflow:
+    dispatchMode: pull
+    maxConcurrentWorkflowInvocations: 20
+    maxConcurrentActivityInvocations: 50
 ---
 apiVersion: dapr.io/v1alpha1
 kind: MCPServer
@@ -1030,6 +1665,7 @@ spec:
         dapr.io/sidecar-cpu-limit: "1000m"
         dapr.io/sidecar-memory-limit: "512Mi"
         dapr.io/block-shutdown-duration: "20s"
+        dapr.io/graceful-shutdown-seconds: "10"
 """,
             encoding="utf-8",
         )
@@ -1037,7 +1673,7 @@ spec:
         assert v_good.validate_paths([tmp_path / "good.yaml"]), f"Expected good.yaml to pass, got: {v_good.findings}"
         assert len(v_good.findings) == 0, f"Expected 0 findings on good.yaml, got: {v_good.findings}"
 
-        # 2. Separate local folders with `secretsFile` + `actorStateStore` must NOT false-positive on DSEC-001 or DAG-MEM-009
+        # 2. Separate local folders with `secretsFile` + `actorStateStore` must NOT false-positive
         dir_a = tmp_path / "local"
         dir_b = tmp_path / "infra_dev"
         dir_a.mkdir()
@@ -1081,7 +1717,55 @@ spec:
         assert v_multi.validate_paths([dir_a, dir_b]), f"Expected multi-folder scan to pass, got {v_multi.findings}"
         assert len(v_multi.findings) == 0, f"Expected 0 findings across separate local folders, got {v_multi.findings}"
 
-        # 3. Broken manifest testing spec.scopes, inline secret, hallucinated auth, MCPServer 2 transports, OPA allow=true, DK8S-007 tight memory limit
+        # 2b. Helm chart with dead `values.yaml` Dapr block + undersized 256Mi limit vs umbrella subchart exemption
+        app_chart = tmp_path / "app-chart"
+        (app_chart / "templates").mkdir(parents=True)
+        (app_chart / "Chart.yaml").write_text("apiVersion: v2\nname: my-service\nversion: 0.1.0\n", encoding="utf-8")
+        (app_chart / "values.yaml").write_text(
+            """
+dapr:
+  enabled: true
+  appId: my-service
+  maxBodySize: 64Mi
+  memoryLimit: 256Mi
+""",
+            encoding="utf-8",
+        )
+        (app_chart / "templates" / "deployment.yaml").write_text(
+            """
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: my-service
+spec:
+  template:
+    metadata:
+      annotations:
+        dapr.io/enabled: {{ .Values.dapr.enabled | quote }}
+        dapr.io/app-id: {{ .Values.dapr.appId | quote }}
+        dapr.io/sidecar-cpu-request: "100m"
+        dapr.io/sidecar-memory-request: "256Mi"
+""",
+            encoding="utf-8",
+        )
+        v_helm = DaprProjectValidator(mode="k8s")
+        v_helm.validate_paths([app_chart])
+        helm_codes = {f.code for f in v_helm.findings}
+        assert "DHELM-001" in helm_codes and "DK8S-007" in helm_codes, f"Expected DHELM-001 and DK8S-007 on app-chart, got {v_helm.findings}"
+
+        # Umbrella chart with `dapr` dependency in Chart.yaml must NOT false-positive on DHELM-001
+        umbrella = tmp_path / "umbrella-chart"
+        (umbrella / "templates").mkdir(parents=True)
+        (umbrella / "Chart.yaml").write_text(
+            "apiVersion: v2\nname: platform\nversion: 0.1.0\ndependencies:\n  - name: dapr\n    version: 1.19.0\n",
+            encoding="utf-8",
+        )
+        (umbrella / "values.yaml").write_text("dapr:\n  global:\n    ha:\n      enabled: true\n", encoding="utf-8")
+        (umbrella / "templates" / "notes.yaml").write_text("# empty\n", encoding="utf-8")
+        v_umb = DaprProjectValidator(mode="k8s")
+        assert v_umb.validate_paths([umbrella]) and len(v_umb.findings) == 0, f"Umbrella chart false positive: {v_umb.findings}"
+
+        # 3. Broken manifest testing CRD OpenAPI/runtime panics, annotation units, and memory sizing
         (tmp_path / "bad.yaml").write_text(
             """
 apiVersion: dapr.io/v1alpha1
@@ -1110,7 +1794,30 @@ spec:
     http:
       signingKey: "123"
   mtls:
-    enabled: false
+    enabled: true
+  accessControl:
+    trustDomain: "public"
+    policies:
+      - appId: caller-app
+        defaultAction: allow
+  workflow:
+    dispatchMode: pull
+    maxConcurrentActivityInvocations: 20
+---
+apiVersion: dapr.io/v1alpha1
+kind: Resiliency
+metadata:
+  name: bad-res
+  namespace: orders
+spec:
+  policies: {}
+  targets:
+    components:
+      pubsub:
+        outbound:
+          circuitBreaker: missingCB
+scopes:
+  - orders-api
 ---
 apiVersion: dapr.io/v1alpha1
 kind: MCPServer
@@ -1153,10 +1860,13 @@ spec:
         dapr.io/app-id: "orders-api"
         dapr.io/app-port: "8080"
         dapr.io/max-body-size: "64Mi"
+        dapr.io/grpc-max-request-size: "64"
+        dapr.io/graceful-shutdown-seconds: "10s"
+        dapr.io/block-shutdown-duration: "20"
         dapr.io/sidecar-cpu-request: "100m"
         dapr.io/sidecar-memory-request: "128Mi"
         dapr.io/sidecar-cpu-limit: "300m"
-        dapr.io/sidecar-memory-limit: "192Mi"
+        dapr.io/sidecar-memory-limit: "256Mi"
 """,
             encoding="utf-8",
         )
@@ -1164,17 +1874,32 @@ spec:
         passed_bad = v_bad.validate_paths([tmp_path / "bad.yaml"])
         codes = {f.code for f in v_bad.findings}
         assert not passed_bad, "Expected bad.yaml to fail"
-        for expected_code in ("DCRD-001", "DSEC-001", "DAG-MEM-008", "DCRD-003", "DSEC-002", "DCRD-004", "DMW-002", "DK8S-007"):
+        for expected_code in (
+            "DCRD-001",
+            "DSEC-001",
+            "DAG-MEM-008",
+            "DCRD-003",
+            "DCRD-012",
+            "DCRD-015",
+            "DCRD-016",
+            "DCRD-018",
+            "DCRD-004",
+            "DMW-002",
+            "DK8S-007",
+            "DK8S-010",
+            "DK8S-011",
+        ):
             assert expected_code in codes, f"Missing expected rule {expected_code}, got {codes}"
 
-    print("PASS  validate_dapr.py self-test (CRD, K8s, maxBodySize, Helm, secretsFile, and scoped cross-resource assertions succeeded)")
+    print("PASS  validate_dapr.py self-test (CRD OpenAPI/runtime checks, 65 pod annotations, Helm values wiring, and memory sizing succeeded)")
     return 0
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Validate Dapr CRDs, K8s workloads, Helm output, dapr.yaml, and ACA components.")
+    parser = argparse.ArgumentParser(description="Validate Dapr CRDs, K8s workloads, Helm charts, dapr.yaml, and ACA components.")
     parser.add_argument("paths", nargs="*", help="Files or directories to validate (or `-` for stdin, e.g. `helm template ./chart | validate_dapr.py -`)")
     parser.add_argument("--mode", choices=["auto", "k8s", "local", "aca"], default="auto", help="Validation profile")
+    parser.add_argument("--exclude", action="append", default=[], help="Directory name or glob pattern to exclude (repeatable)")
     parser.add_argument("--json", action="store_true", help="Emit JSON report")
     parser.add_argument("--self-test", action="store_true", help="Run built-in validator unit test suite")
     args = parser.parse_args()
@@ -1186,7 +1911,7 @@ def main() -> int:
         parser.print_help()
         return 1
 
-    validator = DaprProjectValidator(mode=args.mode)
+    validator = DaprProjectValidator(mode=args.mode, excludes=args.exclude)
     passed = validator.validate_paths([Path(p) for p in args.paths])
     print_report(passed, validator.findings, args.paths, as_json=args.json)
     return 0 if passed else 1

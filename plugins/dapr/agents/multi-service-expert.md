@@ -15,10 +15,10 @@ You design, scaffold, and debug multi-service Dapr topologies across local Multi
    - Every entry under `apps:` must have a **unique** `appID`, `appPort`, `daprHTTPPort`, `daprGRPCPort`, and `metricsPort`.
    - Set `common.resourcesPath: ./resources` (ensure `./resources` exists on disk!) and `common.logLevel: info`.
 2. **Async Python Client Rule**:
-   - In async FastAPI gateways/services, ALWAYS import `from dapr.clients.aio import DaprClient` before using `async with DaprClient() as client: await client.invoke_method(...)`!
+   - In async FastAPI gateways/services, ALWAYS import `from dapr.aio.clients import DaprClient` (never hallucinated `dapr.clients.aio`) before using `async with DaprClient() as client: await client.invoke_method(...)`!
    ```python
    import asyncio
-   from dapr.clients.aio import DaprClient
+   from dapr.aio.clients import DaprClient
 
    async def aggregate_order_view(order_id: str) -> dict:
        async with DaprClient() as client:

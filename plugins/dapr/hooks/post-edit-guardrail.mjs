@@ -97,6 +97,7 @@ function main() {
   const isDaprManifest =
     isYamlOrJson &&
     (base === 'dapr.yaml' ||
+      (base === 'values.yaml' && content.includes('dapr')) ||
       content.includes('dapr.io/') ||
       content.includes('componentType:') ||
       content.includes('"componentType"'));
@@ -109,6 +110,13 @@ function main() {
     isCodeOrDeps &&
     (content.includes('dapr') ||
       content.includes('Dapr') ||
+      content.includes('durabletask') ||
+      content.includes('OrchestrationContext') ||
+      content.includes('call_activity') ||
+      content.includes('call_child_workflow') ||
+      content.includes('wait_for_external_event') ||
+      content.includes('create_timer') ||
+      content.includes('DurableAgent') ||
       content.includes('diagrid') ||
       content.includes('Diagrid') ||
       content.includes('Workflow'));

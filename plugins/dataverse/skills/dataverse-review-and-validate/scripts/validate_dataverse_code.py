@@ -72,7 +72,7 @@ SINGULAR_WEBAPI_RE = re.compile(
 )
 SELECT_STAR_SQL_RE = re.compile(r"\bSELECT\s+(?:TOP\s+\d+\s+)?\*\s+FROM\s+[a-zA-Z0-9_]+", re.IGNORECASE)
 CS_COLUMNSET_TRUE_RE = re.compile(r"\bnew\s+ColumnSet\s*\(\s*true\s*\)|\bAllColumns\s*=\s*true\b")
-CS_IPLUGIN_CLASS_RE = re.compile(r"class\s+([A-Za-z0-9_]+)\s*:\s*[^{]*\bIPlugin\b")
+CS_IPLUGIN_CLASS_RE = re.compile(r"class\s+([A-Za-z0-9_]+)\s*:\s*[^{]*\b(?:IPlugin|PluginBase)\b")
 CS_FIELD_DECL_RE = re.compile(
     r"^\s*(?:private|protected|public|internal)\s+(?!const\b|static\s+readonly\b|readonly\b|class\b|interface\b|enum\b|struct\b|void\b)[A-Za-z0-9_<>,.?\[\]]+\s+([A-Za-z0-9_]+)\s*(?:=|;)"
 )

@@ -1,4 +1,4 @@
-# Workflow Versioning, Scaling & Production Configuration (Dapr 1.18–1.19)
+# Workflow Versioning, Scaling & Production Configuration (Dapr 1.17-1.19+)
 
 ## 1. Evolving Live Workflows Without Replay Failures
 
@@ -29,7 +29,7 @@ def order_workflow(ctx: wf.DaprWorkflowContext, order: dict):
 ### Strategy B: Named Workflow Versioning (.NET, Python, Go)
 Pins running instances to the version they started on while routing new starts to `is_latest=True`:
 - **Python**: `@wfr.versioned_workflow(name="order_workflow", is_latest=False)` (keep v1 registered!) and `@wfr.versioned_workflow(name="order_workflow", is_latest=True)` (v2).
-- **.NET**: `builder.Services.AddDaprWorkflowVersioning();`
+- **.NET**: `using Dapr.Workflow.Versioning;` + `builder.Services.AddDaprWorkflowVersioning();`
 - **Go**: `r.AddVersionedWorkflowN("OrderWorkflow", "OrderWorkflow_v1", false, OrderV1)` and `r.AddVersionedWorkflowN("OrderWorkflow", "OrderWorkflow_v2", true, OrderV2)`.
 - **Java**: Uses Blue/Green drain or new workflow type name (`OrderWorkflowV2`) since Java SDK 1.19 has neither patching nor named versioning.
 
@@ -56,15 +56,19 @@ spec:
     # Cluster-wide caps enforced by dapr-scheduler (Dapr 1.18+)
     globalMaxConcurrentWorkflowInvocations: 500
     globalMaxConcurrentActivityInvocations: 250
-    # "pull" distributes heavy activities (e.g. LLM/CPU work) to any replica with a free slot
-    # instead of consistent-hashing ("hashed")! Requires maxConcurrentActivityInvocations.
-    activityDispatchMode: pull
+    # "pull" distributes workflow turns & activities to any replica with a free slot instead of
+    # consistent-hashing ("hashed"). App-wide `dispatchMode: pull` requires BOTH
+    # maxConcurrentWorkflowInvocations > 0 AND maxConcurrentActivityInvocations > 0!
+    # (Or set per-activity `activityConcurrencyLimits: [{ name: HeavyAct, maxConcurrent: 10, dispatchMode: pull }]`.)
+    dispatchMode: pull
     priority:
       default:
         priorityLevel: normal
         fairnessWeight: 10
-    # Automatically purge terminal workflow state so Redis/Postgres doesn't grow unbounded!
+    # Automatically purge terminal workflow state (Dapr 1.17+; non-retroactive, so run a one-time
+    # `dapr workflow purge --all-older-than` for pre-existing historical runs!)
     stateRetentionPolicy:
+      anyTerminal: 168h
       completed: 72h
       failed: 168h
       terminated: 24h

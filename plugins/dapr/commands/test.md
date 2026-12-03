@@ -8,13 +8,14 @@ Scaffold or execute fast unit tests, Testcontainers / Dapr sidecar integration t
 
 ## Test Layers
 
-1. **Manifest & Security Gate (Always Fast, Zero Containers)**:
+1. **Manifest, Code & Security Gate (Always Fast, Zero Containers)**:
    ```bash
    python skills/dapr-review-and-validate/scripts/validate_dapr.py . --mode auto
+   python skills/dapr-review-and-validate/scripts/validate_dapr_code.py .
    ```
-2. **Unit Tests (Mocked Dapr SDK / Activities / Tools)**:
-   - **Python**: Mock `dapr.clients.aio.DaprClient` with `unittest.mock.AsyncMock` (`__aenter__` returning mock client); test `@wf_runtime.activity` functions and `@tool` functions directly in isolation; mock `DaprChatClient` for deterministic `DurableAgent` tests.
-   - **.NET**: Inject `Mock<DaprClient>` (`Moq` / `NSubstitute`) via constructor DI; unit-test `WorkflowActivity<TIn, TOut>` classes directly.
+2. **Unit & Offline Workflow Replay Tests (Mocked Dapr SDK / Activities / Tools)**:
+   - **Python**: Mock `dapr.aio.clients.DaprClient` with `unittest.mock.AsyncMock` (`__aenter__` returning mock client); unwrap `@wfr.activity` zero-arg wrappers via `my_activity()(mock_ctx, inp)` (or `my_activity.__wrapped__(mock_ctx, inp)`); run the offline generator replay harness (`ReplaySimulator`) to assert workflow determinism across replays; mock `DaprChatClient` for deterministic `DurableAgent` tests.
+   - **.NET**: Inject `Mock<DaprClient>` (`Moq` / `NSubstitute`) via constructor DI; mock abstract `Mock<WorkflowContext>` (with `CreateReplaySafeLogger<T>()` and `It.IsAny<WorkflowTaskOptions>()`) to unit-test `Workflow<TIn, TOut>`, and unit-test `WorkflowActivity<TIn, TOut>` classes directly.
    - **TypeScript / Go / Java**: Inject interface wrappers around `DaprClient` (or Spring Boot `@MockitoBean DaprClient` / `DaprTestContainersConfig`).
 3. **Integration Tests (Testcontainers / Sidecar)**:
    - Java: `io.dapr:dapr-spring-boot-4-starter-test` (`@Testcontainers` `DaprContainer`).

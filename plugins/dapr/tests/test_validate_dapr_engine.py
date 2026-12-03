@@ -275,21 +275,21 @@ spec:
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: aria-worker
+  name: orders-worker
   namespace: prod
 spec:
   template:
     metadata:
       annotations:
         dapr.io/enabled: "true"
-        dapr.io/app-id: "aria-worker"
+        dapr.io/app-id: "orders-worker"
         dapr.io/app-port: "8080"
         dapr.io/http-max-request-size: "64"
         dapr.io/max-body-size: "64Mi"
         dapr.io/sidecar-cpu-request: "100m"
         dapr.io/sidecar-memory-request: "128Mi"
         dapr.io/sidecar-cpu-limit: "500m"
-        dapr.io/sidecar-memory-limit: "192Mi"
+        dapr.io/sidecar-memory-limit: "256Mi"
 """
         monkeypatch.setattr(sys, "stdin", io.StringIO(rendered_stdin))
         v_stdin = validate_mod.DaprProjectValidator(mode="k8s")
@@ -297,3 +297,127 @@ spec:
         stdin_codes = {f.code for f in v_stdin.findings}
         assert "DK8S-007" in stdin_codes
         assert "DK8S-008" in stdin_codes
+
+    def test_dead_helm_values_and_umbrella_subchart_exemption(self, temp_dir):
+        chart = temp_dir / "svc-chart"
+        (chart / "templates").mkdir(parents=True)
+        (chart / "Chart.yaml").write_text("apiVersion: v2\nname: svc\nversion: 0.1.0\n", encoding="utf-8")
+        (chart / "values.yaml").write_text(
+            "dapr:\n  enabled: true\n  appId: svc\n  maxBodySize: 64Mi\n  memoryLimit: 256Mi\n",
+            encoding="utf-8",
+        )
+        (chart / "templates" / "deployment.yaml").write_text(
+            """
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: svc
+spec:
+  template:
+    metadata:
+      annotations:
+        dapr.io/enabled: {{ .Values.dapr.enabled | quote }}
+        dapr.io/app-id: {{ .Values.dapr.appId | quote }}
+        dapr.io/sidecar-cpu-request: "100m"
+        dapr.io/sidecar-memory-request: "256Mi"
+""",
+            encoding="utf-8",
+        )
+        v = validate_mod.DaprProjectValidator(mode="k8s")
+        v.validate_paths([chart])
+        codes = {f.code for f in v.findings}
+        assert "DHELM-001" in codes
+        assert "DK8S-007" in codes
+
+        umbrella = temp_dir / "platform-chart"
+        (umbrella / "templates").mkdir(parents=True)
+        (umbrella / "Chart.yaml").write_text(
+            "apiVersion: v2\nname: platform\nversion: 0.1.0\ndependencies:\n  - name: dapr\n    version: 1.19.0\n",
+            encoding="utf-8",
+        )
+        (umbrella / "values.yaml").write_text("dapr:\n  global:\n    ha:\n      enabled: true\n", encoding="utf-8")
+        (umbrella / "templates" / "notes.yaml").write_text("# umbrella\n", encoding="utf-8")
+        v_umb = validate_mod.DaprProjectValidator(mode="k8s")
+        assert v_umb.validate_paths([umbrella])
+        assert v_umb.findings == []
+
+    def test_upstream_go_crd_and_pod_annotation_traps(self, temp_dir):
+        manifest = temp_dir / "traps.yaml"
+        manifest.write_text(
+            """
+apiVersion: dapr.io/v1alpha1
+kind: Configuration
+metadata:
+  name: app-cfg
+  namespace: orders
+spec:
+  mtls:
+    enabled: true
+  accessControl:
+    trustDomain: public
+    policies:
+      - appId: gateway
+        defaultAction: allow
+  workflow:
+    dispatchMode: pull
+    maxConcurrentActivityInvocations: 25
+---
+apiVersion: dapr.io/v1alpha1
+kind: Resiliency
+metadata:
+  name: app-res
+  namespace: orders
+spec:
+  policies: {}
+  targets:
+    components:
+      pubsub:
+        outbound:
+          circuitBreaker: missingCb
+scopes:
+  - orders-api
+---
+apiVersion: dapr.io/v1alpha1
+kind: WorkflowAccessPolicy
+metadata:
+  name: wf-pol
+  namespace: orders
+spec:
+  rules:
+    - callers:
+        - appID: gateway
+      workflows:
+        - name: OrderWf
+          operations: ["schedule"]
+          requires:
+            - eventType: activity.completed
+              name: FraudCheck
+              appID: gateway
+scopes:
+  - orders-api
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: orders-api
+  namespace: orders
+spec:
+  template:
+    metadata:
+      annotations:
+        dapr.io/enabled: "true"
+        dapr.io/app-id: "orders-api"
+        dapr.io/app-port: "8080"
+        dapr.io/grpc-max-request-size: "16"
+        dapr.io/graceful-shutdown-seconds: "10s"
+        dapr.io/block-shutdown-duration: "20"
+        dapr.io/sidecar-cpu-request: "100m"
+        dapr.io/sidecar-memory-request: "256Mi"
+        dapr.io/sidecar-memory-limit: "512Mi"
+""",
+            encoding="utf-8",
+        )
+        v = validate_mod.DaprProjectValidator(mode="k8s")
+        assert not v.validate_paths([manifest])
+        codes = {f.code for f in v.findings}
+        assert {"DCRD-012", "DCRD-015", "DCRD-016", "DCRD-018", "DCRD-019", "DK8S-010", "DK8S-011"} <= codes

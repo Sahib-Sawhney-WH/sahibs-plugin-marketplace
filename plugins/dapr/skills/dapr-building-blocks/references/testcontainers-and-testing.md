@@ -10,7 +10,7 @@ Production Dapr services use a two-tier testing pyramid:
 
 ### Fast Async `DaprClient` Unit Fixture (`conftest.py`)
 
-Remember: async FastAPI routes import `from dapr.clients.aio import DaprClient`, so the mock MUST support `async with DaprClient() as client:` (`__aenter__` / `__aexit__`)!
+Remember: async FastAPI routes import `from dapr.aio.clients import DaprClient` (never `dapr.clients.aio`), so the mock MUST support `async with DaprClient() as client:` (`__aenter__` / `__aexit__`)!
 
 ```python
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -18,7 +18,7 @@ import pytest
 
 @pytest.fixture
 def mock_async_dapr():
-    """Mock `dapr.clients.aio.DaprClient` async context manager."""
+    """Mock `dapr.aio.clients.DaprClient` async context manager."""
     client = AsyncMock()
     cm = MagicMock()
     cm.__aenter__ = AsyncMock(return_value=client)
@@ -32,6 +32,84 @@ async def test_save_and_publish(mock_async_dapr):
     await create_order({"id": "ORD-1", "total": 42.0})
     mock_async_dapr.save_state.assert_awaited_once()
     mock_async_dapr.publish_event.assert_awaited_once()
+```
+
+### Offline Workflow Replay & Determinism Harness (`pytest`, Zero Containers)
+
+> [!TIP]
+> In `dapr/python-sdk`, `@wfr.workflow` and `@wfr.activity` wrap functions in a zero-arg closure (`def innerfn(): return fn`). Calling `my_activity(ctx, inp)` directly in `pytest` raises `TypeError`! Always unwrap via `_unwrap_dapr_fn(...)` below, which works for both `@wfr.workflow`/`@wfr.activity` and undecorated `register_workflow` generators.
+
+```python
+from datetime import datetime, timezone
+from typing import Any, Callable
+import uuid
+
+
+def _unwrap_dapr_fn(fn: Callable[..., Any]) -> Callable[..., Any]:
+    if hasattr(fn, "__wrapped__"):
+        return fn.__wrapped__
+    if getattr(fn, "__code__", None) and fn.__code__.co_argcount == 0:
+        inner = fn()
+        if callable(inner):
+            return inner
+    return fn
+
+
+class FakeWorkflowContext:
+    """Deterministic replay recorder/verifier for Dapr Python workflow generators."""
+
+    def __init__(self, instance_id: str = "wf-test-1", replaying: bool = False) -> None:
+        self.instance_id = instance_id
+        self.is_replaying = replaying
+        self.current_utc_datetime = datetime(2026, 1, 1, tzinfo=timezone.utc)
+        self._guid_seq = 0
+        self.commands: list[tuple[str, str, Any]] = []
+
+    def new_guid(self) -> uuid.UUID:
+        self._guid_seq += 1
+        return uuid.uuid5(uuid.NAMESPACE_OID, f"{self.instance_id}:{self._guid_seq}")
+
+    def call_activity(self, act: Any, *, input: Any = None, **_kwargs: Any) -> tuple[str, str, Any]:
+        target = _unwrap_dapr_fn(act).__name__ if callable(act) else str(act)
+        cmd = ("activity", target, input)
+        self.commands.append(cmd)
+        return cmd
+
+    def create_timer(self, fire_at: Any) -> tuple[str, str, Any]:
+        cmd = ("timer", "timer", str(fire_at))
+        self.commands.append(cmd)
+        return cmd
+
+    def wait_for_external_event(self, name: str, timeout: Any = None) -> tuple[str, str, Any]:
+        cmd = ("event", name, str(timeout))
+        self.commands.append(cmd)
+        return cmd
+
+
+def assert_workflow_replay_deterministic(
+    wf_fn: Callable[..., Any],
+    wf_input: Any,
+    stubs: dict[str, Any],
+) -> Any:
+    """Run workflow generator twice (initial execution + history replay) and assert identical step history."""
+    raw_wf = _unwrap_dapr_fn(wf_fn)
+    runs: list[tuple[list[tuple[str, str, Any]], Any]] = []
+    for replaying in (False, True):
+        ctx = FakeWorkflowContext(replaying=replaying)
+        gen = raw_wf(ctx, wf_input)
+        send_val: Any = None
+        try:
+            step = next(gen)
+            while True:
+                kind, name, payload = step
+                send_val = stubs[name](payload) if callable(stubs.get(name)) else stubs.get(name)
+                step = gen.send(send_val)
+        except StopIteration as stop:
+            runs.append((ctx.commands, stop.value))
+
+    assert runs[0][0] == runs[1][0], f"Replay diverged!\nInitial: {runs[0][0]}\nReplay:  {runs[1][0]}"
+    assert runs[0][1] == runs[1][1], f"Replay output diverged: {runs[0][1]} != {runs[1][1]}"
+    return runs[1][1]
 ```
 
 ### Ephemeral Redis + `daprd` Container Integration (`testcontainers`)
@@ -95,7 +173,37 @@ def test_real_dapr_state_roundtrip(dapr_sidecar: str):
 
 ---
 
-## 2. .NET (`Dapr.Testcontainers` + `xUnit`)
+## 2. .NET (`Moq` Workflow Unit Tests + `Dapr.Testcontainers` `xUnit`)
+
+### Unit-Testing `Workflow<TIn, TOut>` with `Mock<WorkflowContext>`
+Mock abstract `WorkflowContext` (not `IWorkflowContext`), return `NullLogger<T>.Instance` from `CreateReplaySafeLogger<T>()`, and match `It.IsAny<WorkflowTaskOptions>()`:
+
+```csharp
+using Dapr.Workflow;
+using Microsoft.Extensions.Logging.Abstractions;
+using Moq;
+using Xunit;
+
+public sealed class OrderWorkflowUnitTests
+{
+    [Fact]
+    public async Task OrderWorkflow_CallsReserveAndCaptureInOrder()
+    {
+        var ctx = new Mock<WorkflowContext>();
+        ctx.SetupGet(c => c.InstanceId).Returns("ord-100");
+        ctx.Setup(c => c.CreateReplaySafeLogger<OrderWorkflow>()).Returns(NullLogger<OrderWorkflow>.Instance);
+        ctx.Setup(c => c.CallActivityAsync<bool>(nameof(ReserveStockActivity), It.IsAny<object>(), It.IsAny<WorkflowTaskOptions>()))
+           .ReturnsAsync(true);
+        ctx.Setup(c => c.CallActivityAsync<string>(nameof(CapturePaymentActivity), It.IsAny<object>(), It.IsAny<WorkflowTaskOptions>()))
+           .ReturnsAsync("tx-ord-100");
+
+        var result = await new OrderWorkflow().RunAsync(ctx.Object, new OrderInput("ord-100", 2500));
+        Assert.Equal("tx-ord-100", result);
+    }
+}
+```
+
+### Ephemeral Container Integration (`Testcontainers` + `xUnit`)
 
 Install open-source `Dapr.Testcontainers` (or `Testcontainers.Redis` + `ContainerBuilder("daprio/daprd:1.19.0")`) to test real Dapr State, Pub/Sub, Actors, and Workflows in CI without `dapr init`:
 

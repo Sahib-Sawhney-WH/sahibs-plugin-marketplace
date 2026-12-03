@@ -5,12 +5,12 @@ description: Scaffolds and builds 100% open-source durable AI agents and multi-a
 
 # Open-Source Dapr Agents (`dapr-agents` v1.x & `.NET` `Dapr.AI`)
 
-Builds resilient, crash-recoverable single-agent and multi-agent AI systems using **100% open-source CNCF `dapr-agents` (`>=1.0.9`, Apache-2.0)** in Python or **`Dapr.AI` + `Dapr.AI.Microsoft.Extensions` + `Dapr.Workflow`** in .NET - with zero proprietary wrappers or vendor lock-in.
+Builds resilient, crash-recoverable single-agent and multi-agent AI systems using **100% open-source CNCF `dapr-agents` (`>=1.0.0`, `>=1.1.0` recommended on Dapr 1.19+, Apache-2.0)** in Python or **`Dapr.AI` + `Dapr.AI.Microsoft.Extensions` + `Dapr.Workflow`** in .NET - with zero proprietary wrappers or vendor lock-in.
 
 ## Execution Workflow
 
 1. **Clarify Agent Architecture** - Confirm (asking concisely if unspecified):
-   - **Language**: Python (`dapr-agents>=1.0.9`, native Dapr Agents framework) or .NET (`Dapr.AI` `IChatClient` + `Dapr.Workflow`).
+   - **Language**: Python (`dapr-agents` `1.x`, native Dapr Agents framework) or .NET (`Dapr.AI` `IChatClient` + `Dapr.Workflow`).
    - **Topology & Runner Mode**:
      - Single `DurableAgent` (`runner.serve` HTTP REST, `runner.subscribe` ambient Pub/Sub, `runner.workflow` worker, or `runner.run` CLI/deep-agent)
      - Single-process Hierarchical Team (**Agents-as-Tools**: `tools=[researcher]` sharing one `WorkflowRuntime`)

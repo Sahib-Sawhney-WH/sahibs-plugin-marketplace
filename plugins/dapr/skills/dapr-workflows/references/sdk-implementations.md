@@ -7,15 +7,16 @@ Every implementation below includes the workflow runtime, retry policy, replay-s
 ## 1. Python (`"dapr[workflow,fastapi]>=1.19.0"`, FastAPI)
 
 ```python
-import asyncio
 from contextlib import asynccontextmanager
 from datetime import timedelta
 from typing import Any
 
 import dapr.ext.workflow as wf
+from dapr.ext.workflow.aio import DaprWorkflowClient
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 
+# Optional: pass max_grpc_message_length=64*1024*1024 (or set DAPR_GRPC_MAX_INBOUND_MESSAGE_SIZE_BYTES) if payloads >4 MiB
 wfr = wf.WorkflowRuntime()
 
 RETRY = wf.RetryPolicy(
@@ -33,6 +34,7 @@ class OrderInput(BaseModel):
 
 @wfr.workflow(name="order_workflow")
 def order_workflow(ctx: wf.DaprWorkflowContext, data: dict[str, Any]):
+    # Orchestrators MUST be synchronous `def` generators (`yield`), never `async def`!
     reserved = yield ctx.call_activity(reserve_stock, input=data, retry_policy=RETRY)
     paid = yield ctx.call_activity(
         capture_payment,
@@ -43,7 +45,8 @@ def order_workflow(ctx: wf.DaprWorkflowContext, data: dict[str, Any]):
 
 
 @wfr.activity(name="reserve_stock")
-def reserve_stock(ctx: wf.WorkflowActivityContext, data: dict[str, Any]) -> dict[str, Any]:
+async def reserve_stock(ctx: wf.WorkflowActivityContext, data: dict[str, Any]) -> dict[str, Any]:
+    # Dapr 1.19+ natively supports `async def` on `@wfr.activity` (use `@functools.wraps` on any custom decorators)
     return {**data, "reserved": True}
 
 
@@ -55,8 +58,9 @@ def capture_payment(ctx: wf.WorkflowActivityContext, data: dict[str, Any]) -> di
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     wfr.start()
-    app.state.wf_client = wf.DaprWorkflowClient()
+    app.state.wf_client = DaprWorkflowClient()
     yield
+    await app.state.wf_client.close()
     wfr.shutdown()
 
 
@@ -65,9 +69,8 @@ app = FastAPI(title="workflow-service", lifespan=lifespan)
 
 @app.post("/workflows/start", status_code=202)
 async def start_workflow(payload: OrderInput):
-    client: wf.DaprWorkflowClient = app.state.wf_client
-    instance_id = await asyncio.to_thread(
-        client.schedule_new_workflow,
+    client: DaprWorkflowClient = app.state.wf_client
+    instance_id = await client.schedule_new_workflow(
         workflow=order_workflow,
         input=payload.model_dump(),
         instance_id=payload.order_id,
@@ -77,8 +80,8 @@ async def start_workflow(payload: OrderInput):
 
 @app.get("/workflows/{instance_id}")
 async def get_status(instance_id: str):
-    client: wf.DaprWorkflowClient = app.state.wf_client
-    state = await asyncio.to_thread(client.get_workflow_state, instance_id, fetch_payloads=True)
+    client: DaprWorkflowClient = app.state.wf_client
+    state = await client.get_workflow_state(instance_id, fetch_payloads=True)
     if state is None:
         raise HTTPException(status_code=404, detail="Workflow instance not found")
     return state.to_json()
@@ -86,34 +89,34 @@ async def get_status(instance_id: str):
 
 @app.post("/workflows/{instance_id}/pause")
 async def pause_workflow(instance_id: str):
-    await asyncio.to_thread(app.state.wf_client.pause_workflow, instance_id)
+    await app.state.wf_client.pause_workflow(instance_id)
     return {"instance_id": instance_id, "action": "paused"}
 
 
 @app.post("/workflows/{instance_id}/resume")
 async def resume_workflow(instance_id: str):
-    await asyncio.to_thread(app.state.wf_client.resume_workflow, instance_id)
+    await app.state.wf_client.resume_workflow(instance_id)
     return {"instance_id": instance_id, "action": "resumed"}
 
 
 @app.post("/workflows/{instance_id}/events/{event_name}")
 async def raise_event(instance_id: str, event_name: str, data: dict[str, Any]):
-    await asyncio.to_thread(app.state.wf_client.raise_workflow_event, instance_id, event_name, data=data)
+    await app.state.wf_client.raise_workflow_event(instance_id, event_name, data=data)
     return {"instance_id": instance_id, "event": event_name}
 
 
 @app.post("/workflows/{instance_id}/terminate")
 async def terminate_workflow(instance_id: str):
-    await asyncio.to_thread(app.state.wf_client.terminate_workflow, instance_id)
+    await app.state.wf_client.terminate_workflow(instance_id)
     return {"instance_id": instance_id, "action": "terminated"}
 
 
 @app.delete("/workflows/{instance_id}")
 async def purge_workflow(instance_id: str):
-    purged = await asyncio.to_thread(app.state.wf_client.purge_workflow, instance_id)
+    purged = await app.state.wf_client.purge_workflow(instance_id)
     return {"instance_id": instance_id, "purged": purged}
 ```
-*(Note: `DaprWorkflowClient` methods in Python are synchronous blocking gRPC calls - always wrap them in `asyncio.to_thread(...)` inside `async def` FastAPI handlers so you do not block the event loop!)*
+*(Note: On Dapr `1.19+`, import `from dapr.ext.workflow.aio import DaprWorkflowClient` for native `async`/`await` workflow management. On legacy Dapr `1.15-1.18`, `dapr.ext.workflow.DaprWorkflowClient` is synchronous - wrap calls in `await asyncio.to_thread(...)` so you do not block the event loop!)*
 
 ---
 
@@ -121,6 +124,7 @@ async def purge_workflow(instance_id: str):
 
 ```csharp
 using Dapr.Workflow;
+using Dapr.Workflow.Versioning;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddDaprWorkflow(options =>
@@ -128,6 +132,7 @@ builder.Services.AddDaprWorkflow(options =>
     options.RegisterWorkflow<OrderWorkflow>();
     options.RegisterActivity<ReserveStockActivity>();
     options.RegisterActivity<CapturePaymentActivity>();
+    // For payloads >4 MiB, chain .WithGrpcMessageSizeLimits(...) or .WithBinaryStorePayloads(...)
 });
 builder.Services.AddDaprWorkflowVersioning();
 
@@ -142,7 +147,8 @@ app.MapPost("/workflows/start", async (OrderInput input, DaprWorkflowClient clie
 app.MapGet("/workflows/{instanceId}", async (string instanceId, DaprWorkflowClient client, CancellationToken ct) =>
 {
     var state = await client.GetWorkflowStateAsync(instanceId, getInputsAndOutputs: true, ct);
-    return state is null ? Results.NotFound() : Results.Ok(state);
+    // IMPORTANT: GetWorkflowStateAsync returns non-null WorkflowState with Exists=false when not found!
+    return !state.Exists ? Results.NotFound() : Results.Ok(state);
 });
 
 app.MapPost("/workflows/{instanceId}/pause", async (string instanceId, DaprWorkflowClient client, CancellationToken ct) =>

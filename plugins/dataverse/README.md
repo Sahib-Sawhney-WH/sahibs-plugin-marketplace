@@ -1,4 +1,4 @@
-# Microsoft Dataverse & Power Platform Master Plugin (`v2.0.0`)
+# Microsoft Dataverse & Power Platform Master Plugin (`v2.0.1`)
 
 [![Validate Plugins](https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace/actions/workflows/ci.yml/badge.svg)](https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace/actions/workflows/ci.yml)
 
@@ -32,7 +32,7 @@ pip install -r plugins/dataverse/mcp/requirements.txt
 
 ---
 
-## What's Inside (`v2.0.0`)
+## What's Inside (`v2.0.1`)
 
 ### 1. 22-Tool Resilient Dataverse MCP Server (`mcp/dataverse_server.py`)
 
