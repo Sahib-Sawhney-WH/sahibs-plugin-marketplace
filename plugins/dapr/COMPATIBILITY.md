@@ -1,4 +1,4 @@
-# Dapr & Dapr Agents Plugin Compatibility (`v3.3.0`)
+# Dapr & Dapr Agents Plugin Compatibility (`v3.4.0`)
 
 This plugin targets **100% open-source CNCF Dapr (`v1.19+`, compatible with `1.15+`)** and **CNCF Dapr Agents (`v1.0.0+`, `v1.1.0+` recommended on Dapr 1.19+)** with zero proprietary vendor lock-in.
 
@@ -9,12 +9,12 @@ This plugin targets **100% open-source CNCF Dapr (`v1.19+`, compatible with `1.1
 | Ecosystem | Recommended Package / Version | Retired / Avoid |
 | :--- | :--- | :--- |
 | **Dapr Runtime & CLI** | `dapr` CLI & `daprd` **`>= 1.19.0`** (`1.15+` supported) | `dapr init -k` in production (use Helm `dapr/dapr` HA) |
-| **Python Microservices & Workflows** | `"dapr[fastapi,workflow,grpc]>=1.19.0"` (`python>=3.10`) | Retired standalone `dapr-ext-workflow`, `dapr-ext-fastapi`, `dapr-ext-grpc`, `dapr-ext-langgraph`, `dapr-ext-strands`, `flask-dapr`; hallucinated `dapr.clients.aio` or sync `dapr.clients.DaprClient` inside `async with` (use `dapr.aio.clients.DaprClient` and `dapr.ext.workflow.aio.DaprWorkflowClient`) |
-| **Python Dapr Agents** | `dapr-agents>=1.0.0` (`DurableAgent`, `AgentRunner`; `Hooks` `>=1.0.3`; `MCPServer` auto-discovery `>=1.0.4`; `drasi`/streaming `>=1.0.6`; `ClaudeAgentExecutor` `>=1.0.7`; `>=1.1.0` on Dapr 1.19+) | Removed pre-1.0 `AssistantAgent`, `AgentService`, `DurableAgent.from_context`, `MCPToolProvider`; proprietary BUSL-1.1 `diagrid[...]` wrappers |
-| **.NET 8 / 9 / 10** | `Dapr.Client`, `Dapr.AspNetCore`, `Dapr.Workflow`, `Dapr.Messaging`, `Dapr.Jobs`, `Dapr.AI` **`>= 1.19.1`** + Testcontainers | Proprietary `Diagrid.AI.Microsoft.AgentFramework` |
-| **TypeScript / Node.js 20+** | `@dapr/dapr` **`>= 3.19.0`** | Legacy callback-only SDKs |
+| **Python Microservices & Workflows** | `"dapr[fastapi,workflow,grpc]>=1.19.0"` + optional `"dapr[rag,langgraph,strands,databricks]"` (`python>=3.10`) | Retired standalone `dapr-ext-workflow`, `dapr-ext-fastapi`, `dapr-ext-grpc`, `dapr-ext-langgraph`, `dapr-ext-strands`, `flask-dapr`; hallucinated `dapr.clients.aio` or sync `dapr.clients.DaprClient` inside `async with` (use `dapr.aio.clients.DaprClient` and `dapr.ext.workflow.aio.DaprWorkflowClient`) |
+| **Python Dapr Agents** | `dapr-agents>=1.0.0` (`DurableAgent`, `AgentRunner`; `Hooks` `>=1.0.3`; `MCPServer` auto-discovery `>=1.0.4`; `drasi`/streaming `>=1.0.6`; `ClaudeAgentExecutor` `>=1.0.7`; `>=1.1.0` on Dapr 1.19+) | Removed pre-1.0 `AssistantAgent`, `AgentService`, `Agent`, `@task`, `DurableAgent.from_context`, `MCPToolProvider`, `OrchestrationMode.ROUND_ROBIN`; proprietary BUSL-1.1 `diagrid[...]` wrappers |
+| **.NET 8 / 9 / 10** | `Dapr.Client`, `Dapr.AspNetCore`, `Dapr.Workflow`, `Dapr.Actors.Next`, `Dapr.Messaging`, `Dapr.Jobs`, `Dapr.AI`, `Dapr.AI.A2A`, `Dapr.BinaryStore`, `Dapr.Vector`, `Dapr.Search`, `Dapr.Testcontainers` **`>= 1.19.1`** (`net10.0+` required in `1.20`) | Proprietary `Diagrid.AI.Microsoft.AgentFramework` |
+| **TypeScript / Node.js 20+** | `@dapr/dapr` **`>= 3.19.0`** | Removed `@dapr/durabletask-js` & legacy callback-only SDKs |
 | **Go 1.22+** | `github.com/dapr/go-sdk` **`>= v1.13.0`** | - |
-| **Java 21+** | `io.dapr:dapr-spring-bom` **`>= 1.19.1`** + `dapr-spring-boot-4-starter-test` (`@Testcontainers`) | - |
+| **Java 21+** | `io.dapr.spring:dapr-spring-bom` **`>= 1.19.1`** + `dapr-spring-boot-starter-test` (`@Testcontainers`) | Removed `-4` artifact names (`dapr-spring-boot-4-starter*`, `dapr-spring-6-data`) & Spring Boot 3.x with Dapr 1.19 |
 | **Dapr MCP Server** | `ghcr.io/dapr/dapr-mcp-server:latest` / `github.com/dapr/dapr-mcp-server` | - |
 
 ---
@@ -30,6 +30,7 @@ This plugin targets **100% open-source CNCF Dapr (`v1.19+`, compatible with `1.1
 | **Workflow Versioning & Scaling** (`is_patched` / `IsPatched`, `pull` dispatch, `stateRetentionPolicy`) | `1.17+` (`1.19+` for `pull` & `WorkflowAccessPolicy`) | Zero-downtime replay evolution + bounded activity concurrency |
 | **Conversation AI (`v1alpha2`)** | `1.16+` (`1.19+` tool calling & PII scrubbing) | Powers `DaprChatClient` and `.NET Dapr.AI` |
 | **Sidecar `kind: MCPServer`** | `1.19+` | Declarative `streamableHTTP` / `sse` / `stdio` MCP tool discovery |
+| **`BinaryStore`, `Vector`, `Search` & `DurableRAGPipeline`** | `1.19+` (Alpha) | `binarystore.*` (`.WithBinaryStorePayloads` + `PreferReference`), `vector.*`, `search.*`, `dapr[rag]` |
 | **HTTP Middleware & Pluggable gRPC Components** | `1.12+` | `middleware.http.*` & Unix socket `/tmp/dapr-components-sockets/*.sock` |
 
 ---
@@ -50,7 +51,7 @@ This plugin targets **100% open-source CNCF Dapr (`v1.19+`, compatible with `1.1
 
 | Agent / IDE | Discovery Mechanism Included |
 | :--- | :--- |
-| **Claude Code** | `.claude-plugin/plugin.json` + root `.claude-plugin/marketplace.json`, 16 `/dapr:*` `commands/`, 11 `agents/`, 10 `skills/`, `hooks/hooks.json` (`PostToolUse` guardrail), `CLAUDE.md` |
+| **Claude Code** | `.claude-plugin/plugin.json` + root `.claude-plugin/marketplace.json`, 20 `/dapr:*` `commands/`, 11 `agents/`, 11 `skills/`, `hooks/hooks.json` (`PostToolUse` guardrail), `CLAUDE.md` |
 | **Google Antigravity** | `plugin.json`, `rules/AGENTS.md`, `skills/*/SKILL.md` |
 | **Cursor** | `.cursor-plugin/plugin.json` + root `.cursor-plugin/marketplace.json`, `.cursor/rules/dapr-guidelines.mdc`, `skills/*/SKILL.md` |
 | **Gemini CLI** | `gemini-extension.json`, `GEMINI.md`, `skills/*/SKILL.md` |

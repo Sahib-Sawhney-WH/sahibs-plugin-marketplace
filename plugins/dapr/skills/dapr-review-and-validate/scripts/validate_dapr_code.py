@@ -55,6 +55,11 @@ PRE_V1_AGENT_SYMBOLS = {
     "AgentService": "Use `AgentRunner().serve(agent, port=...)` in `dapr-agents` v1.x.",
     "MCPToolProvider": "Use declarative `kind: MCPServer` (`dapr-agents>=1.0.4`, Dapr 1.19+) or `MCPClient` (`dapr_agents.tool.mcp`).",
     "VectorMemory": "Use `ConversationDaprStateMemory` (`dapr_agents.memory`) or a Dapr tool.",
+    "ElevenLabsClient": "Use `ElevenLabsSpeechClient` (`from dapr_agents.llm.elevenlabs import ElevenLabsSpeechClient`) in `dapr-agents` v1.x.",
+}
+PRE_V1_AGENT_IMPORT_ONLY_SYMBOLS = {
+    "Agent": "Use `DurableAgent` in `dapr-agents` v1.x (`Agent` was removed in 1.0).",
+    "task": "Removed pre-1.0 `@task` decorator; use `@tool` (`dapr_agents`) or `@wfr.activity` (`dapr.ext.workflow`).",
 }
 RETIRED_PY_EXT_PACKAGES = (
     ("dapr-ext-workflow", "dapr[workflow]>=1.19.0"),
@@ -376,6 +381,7 @@ class DaprCodeValidator:
         async_wf_client_aliases: Set[str] = set()
         sync_wf_client_vars: Set[str] = set()
         dapr_agent_tool_aliases: Set[str] = set()
+        dapr_agent_call_aliases: Set[str] = set()
         durable_agent_vars: Set[str] = set()
         registered_agent_vars: Set[str] = set()
         registered_workflow_fns: Set[str] = set()
@@ -420,14 +426,17 @@ class DaprCodeValidator:
                         sync_wf_client_aliases.add(bound)
                     elif mod.startswith("dapr_agents") and alias.name == "tool":
                         dapr_agent_tool_aliases.add(bound)
-                    if mod.startswith("dapr_agents") and alias.name in PRE_V1_AGENT_SYMBOLS:
+                    elif mod.startswith("dapr_agents") and alias.name in {"call_agent", "trigger_agent"}:
+                        dapr_agent_call_aliases.add(bound)
+                    if mod.startswith("dapr_agents") and (alias.name in PRE_V1_AGENT_SYMBOLS or alias.name in PRE_V1_AGENT_IMPORT_ONLY_SYMBOLS):
+                        fix_hint = PRE_V1_AGENT_SYMBOLS.get(alias.name) or PRE_V1_AGENT_IMPORT_ONLY_SYMBOLS[alias.name]
                         self.add(
                             "DAG-001",
                             "CRITICAL",
                             f"{filepath}:{node.lineno}",
                             f"Removed pre-1.0 symbol `{alias.name}` imported from `{mod}`",
                             f"`{alias.name}` does not exist in `dapr-agents` v1.x and raises `ImportError`.",
-                            PRE_V1_AGENT_SYMBOLS[alias.name],
+                            fix_hint,
                         )
 
             if isinstance(node, ast.Assign) and isinstance(node.value, ast.Call):
@@ -469,8 +478,33 @@ class DaprCodeValidator:
                                 "Import `from dapr.aio.clients import DaprClient` for async code.",
                             )
 
+            if isinstance(node, ast.Attribute) and node.attr == "ROUND_ROBIN" and _expr_name(node.value).endswith("OrchestrationMode"):
+                self.add(
+                    "DAG-001",
+                    "CRITICAL",
+                    f"{filepath}:{node.lineno}",
+                    "`OrchestrationMode.ROUND_ROBIN` does not exist in `dapr-agents` v1.x",
+                    "The enum member in `dapr_agents.agents.configs.OrchestrationMode` is `ROUNDROBIN` (no underscore); `ROUND_ROBIN` raises `AttributeError`.",
+                    "Use `OrchestrationMode.ROUNDROBIN`.",
+                )
+
             if isinstance(node, ast.Call):
                 cname = _call_name(node)
+                if cname in dapr_agent_call_aliases or cname in {
+                    "dapr_agents.workflow.utils.core.call_agent",
+                    "dapr_agents.workflow.utils.core.trigger_agent",
+                }:
+                    has_var_kwargs = any(kw.arg is None for kw in node.keywords)
+                    kw_names = {kw.arg for kw in node.keywords if kw.arg}
+                    if not has_var_kwargs and "app_id" not in kw_names and "registry" not in kw_names:
+                        self.add(
+                            "DAG-WF-001",
+                            "CRITICAL",
+                            f"{filepath}:{node.lineno}",
+                            f"`{cname}(...)` omits both `app_id=` and `registry=`",
+                            "`call_agent` and `trigger_agent` in `dapr-agents` require either `app_id=\"<target-dapr-app-id>\"` or `registry=AgentRegistryConfig(...)` and raise `ValueError` at runtime when both are omitted.",
+                            "Pass `app_id=\"<specialist-app-id>\"` (recommended for cross-service workflows) or `registry=AgentRegistryConfig(store=...)`.",
+                        )
                 if cname == "DurableAgent.from_context":
                     self.add(
                         "DAG-001",
@@ -1038,6 +1072,29 @@ class DaprCodeValidator:
                         f"Check `if (!{sv}.Exists)` instead of `if ({sv} is null)`.",
                     )
 
+        for m_bin in re.finditer(r"\.\s*WithBinaryStorePayloads\s*\(", text):
+            lineno = text[: m_bin.start()].count("\n") + 1
+            depth = 0
+            span_end = len(text)
+            for idx in range(m_bin.end() - 1, len(text)):
+                if text[idx] == "(":
+                    depth += 1
+                elif text[idx] == ")":
+                    depth -= 1
+                    if depth == 0:
+                        span_end = idx + 1
+                        break
+            span_clean = "\n".join(ln.split("//", 1)[0] for ln in text[m_bin.start() : span_end].splitlines())
+            if "PreferReference" not in span_clean and "PreferReference" not in text:
+                self.add(
+                    "DWF-CS-003",
+                    "WARNING",
+                    f"{filepath}:{lineno}",
+                    "`.WithBinaryStorePayloads(...)` omits `PayloadWritePreference.PreferReference`",
+                    "In `Dapr.Workflow` 1.19+, `BinaryStorePayloadOptions.WritePreference` defaults to `PayloadWritePreference.Preserve`, which performs zero automatic large-payload offloading unless `PreferReference` is configured.",
+                    "Set `options.WritePreference = PayloadWritePreference.PreferReference` inside `.WithBinaryStorePayloads(storeName, options => ...)`.",
+                )
+
         # Scope determinism & constructor DI (`DAPR1305`) checks strictly to `Workflow<,>` class bodies
         for class_name, primary_ctor_args, base_line, body in _iter_csharp_workflow_classes(text):
             if primary_ctor_args and primary_ctor_args.strip():
@@ -1353,7 +1410,8 @@ from dapr.clients import DaprClient
 from dapr.clients.aio import DaprClient as BadAsyncClient
 from dapr.ext.fastapi import DaprApp
 from dapr.ext.workflow import WorkflowRuntime, DaprWorkflowClient
-from dapr_agents import AssistantAgent, DurableAgent, AgentPubSubConfig, tool
+from dapr_agents import AssistantAgent, DurableAgent, AgentPubSubConfig, OrchestrationMode, tool
+from dapr_agents.workflow.utils.core import call_agent
 
 app = FastAPI()
 dapr_app = DaprApp(app)
@@ -1397,8 +1455,13 @@ def broken_wf(ctx, x: dict):
     return (yield ctx.when_all([]))
 
 bad_ps = AgentPubSubConfig(pubsub_name="pubsub", agent_topic="shared", broadcast_topic="shared")
+bad_mode = OrchestrationMode.ROUND_ROBIN
 unregistered = DurableAgent(name="u", role="R", instructions=["x"], approval=True)
 parent = DurableAgent(name="p", role="P", instructions=["y"], tools=[unregistered])
+
+@wfr.workflow(name="missing_appid_wf")
+def missing_appid_wf(ctx, q: str):
+    return (yield call_agent(ctx, "Researcher", input={"task": q}))
 """,
             encoding="utf-8",
         )
@@ -1420,6 +1483,7 @@ public sealed class BadWorkflow(HttpClient http) : Workflow<string, string> {
 public static class Endpoints {
     public static async Task Check(DaprWorkflowClient client, WorkflowRuntimeOptions opts) {
         opts.MaxConcurrentWorkflows = 10;
+        builder.AddDaprWorkflow(o => o.RegisterWorkflow<BadWorkflow>()).WithBinaryStorePayloads("blobs");
         var state = await client.GetWorkflowStateAsync("id-1");
         if (state is null) return;
     }
@@ -1452,6 +1516,7 @@ export const orderWf: TWorkflow = async function* (ctx: WorkflowContext) {
             "DPY-003",
             "DAG-001",
             "DAG-CFG-001",
+            "DAG-WF-001",
             "DAG-ORCH-001",
             "DAG-ORCH-006",
             "DAG-TOOL-002",
@@ -1467,6 +1532,7 @@ export const orderWf: TWorkflow = async function* (ctx: WorkflowContext) {
             "DWF-ACT-004",
             "DWF-CS-001",
             "DWF-CS-002",
+            "DWF-CS-003",
             "DWF-MGT-001",
         ):
             assert expected in codes, f"Missing expected code {expected} in {codes}"

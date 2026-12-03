@@ -59,17 +59,17 @@ npx skills add Sahib-Sawhney-WH/sahibs-plugin-marketplace/plugins/dataverse
 <td width="50%" valign="top">
 
 ### Dapr Plugin
-**v3.3.0** | 100% Open-Source CNCF Dapr (`v1.19+`) & Dapr Agents (`v1.x`)
+**v3.4.0** | 100% Open-Source CNCF Dapr (`v1.19+`) & Dapr Agents (`v1.x`)
 
-Build, migrate, validate, diagram, and deploy polyglot microservices, deterministic multi-app workflows, and durable AI agents with live compiler-style guardrails and zero vendor lock-in.
+Plan, build, upgrade, migrate, validate, diagram, and deploy polyglot microservices, deterministic multi-app workflows, and durable AI agents with live compiler-style guardrails and zero vendor lock-in.
 
 | Capability | Details |
 |------------|---------|
-| Languages & Testing | Python, .NET, TypeScript, Go, Java + Testcontainers |
-| Building Blocks & AI | All Dapr 1.19+ APIs + `dapr-agents` 1.x (`ClaudeAgentExecutor` & Deep Agents) + MCP |
-| Cloud, SRE & Containers | K8s (Helm HA), Azure ACA/AKS, AWS EKS/ECS, GCP GKE/Cloud Run + OTel/PromQL SRE Alerts |
-| Skills, Guardrails & Diagrams | 10 skills + YAML & AST code validators + live `PostToolUse` hook + SVG/PNG diagram engine |
-| Commands & Subagents | 16 `/dapr:*` slash commands + 11 expert subagents |
+| Languages & Testing | Python, .NET, TypeScript, Go, Java + Testcontainers (`DaprHarnessBuilder`, `@Testcontainers`) |
+| Building Blocks & AI | All Dapr 1.19+ APIs (`BinaryStore`, `Vector`, `Search`, `DurableRAGPipeline`) + `dapr-agents` 1.x + MCP |
+| Cloud Planning & SRE | Multi-Cloud Solution Planner (`ACA`/`AKS`, `EKS`/`ECS`, `GKE`/`Cloud Run`) + 1.19 Upgrade Scanner + SRE Alerts |
+| Skills, Guardrails & Diagrams | 11 skills + YAML & AST code validators + live `PostToolUse` hook + SVG/PNG diagram engine |
+| Commands & Subagents | 20 `/dapr:*` slash commands + 11 expert subagents |
 
 ```bash
 /plugin install dapr
@@ -107,7 +107,7 @@ Query, model, build, package, and audit enterprise Dataverse solutions across Py
 
 ## Use Cases
 
-| Apex (`v1.2.0`) | Dapr (`v3.3.0`) | Dataverse (`v2.0.1`) |
+| Apex (`v1.2.0`) | Dapr (`v3.4.0`) | Dataverse (`v2.0.1`) |
 |-----------------|-----------------|----------------------|
 | Short specs and trade-off comparisons before multi-file changes | Polyglot microservices, HTTP middleware & Pub/Sub | Dynamics 365, Standard/Elastic/Virtual tables & Alternate Key sync |
 | Opt-in `/apex:autopilot` (`.apex/decisions.tsv`) + `/apex:catchup` & `/apex:pause` | Deterministic Saga, HITL & Multi-App Dapr Workflows | Stateless C# `IPlugin` `.nupkg` packages, Custom APIs & Virtual PCF |
@@ -122,9 +122,9 @@ Query, model, build, package, and audit enterprise Dataverse solutions across Py
 ```text
 sahibs-plugin-marketplace/
 ├── .claude-plugin/
-│   └── marketplace.json        # Claude Code marketplace manifest (v2.3.0)
+│   └── marketplace.json        # Claude Code marketplace manifest (v2.4.0)
 ├── .cursor-plugin/
-│   └── marketplace.json        # Cursor marketplace manifest (v2.3.0)
+│   └── marketplace.json        # Cursor marketplace manifest (v2.4.0)
 ├── .github/
 │   └── workflows/
 │       └── ci.yml              # Cross-OS validation & Pytest CI pipeline
@@ -137,14 +137,14 @@ sahibs-plugin-marketplace/
 │   │   ├── rules/              # Cross-agent rules (Antigravity, Cursor, Codex, Copilot, Gemini)
 │   │   ├── scripts/            # Plugin validator & configure_models.py router
 │   │   └── tests/              # 12-test Pytest validation suite
-│   ├── dapr/                   # v3.3.0 Open-Source Dapr & Dapr Agents Master Plugin
-│   │   ├── skills/             # 10 cross-agent skills + YAML/Helm/AST validators & SVG/PNG diagram engine
-│   │   ├── commands/           # 16 /dapr:* slash commands
+│   ├── dapr/                   # v3.4.0 Open-Source Dapr & Dapr Agents Master Plugin
+│   │   ├── skills/             # 11 cross-agent skills + Multi-Cloud Solution Planner, YAML/Helm/AST validators & SVG/PNG engine
+│   │   ├── commands/           # 20 /dapr:* slash commands (incl. /dapr:plan, /dapr:upgrade, /dapr:mcp, /dapr:observability)
 │   │   ├── agents/             # 11 specialized subagents
 │   │   ├── hooks/              # Real-time PostToolUse YAML & AST guardrail hook
 │   │   ├── rules/              # Cross-agent rules
-│   │   ├── scripts/            # Plugin validator, cloud auth checks & dependency analyzer
-│   │   └── tests/              # 61-test Pytest validation suite
+│   │   ├── scripts/            # Plugin validator, 1.19 upgrade scanner, cloud auth checks & dependency analyzer
+│   │   └── tests/              # 77-test Pytest validation suite
 │   └── dataverse/              # v2.0.1 Microsoft Dataverse & Power Platform Master Plugin
 │       ├── mcp/                # 22-tool resilient Web API v9.2 & SDK v1.x MCP server
 │       ├── skills/             # 11 cross-agent skills + Code/IPlugin & Solution/PCF XML validators

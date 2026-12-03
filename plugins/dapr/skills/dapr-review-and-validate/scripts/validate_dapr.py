@@ -223,6 +223,16 @@ BUILTIN_RESILIENCY_RETRIES = {
     "DaprBuiltInInitializationRetries",
     "DaprBuiltInActorNotFoundRetries",
 }
+NON_ACTOR_STATE_STORES = {
+    "state.gcp.firestore",
+    "state.azure.blobstorage",
+    "state.aws.s3",
+    "state.gcp.bucket",
+    "state.memcached",
+    "state.cassandra",
+    "state.hazelcast",
+    "state.aerospike",
+}
 
 APP_ID_RE = re.compile(r"^[a-z0-9]([a-z0-9-]*[a-z0-9])?$")
 K8S_CPU_QUANTITY_RE = re.compile(r"^(?:\d+(?:\.\d+)?|\.\d+)(?:m|k|M|G|T|P|E|Ki|Mi|Gi|Ti|Pi|Ei)?$")
@@ -815,6 +825,15 @@ class DaprProjectValidator:
 
         if str(kv.get("actorstatestore", "")).lower() == "true":
             bucket.actor_state_stores.append((name, f"{loc}:spec.metadata.actorStateStore"))
+            if comp_type in NON_ACTOR_STATE_STORES:
+                self.add(
+                    "DCRD-020",
+                    "CRITICAL",
+                    f"{loc}:spec.metadata.actorStateStore",
+                    f"State store `{name}` (`{comp_type}`) sets `actorStateStore: \"true\"` on a non-transactional backend",
+                    f"`{comp_type}` does not implement Dapr's `TransactionalStateStore` interface required by Actors and Durable Workflows; `daprd` refuses to register it as the actor/workflow state store.",
+                    "Use a transactional state store (`state.postgresql` v2, `state.redis`, `state.azure.cosmosdb`, `state.aws.dynamodb`, `state.cockroachdb`, or `state.mongodb`) for `actorStateStore: \"true\"`.",
+                )
             if name == "agent-memory":
                 self.add("DAG-MEM-007", "SUGGESTION", f"{loc}:spec.metadata", "`agent-memory` sets `actorStateStore: \"true\"`", "Conversation memory does not use actors; keep `actorStateStore: \"true\"` on `agent-workflow` only.", "Set `actorStateStore: \"false\"` on `agent-memory`.")
 
@@ -1847,6 +1866,20 @@ spec:
 scopes:
   - orders-api
 ---
+apiVersion: dapr.io/v1alpha1
+kind: Component
+metadata:
+  name: firestore-wf
+  namespace: orders
+spec:
+  type: state.gcp.firestore
+  version: v1
+  metadata:
+    - name: projectId
+      value: demo-gcp-proj
+    - name: actorStateStore
+      value: "true"
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -1883,6 +1916,7 @@ spec:
             "DCRD-015",
             "DCRD-016",
             "DCRD-018",
+            "DCRD-020",
             "DCRD-004",
             "DMW-002",
             "DK8S-007",

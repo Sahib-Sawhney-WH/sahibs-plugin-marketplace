@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   validate:
-    name: Validate Marketplace (Apex v1.2, Dapr v3.3 & Dataverse v2.0.1 - ${{ matrix.os }})
+    name: Validate Marketplace (Apex v1.2, Dapr v3.4 & Dataverse v2.0.1 - ${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -49,10 +49,12 @@ jobs:
           python plugins/apex/skills/apex-verify-and-prove/scripts/verify_evidence.py --self-test
           python plugins/apex/skills/apex-spec-and-plan/scripts/validate_plan.py --self-test
 
-      - name: Run Dapr YAML & AST code validator self-tests
+      - name: Run Dapr YAML, AST code, Solution Planner & 1.19 Upgrade validator self-tests
         run: |
           python plugins/dapr/skills/dapr-review-and-validate/scripts/validate_dapr.py --self-test
           python plugins/dapr/skills/dapr-review-and-validate/scripts/validate_dapr_code.py --self-test
+          python plugins/dapr/skills/dapr-solution-planner/scripts/plan_dapr_solution.py --self-test
+          python plugins/dapr/scripts/check_upgrade_readiness.py --self-test
 
       - name: Run Dataverse MCP server, code & XML validator self-tests
         run: |

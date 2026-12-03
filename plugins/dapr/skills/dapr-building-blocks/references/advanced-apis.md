@@ -14,7 +14,9 @@ Exact HTTP endpoints and architectural patterns for Dapr 1.19+ building blocks.
 | **Pub/Sub Publish** | `POST /v1.0/publish/{pubsub}/{topic}` · `POST /v1.0/publish/bulk/{pubsub}/{topic}` | Add `?metadata.rawPayload=true` when publishing raw non-CloudEvent payloads. |
 | **Jobs (Stable 1.18+)** | `POST /v1.0/jobs/{name}` · `GET /v1.0/jobs/{name}` · `DELETE /v1.0/jobs/{name}` | Callback hits **`POST /job/{name}`** on your app root! (`v1.0-alpha1/jobs/{name}` still aliases for older SDKs.) |
 | **Workflows** | `POST /v1.0-beta1/workflows/dapr/{workflowName}/start?instanceID={id}` | Prefer language `DaprWorkflowClient` SDKs over raw HTTP for workflows. |
-| **Virtual Actors** | `POST /v1.0/actors/{actorType}/{actorId}/method/{methodName}` | Note `/method/` segment is mandatory! State tx: `POST /v1.0/actors/{type}/{id}/state`. |
+| **Virtual Actors** | `POST /v1.0/actors/{actorType}/{actorId}/method/{methodName}` | Note `/method/` segment is mandatory! State tx: `POST /v1.0/actors/{type}/{id}/state`. List/get timers & reminders (1.19+): `GET /v1.0/actors/{type}/{id}/timers[/{name}]`, `GET /v1.0/actors/{type}/{id}/reminders`. |
+| **Binary Store (1.19+)** | `PUT` · `POST` · `GET` · `DELETE` `/v1.0-alpha1/binarystore/{store}/{fileName}` | Streaming chunked upload/download across S3, Azure Blob/ADLS, GCS, OCI, and in-memory (`data-rag-and-binarystore.md`). |
+| **Vector & Search (1.19+)** | `/v1.0-alpha1/vector/{store}/...` · `/v1.0-alpha1/search/{store}/...` | Dense vector similarity search & full-text document indexing (`vector.meilisearch`, `search.meilisearch`). |
 | **Secrets** | `GET /v1.0/secrets/{store}/{key}` · `GET /v1.0/secrets/{store}/bulk` | Restrict via `Configuration.spec.secrets.scopes`. |
 | **Configuration** | `GET /v1.0/configuration/{store}?key=k1&key=k2` | Subscribe via gRPC or HTTP `/v1.0/configuration/{store}/subscribe`. |
 | **Bindings** | `POST /v1.0/bindings/{bindingName}` (`{"operation": "create", "data": ..., "metadata": ...}`) | Input bindings `POST /{bindingName}` (or configured `route`) on your app port. |

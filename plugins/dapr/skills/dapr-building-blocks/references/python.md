@@ -155,17 +155,17 @@ async def on_order_programmatic(event_data: dict[str, Any]) -> dict[str, str]:
 ```
 
 ### Option C: Streaming Subscription (No Inbound `appPort` Required!)
-Uses synchronous `dapr.clients.DaprClient.subscribe_with_handler`:
+Supports **async** (`dapr.aio.clients.DaprClient`, recommended in asyncio services) and **sync** (`dapr.clients.DaprClient`) streaming (`StreamReconnectError` is raised in Dapr `1.19+` after 5 failed reconnects):
 ```python
-import time
-from dapr.clients import DaprClient
+import asyncio
+from dapr.aio.clients import DaprClient
 from dapr.clients.grpc._response import TopicEventResponse
 
 
-def handle_message(message) -> TopicEventResponse:
+async def handle_message(message) -> TopicEventResponse:
     try:
         data = message.data()
-        logger.info("Streaming event received: %s", data)
+        logger.info("Streaming event received on %s: %s", message.topic(), data)
         return TopicEventResponse("success")
     except ValueError:
         return TopicEventResponse("drop")
@@ -173,19 +173,18 @@ def handle_message(message) -> TopicEventResponse:
         return TopicEventResponse("retry")
 
 
-def run_subscriber() -> None:
-    with DaprClient() as client:
-        close_fn = client.subscribe_with_handler(
+async def run_async_subscriber(stop_event: asyncio.Event) -> None:
+    async with DaprClient() as client:
+        close_fn = await client.subscribe_with_handler(
             pubsub_name="pubsub",
             topic="orders",
             handler_fn=handle_message,
             dead_letter_topic="orders-dlq",
         )
         try:
-            while True:
-                time.sleep(1)
-        except KeyboardInterrupt:
-            close_fn()
+            await stop_event.wait()
+        finally:
+            await close_fn()
 ```
 
 ---

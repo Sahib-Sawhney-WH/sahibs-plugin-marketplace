@@ -156,3 +156,23 @@ builder.Services.AddDaprChatClient("llm-provider");
 ```
 
 *(Also available in `dotnet-sdk` `1.19+` / `net8.0`-`net10.0`: source-generated `[StateStore]` in `Dapr.StateManagement`, `Dapr.SecretsManagement`, `Dapr.BinaryStore` for large payload offloading, `Dapr.Search`, `Dapr.Vector`, `Dapr.AI.A2a`, AOT-ready `Dapr.Actors.Next`, and `Dapr.Testcontainers`.)*
+
+---
+
+## 6. Next-Gen Dapr 1.19+ `.NET` Packages & Roslyn Analyzers
+
+| Package | Registration & Key Capabilities |
+| :--- | :--- |
+| **`Dapr.Actors.Next`** *(recommended for new actors; classic `Dapr.Actors` is now in maintenance mode)* | `builder.Services.AddDaprActors(...)` - 38x faster proxy creation, 99% fewer allocations, bidirectional gRPC streams, constructor DI, state schema migration, built-in state machines, and deterministic in-memory unit testing (requires Dapr `1.18+`). |
+| **`Dapr.BinaryStore`** + Workflow Payload Offloading | `builder.Services.AddDaprBinaryStoreClient()` or `AddDaprWorkflow(...).WithBinaryStorePayloads(o => { o.StoreName = "blobstore"; o.WritePreference = PayloadWritePreference.PreferReference; })` (always set `PreferReference`!). |
+| **`Dapr.Search` & `Dapr.Vector`** | `builder.Services.AddDaprSearchClient()` and `builder.Services.AddDaprVectorClient()` with Roslyn source generators for strongly typed indexes/collections. |
+| **`Dapr.AI.A2A`** | `new DaprTaskStore(daprClient, "statestore")` (`ITaskStore`) - persists Agent-to-Agent (`A2A`) task state with strong consistency and `FirstWrite` ETag concurrency. |
+| **`Dapr.Testcontainers` & `Dapr.Testcontainers.Xunit`** | `new DaprHarnessBuilder(componentsDir).WithOptions(...).WithEnvironment(...)` - spins up `daprd` + Placement + Scheduler containers cleanly in `xUnit` without `dapr init`. |
+
+### Official Compile-Time Roslyn Analyzers (`dotnet add package ...`)
+Add `Dapr.Workflow.Analyzers`, `Dapr.Actors.Analyzers`, `Dapr.Jobs.Analyzers`, and `Dapr.Messaging.Analyzers` to catch registration and determinism bugs at `dotnet build` time:
+- **`DAPR1301` / `DAPR1302`**: Unregistered `Workflow` or `WorkflowActivity` class
+- **`DAPR1303` / `DAPR1304`**: Input or output type mismatch on `CallActivityAsync` / `CallChildWorkflowAsync`
+- **`DAPR1305`**: Constructor dependency injection on `Workflow<TIn, TOut>` (inject into `WorkflowActivity` instead!)
+- **`DAPR1401`..`DAPR1404`**: Missing Actor timer callback method, missing DI registration, missing `UseJsonSerialization`, or missing `app.MapActorsHandlers()`
+- **`DAPR1501`**: Missing `app.MapDaprScheduledJobHandler(...)` endpoint mapping

@@ -80,7 +80,7 @@ app.MapPost("/agent/run", async (AgentTaskRequest req, DaprWorkflowClient wfClie
 app.MapGet("/agent/instances/{instanceId}", async (string instanceId, DaprWorkflowClient wfClient, CancellationToken ct) =>
 {
     var state = await wfClient.GetWorkflowStateAsync(instanceId, getInputsAndOutputs: true, ct);
-    return state is null ? Results.NotFound() : Results.Ok(state);
+    return !state.Exists ? Results.NotFound() : Results.Ok(state);
 });
 
 app.Run();

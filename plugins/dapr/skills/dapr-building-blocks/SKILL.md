@@ -16,6 +16,7 @@ Implements production-grade Dapr microservices and building-block integrations a
    - TypeScript / Node.js (`@dapr/dapr 3.19.0+`, Express, Jobs, Bindings, State, Pub/Sub) -> [`references/typescript.md`](./references/typescript.md)
    - Go (`github.com/dapr/go-sdk`) & Java (`dapr-spring-bom 1.19.1+`, Spring Boot 4) -> [`references/go-and-java.md`](./references/go-and-java.md)
    - Jobs, Actors, Conversation AI, Outbox, State Query, Lock, Crypto, `HTTPEndpoint` -> [`references/advanced-apis.md`](./references/advanced-apis.md)
+   - Binary Store (`binarystore.*`), Vector (`vector.*`), Search (`search.*`), Durable RAG (`dapr[rag]`), & Databricks Lakeflow (`dapr[databricks]`) -> [`references/data-rag-and-binarystore.md`](./references/data-rag-and-binarystore.md)
    - HTTP Middleware (`middleware.http.*`), Bindings (`bindings.*`), and Custom Pluggable gRPC Components -> [`references/middleware-and-pluggable.md`](./references/middleware-and-pluggable.md)
    - Unit Mocking & Ephemeral Dapr Testcontainers Integration Harnesses -> [`references/testcontainers-and-testing.md`](./references/testcontainers-and-testing.md)
    - Component YAMLs -> [`../dapr-shared/component-templates/`](../dapr-shared/component-templates/statestores.md) and [`../dapr-shared/crd-schemas.md`](../dapr-shared/crd-schemas.md)

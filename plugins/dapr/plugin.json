@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "dapr",
-  "version": "3.3.0",
-  "description": "Master 100% open-source CNCF Dapr (v1.19+) and Dapr Agents (v1.x) plugin across Python, .NET, TypeScript, Go, and Java. Covers all Dapr building blocks, multi-app durable workflows, AI agents (ClaudeAgentExecutor & Deep Agents), live PostToolUse YAML/AST guardrails, Testcontainers, MCP, HTTP middleware, pluggable components, SVG/PNG diagrams, SRE alerts, and deployments to Local, Kubernetes, Azure Container Apps/AKS, AWS EKS/ECS, and Google Cloud GKE/Cloud Run.",
+  "version": "3.4.0",
+  "description": "Master 100% open-source CNCF Dapr (v1.19+) and Dapr Agents (v1.x) plugin across Python, .NET, TypeScript, Go, and Java. Covers all Dapr building blocks (incl. BinaryStore, Vector, Search & Durable RAG), multi-app durable workflows, AI agents (ClaudeAgentExecutor, Deep Agents, Agent HTTP/HITL APIs), multi-cloud solution planning, Dapr 1.19 upgrade readiness, live PostToolUse YAML/AST guardrails, Testcontainers, MCP, SVG/PNG diagrams, SRE alerts, and deployments to Local, Kubernetes, Azure Container Apps/AKS, AWS EKS/ECS, and Google Cloud GKE/Cloud Run.",
   "author": {
     "name": "Sahib Sawhney",
     "email": "sahibsawhneyprofessional@gmail.com"

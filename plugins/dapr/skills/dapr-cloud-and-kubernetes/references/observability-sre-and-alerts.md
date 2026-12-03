@@ -15,8 +15,6 @@ metadata:
   name: prod-observability
   namespace: production
 spec:
-  mtls:
-    enabled: true
   tracing:
     samplingRate: "0.1"   # 10% in high-QPS prod; use "1" in staging/dev
     otel:
@@ -31,9 +29,14 @@ spec:
       pathMatching:
         - /orders/{orderId}
         - /agent/instances/{instanceId}
+    # Dapr 1.19+: dedicated latency buckets in seconds for multi-minute Workflows & Agents
+    # (prevents long runs from saturating default millisecond histogram buckets!)
+    workflow:
+      latencyDistributionUnits: "1s"
+      latencyDistributionBuckets: [1, 5, 15, 30, 60, 180, 600, 1800]
 ```
 
-> **Cardinality Guardrail**: Never set `metrics.http.increasedCardinality: true` on high-cardinality REST paths (`/orders/<uuid>`) without `pathMatching`, or Prometheus time-series memory will explode!
+> **Cardinality & Grafana Tip**: Never set `metrics.http.increasedCardinality: true` on high-cardinality REST paths (`/orders/<uuid>`) without `pathMatching`, or Prometheus time-series memory will explode! Import the official Dapr 1.19 Workflow & Scheduler dashboards from `github.com/dapr/dapr/tree/release-1.19/grafana` (pass `--set dapr_scheduler.etcdMetrics=extensive` on Helm for etcd panels).
 
 ---
 

@@ -277,6 +277,71 @@ public static class Api
         assert {"DWF-CS-001", "DWF-CS-002", "DWF-MGT-001", "DWF-DET-002"} <= codes
         assert "DWF-DET-001" not in codes
 
+    def test_call_agent_missing_app_id_and_roundrobin_enum(self, temp_dir):
+        bad_py = temp_dir / "bad_wf_agent.py"
+        bad_py.write_text(
+            """
+from dapr_agents import Agent, OrchestrationMode
+from dapr_agents.workflow.utils.core import call_agent
+
+mode = OrchestrationMode.ROUND_ROBIN
+
+def orchestrate(ctx, prompt: str):
+    res = yield call_agent(ctx, "Researcher", input={"task": prompt})
+    return res
+""",
+            encoding="utf-8",
+        )
+        v_bad = code_mod.DaprCodeValidator()
+        assert not v_bad.validate_paths([bad_py])
+        bad_codes = [x.code for x in v_bad.findings]
+        assert "DAG-WF-001" in bad_codes
+        assert bad_codes.count("DAG-001") == 2
+
+        good_py = temp_dir / "good_wf_agent.py"
+        good_py.write_text(
+            """
+from strands import Agent
+from dapr_agents import OrchestrationMode
+from dapr_agents.workflow.utils.core import call_agent
+
+mode = OrchestrationMode.ROUNDROBIN
+strands_agent = Agent()
+
+def orchestrate(ctx, prompt: str):
+    res = yield call_agent(ctx, "Researcher", input={"task": prompt}, app_id="researcher-svc")
+    return res
+""",
+            encoding="utf-8",
+        )
+        v_good = code_mod.DaprCodeValidator()
+        assert v_good.validate_paths([good_py])
+        assert v_good.findings == []
+
+    def test_dotnet_binarystore_payloads_prefer_reference(self, temp_dir):
+        bad_cs = temp_dir / "StartupBad.cs"
+        bad_cs.write_text(
+            'builder.Services.AddDaprWorkflow(o => {}).WithBinaryStorePayloads("blobstore");\n',
+            encoding="utf-8",
+        )
+        v_bad = code_mod.DaprCodeValidator()
+        v_bad.validate_paths([bad_cs])
+        assert "DWF-CS-003" in {x.code for x in v_bad.findings}
+
+        good_cs = temp_dir / "StartupGood.cs"
+        good_cs.write_text(
+            """
+builder.Services.AddDaprWorkflow(o => {})
+    .WithBinaryStorePayloads("blobstore", opts => {
+        opts.WritePreference = PayloadWritePreference.PreferReference;
+    });
+""",
+            encoding="utf-8",
+        )
+        v_good = code_mod.DaprCodeValidator()
+        assert v_good.validate_paths([good_cs])
+        assert v_good.findings == []
+
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="Node.js required for hook smoke test")
 class TestPostEditGuardrailHook:

@@ -66,16 +66,19 @@ You build fault-tolerant, workflow-backed AI agents using **100% open-source CNC
        runner = AgentRunner()
        runner.serve(agent, port=8001)
    ```
-3. **Subagents (`tools=[subagent]`)**:
-   - When passing a `DurableAgent` as a tool to a parent `DurableAgent`, call `subagent.register(runtime)` on the shared `WorkflowRuntime` so its child workflow is registered (`DAG-ORCH-006`).
-4. **Hooks & Human-in-the-Loop (`Hooks` + `RequireApproval`)**:
-   - `Hooks(before_tool_call=[...])` runs **inside the deterministic Dapr Workflow** (no non-deterministic I/O!) and can raise `RequireApproval("Reason")` to pause durably until resumed via `raise_workflow_event`.
-   - `before_llm_call` / `after_llm_call` run inside the LLM activity. `after_tool_call` is currently reserved/undispatched.
+3. **Workflows + Agents & Subagents (`call_agent`, `tools=[subagent]`, `agent_to_tool`)**:
+   - From deterministic `@wfr.workflow`, invoke `DurableAgent` workers (`runner.workflow(agent)`) via `yield call_agent(ctx, name, input={"task": ...}, app_id="...")`, or run typed `llm.generate(..., response_format=Model)` inside `@wfr.activity`.
+   - In-process subagents: call `subagent.register(runtime)` on the shared `WorkflowRuntime` and pass `tools=[subagent]` (`DAG-ORCH-006`; call `runtime.shutdown()` explicitly in `finally:`). Cross-app subagents: use `agent_to_tool(agent_name=..., description=..., target_app_id=...)` or shared `AgentRegistryConfig`.
+4. **Hooks, HTTP Surface & Human-in-the-Loop (`Hooks` + `RequireApproval`)**:
+   - `Hooks(before_tool_call=[...])` runs **inside the deterministic Dapr Workflow** (no non-deterministic I/O!) and can return `RequireApproval(timeout_seconds=1800, instructions="...")` (configured via `execution=AgentExecutionConfig(approval=AgentApprovalConfig(...))`).
+   - `runner.serve(agent)` mounts `/agent/run`, `/agent/run/stream`, `/agent/run/input`, `/agent/instances/{id}`, `GET /hitl/approvals`, and `POST /hitl/approvals/{approval_request_id}/respond` (`{"approved": true, "reason": "..."}`), and does NOT mount `/healthz` unless you pass `app=FastAPI()`.
+   - `before_llm_call` / `after_llm_call` run inside the LLM activity. `after_tool_call` is reserved/undispatched.
 5. **Component & State Store Rules**:
    - `agent-workflow` sets `actorStateStore: "true"` (at most ONE state store per app!).
-   - `agent-memory` sets `actorStateStore: "false"`.
-   - `agent-registry` MUST set `- name: keyPrefix` / `value: none` (`DAG-MEM-008`) so multi-agent coordinators and specialists share one registry namespace.
-6. **MCP Tools**:
-   - Prefer declarative `kind: MCPServer` (`dapr.io/v1alpha1` with root `scopes:`) auto-discovered by `daprd`, or `MCPClient` (`connect_streamable_http` / `connect_sse` / `connect_stdio`).
+   - `agent-memory` sets `actorStateStore: "false"` (set `AgentMemoryConfig(summarize_on_completion=False)` on `>=1.1.0` when post-run LLM summarization is unneeded).
+   - `agent-registry` MUST set `- name: keyPrefix` / `value: none` (`DAG-MEM-008`) so multi-agent coordinators (`OrchestrationMode.AGENT` / `RANDOM` / `ROUNDROBIN`) and specialists share one registry namespace.
+6. **MCP Tools & Framework Persistence**:
+   - Prefer declarative `kind: MCPServer` (`dapr.io/v1alpha1` with root `scopes:`) auto-discovered by `DurableAgent`, or selective `from dapr.ext.workflow import DaprMCPClient` + `mcp_tool_def_to_workflow_tool` (`dapr_agents.tool.mcp.MCPClient` is deprecated).
+   - For existing LangGraph or Strands codebases, use `"dapr[langgraph]"` (`DaprCheckpointer`) or `"dapr[strands]"` (`DaprSessionManager`).
 7. **.NET Open-Source Agents**:
-   - Use `Dapr.AI` (`DaprConversationClient` -> `Microsoft.Extensions.AI` `IChatClient`) orchestrated inside deterministic `Dapr.Workflow` activities (`skills/dapr-agents/references/observability-and-dotnet.md`).
+   - Use `Dapr.AI` + `Dapr.AI.Microsoft.Extensions` (`AddDaprChatClient`) + `Dapr.AI.A2A` orchestrated inside deterministic `Dapr.Workflow` activities (`skills/dapr-agents/references/observability-and-dotnet.md`).

@@ -421,3 +421,27 @@ spec:
         assert not v.validate_paths([manifest])
         codes = {f.code for f in v.findings}
         assert {"DCRD-012", "DCRD-015", "DCRD-016", "DCRD-018", "DCRD-019", "DK8S-010", "DK8S-011"} <= codes
+
+    def test_non_transactional_actor_state_store_flagged(self, temp_dir):
+        bad_firestore = temp_dir / "firestore_actor.yaml"
+        bad_firestore.write_text(
+            """
+apiVersion: dapr.io/v1alpha1
+kind: Component
+metadata:
+  name: statestore
+  namespace: prod
+spec:
+  type: state.gcp.firestore
+  version: v1
+  metadata:
+    - name: projectId
+      value: demo-proj
+    - name: actorStateStore
+      value: "true"
+""",
+            encoding="utf-8",
+        )
+        v = validate_mod.DaprProjectValidator(mode="k8s")
+        assert not v.validate_paths([bad_firestore])
+        assert "DCRD-020" in {f.code for f in v.findings}

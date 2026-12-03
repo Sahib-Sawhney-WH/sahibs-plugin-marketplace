@@ -1,4 +1,4 @@
-# Contributing to the Dapr & Dapr Agents Plugin (`v3.3.0`)
+# Contributing to the Dapr & Dapr Agents Plugin (`v3.4.0`)
 
 Thank you for contributing! This guide covers local setup, repository layout, authoring rules, and validation checks.
 
@@ -33,21 +33,22 @@ plugins/dapr/
 ├── gemini-extension.json          # Gemini CLI extension manifest
 ├── AGENTS.md / CLAUDE.md / GEMINI.md
 ├── rules/AGENTS.md                # Core Dapr 1.19+ & dapr-agents 1.x rules (<24 KB)
-├── skills/                        # 10 agentskills.io-compliant skills
+├── skills/                        # 11 agentskills.io-compliant skills
 │   ├── dapr-shared/               # Shared CRD schemas, version pins, component templates & error codes
 │   ├── dapr-cli-and-local-dev/
 │   ├── dapr-building-blocks/
 │   ├── dapr-workflows/
 │   ├── dapr-agents/
+│   ├── dapr-solution-planner/     # Multi-cloud solution planner + scripts/plan_dapr_solution.py
 │   ├── dapr-cloud-and-kubernetes/
 │   ├── dapr-migrate/
 │   ├── dapr-review-and-validate/  # Includes validate_dapr.py, validate_dapr_code.py & generate_resource.py
 │   ├── dapr-mcp/
 │   └── dapr-diagrams/             # Apache-2.0 docs.dapr.io SVG/PNG engine
-├── commands/                      # 16 /dapr:* slash commands
+├── commands/                      # 20 /dapr:* slash commands
 ├── agents/                        # 11 specialized subagents
 ├── hooks/                         # PostToolUse live YAML & AST code guardrail
-├── scripts/                       # validate-plugin.mjs, cloud auth checks & dependency-analyzer.py
+├── scripts/                       # validate-plugin.mjs, check_upgrade_readiness.py, cloud auth checks & dependency-analyzer.py
 └── tests/                         # Pytest test suite
 ```
 
@@ -69,6 +70,8 @@ Run all four checks from `plugins/dapr/` before opening a pull request:
 node scripts/validate-plugin.mjs
 python skills/dapr-review-and-validate/scripts/validate_dapr.py --self-test
 python skills/dapr-review-and-validate/scripts/validate_dapr_code.py --self-test
+python skills/dapr-solution-planner/scripts/plan_dapr_solution.py --self-test
+python scripts/check_upgrade_readiness.py --self-test
 python -m pytest tests
 ```
 

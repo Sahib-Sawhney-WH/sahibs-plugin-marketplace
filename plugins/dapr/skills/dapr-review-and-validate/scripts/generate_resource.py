@@ -216,6 +216,69 @@ metadata:
 spec:
   baseUrl: "{host or 'https://api.example.com'}"{auth_block}{scopes_block}
 """,
+        "binarystore-s3": f"""apiVersion: dapr.io/v1alpha1
+kind: Component
+metadata:
+  name: {name}{ns_line}
+spec:
+  type: binarystore.aws.s3
+  version: v1
+  metadata:
+    - name: bucket
+      value: "{host or 'app-blobs'}"
+    - name: region
+      value: "us-east-1"{scopes_block}
+""",
+        "binarystore-blob": f"""apiVersion: dapr.io/v1alpha1
+kind: Component
+metadata:
+  name: {name}{ns_line}
+spec:
+  type: binarystore.azure.blobstorage
+  version: v1
+  metadata:
+    - name: accountName
+      value: "{host or 'mystorageaccount'}"
+    - name: containerName
+      value: "blobs"{scopes_block}
+""",
+        "binarystore-gcs": f"""apiVersion: dapr.io/v1alpha1
+kind: Component
+metadata:
+  name: {name}{ns_line}
+spec:
+  type: binarystore.gcp.bucket
+  version: v1
+  metadata:
+    - name: bucket
+      value: "{host or 'app-blobs'}"{scopes_block}
+""",
+        "vector-meilisearch": f"""apiVersion: dapr.io/v1alpha1
+kind: Component
+metadata:
+  name: {name}{ns_line}
+spec:
+  type: vector.meilisearch
+  version: v1
+  metadata:
+    - name: host
+      value: "{host or 'http://meilisearch:7700'}"
+    - name: apiKey
+      {"secretKeyRef:\n        name: " + secret_name + "\n        key: MEILI_MASTER_KEY" if target == "k8s" else "envRef: MEILI_MASTER_KEY"}{auth_block}{scopes_block}
+""",
+        "search-meilisearch": f"""apiVersion: dapr.io/v1alpha1
+kind: Component
+metadata:
+  name: {name}{ns_line}
+spec:
+  type: search.meilisearch
+  version: v1
+  metadata:
+    - name: host
+      value: "{host or 'http://meilisearch:7700'}"
+    - name: apiKey
+      {"secretKeyRef:\n        name: " + secret_name + "\n        key: MEILI_MASTER_KEY" if target == "k8s" else "envRef: MEILI_MASTER_KEY"}{auth_block}{scopes_block}
+""",
     }
 
     if kind not in templates:
@@ -232,6 +295,11 @@ AVAILABLE_KINDS = (
     "pubsub-redis",
     "pubsub-servicebus (aca)",
     "conversation-openai",
+    "binarystore-s3",
+    "binarystore-blob",
+    "binarystore-gcs",
+    "vector-meilisearch",
+    "search-meilisearch",
     "subscription",
     "resiliency",
     "configuration",

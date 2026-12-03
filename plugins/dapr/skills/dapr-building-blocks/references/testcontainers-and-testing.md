@@ -288,7 +288,7 @@ public sealed class DaprStateIntegrationTests : IAsyncLifetime
 
 ---
 
-## 3. Java Spring Boot 4 (`dapr-spring-boot-4-starter-test`)
+## 3. Java Spring Boot 4 (`dapr-spring-boot-starter-test`)
 
 Dapr's official Java SDK ships a first-class Testcontainers `DaprContainer` with `@ServiceConnection` auto-wiring:
 

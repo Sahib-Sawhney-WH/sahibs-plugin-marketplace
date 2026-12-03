@@ -125,23 +125,23 @@ agent = DurableAgent(
 ```
 *(Note: If registering local `MCPServer` middleware workflows like `beforeCallTool` in the same process, pass a shared `wf.WorkflowRuntime()` to both your middleware workflows and `DurableAgent(runtime=workflow_runtime)` because `daprd` accepts one gRPC workflow worker stream per app.)*
 
-### Path B: Direct `MCPClient` (Streamable HTTP, Stdio, or SSE)
-When connecting directly from Python without a `kind: MCPServer` CRD:
+### Path B: Selective Sidecar `DaprMCPClient` Wiring (or Direct `MCPClient` Fallback)
+`dapr_agents.tool.mcp.MCPClient` is **deprecated** in `dapr-agents` `1.1+` (`DeprecationWarning`) in favor of `MCPServer` auto-discovery (Path A) or explicit `dapr.ext.workflow.DaprMCPClient` + `mcp_tool_def_to_workflow_tool`:
 ```python
-from dapr_agents import AgentRunner, DurableAgent
-from dapr_agents.tool.mcp import MCPClient
+from dapr.ext.workflow import DaprMCPClient
+from dapr_agents import DurableAgent
+from dapr_agents.agents.configs import AgentMCPConfig
+from dapr_agents.tool.mcp import mcp_tool_def_to_workflow_tool
 
-async def build_mcp_agent() -> DurableAgent:
-    mcp_client = MCPClient(allowed_tools={"search_docs", "get_ticket"})
-    await mcp_client.connect_streamable_http(
-        server_name="support-mcp",
-        url="http://localhost:8080/mcp",
-    )
-    # Or stdio: await mcp_client.connect_stdio(server_name="local", command="python", args=["mcp_server.py"])
-    return DurableAgent(
-        name="SupportAgent",
-        role="Customer Support Agent",
-        instructions=["Answer support questions using connected MCP tools."],
-        tools=mcp_client.get_tools(),
-    )
+mcp_client = DaprMCPClient(timeout_in_seconds=30, allowed_tools={"search_docs", "get_ticket"})
+mcp_client.connect("support-mcp")  # Connects to `kind: MCPServer` named `support-mcp`
+tools = [mcp_tool_def_to_workflow_tool(t) for t in mcp_client.get_all_tools()]
+
+agent = DurableAgent(
+    name="SupportAgent",
+    role="Customer Support Agent",
+    instructions=["Answer support questions using connected MCP tools."],
+    tools=tools,
+    mcp=AgentMCPConfig(enabled=False),  # Disable global auto-discovery when curating per-agent MCP subsets
+)
 ```

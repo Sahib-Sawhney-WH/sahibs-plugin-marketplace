@@ -18,7 +18,7 @@ Scaffold or execute fast unit tests, Testcontainers / Dapr sidecar integration t
    - **.NET**: Inject `Mock<DaprClient>` (`Moq` / `NSubstitute`) via constructor DI; mock abstract `Mock<WorkflowContext>` (with `CreateReplaySafeLogger<T>()` and `It.IsAny<WorkflowTaskOptions>()`) to unit-test `Workflow<TIn, TOut>`, and unit-test `WorkflowActivity<TIn, TOut>` classes directly.
    - **TypeScript / Go / Java**: Inject interface wrappers around `DaprClient` (or Spring Boot `@MockitoBean DaprClient` / `DaprTestContainersConfig`).
 3. **Integration Tests (Testcontainers / Sidecar)**:
-   - Java: `io.dapr:dapr-spring-boot-4-starter-test` (`@Testcontainers` `DaprContainer`).
+   - Java: `io.dapr.spring:dapr-spring-boot-starter-test` (`@Testcontainers` `DaprContainer`).
    - .NET / Python / TS: Testcontainers Redis/Postgres + `dapr run` smoke test verifying `/v1.0/healthz/outbound`, state roundtrip, pub/sub delivery, and workflow completion.
 
 ## Examples
