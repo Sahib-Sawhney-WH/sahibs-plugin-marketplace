@@ -1,179 +1,88 @@
-# Dataverse Plugin for Claude Code
+# Microsoft Dataverse & Power Platform Master Plugin (`v2.0.0`)
 
-A comprehensive Claude Code plugin for Microsoft Dataverse integration. Perform CRUD operations, query data, manage schemas, and get guidance on building Dataverse-backed applications.
+[![Validate Plugins](https://github.com/Sahib-Sawhney-WH/sahibs-claude-plugin-marketplace/actions/workflows/ci.yml/badge.svg)](https://github.com/Sahib-Sawhney-WH/sahibs-claude-plugin-marketplace/actions/workflows/ci.yml)
 
-## Features
+**Production-grade Microsoft Dataverse (`Web API v9.2`), Dynamics 365, and Power Platform** plugin for **Claude Code, Google Antigravity, Cursor, Gemini CLI, OpenAI Codex, GitHub Copilot, Windsurf, Cline, and OpenCode**.
 
-- **MCP Server** with 13 Dataverse tools for direct data operations
-- **6 Skills** covering SDK usage, queries, app development, and schema design
-- **6 Commands** for setup, import/export, and code generation
-- **2 Agents** for data operations and architecture guidance
+Covers **22 resilient MCP tools** (auto-connect, keyless `DefaultAzureCredential`, `429 Retry-After` backoff, `DATAVERSE_READ_ONLY` audit mode), **Python (`PowerPlatform-Dataverse-Client` v1.x sync/async namespaces & DataFrames)**, **.NET (`ServiceClient`, `AzAuth` Managed Identity & `pac modelbuilder`)**, **Server-Side C# `IPlugin` & NuGet Plug-in Packages (`.nupkg` + `pac managed-identity` FIC)**, **PCF Virtual React + Fluent UI v9 Controls**, **Model-Driven TypeScript (`Xrm.WebApi`)**, **Power Platform CLI (`pac`) Enterprise ALM**, **Elastic Tables**, **Microsoft Fabric Link**, **Official Managed Dataverse MCP (`/api/mcp`) & Copilot Studio**, and **Real-Time `PostToolUse` Code & XML Guardrails**.
 
-## Quick Start
+---
 
-### Prerequisites
+## Installation Across Coding Agents
 
-- Python 3.10+
-- Access to a Microsoft Dataverse environment
-- Azure AD app registration (for authentication)
+### Claude Code (Marketplace)
+```bash
+/plugin marketplace add Sahib-Sawhney-WH/sahibs-claude-plugin-marketplace
+/plugin install dataverse
+```
 
-### Installation
+### Universal Skills CLI (Claude Code, Cursor, Codex, Antigravity, Windsurf, Cline, Copilot, OpenCode)
+```bash
+npx skills add Sahib-Sawhney-WH/sahibs-claude-plugin-marketplace/plugins/dataverse
+```
 
-1. Install the plugin in Claude Code:
-   ```bash
-   claude --plugin-dir /path/to/dataverse-plugin
-   ```
+### Cursor Marketplace / Gemini CLI
+- **Cursor**: Add `Sahib-Sawhney-WH/sahibs-claude-plugin-marketplace` via `.cursor-plugin/marketplace.json`.
+- **Gemini CLI**: `gemini extensions install https://github.com/Sahib-Sawhney-WH/sahibs-claude-plugin-marketplace --path plugins/dataverse`
 
-2. Install Python dependencies for the MCP server:
-   ```bash
-   pip install -r mcp/requirements.txt
-   ```
+### MCP Server Dependencies (Optional — Required Only for Live Environment Queries)
+```bash
+pip install -r plugins/dataverse/mcp/requirements.txt
+```
 
-3. Configure your connection:
-   ```bash
-   /dataverse:setup
-   ```
+---
 
-## Components
+## What's Inside (`v2.0.0`)
 
-### MCP Tools
+### 1. 22-Tool Resilient Dataverse MCP Server (`mcp/dataverse_server.py`)
 
-| Tool | Description |
-|------|-------------|
-| `dataverse_connect` | Connect to Dataverse environment |
-| `dataverse_list_tables` | List all tables |
-| `dataverse_get_table_info` | Get table schema |
-| `dataverse_query` | Query with OData |
-| `dataverse_query_sql` | Query with SQL |
-| `dataverse_get_record` | Get single record |
-| `dataverse_create_record` | Create one record |
-| `dataverse_create_records` | Bulk create records |
-| `dataverse_update_record` | Update record |
-| `dataverse_delete_record` | Delete record |
-| `dataverse_create_table` | Create custom table |
-| `dataverse_create_column` | Add columns to table |
-| `dataverse_upload_file` | Upload file |
-| `dataverse_download_file` | Download file |
+| Category | Tools |
+| :--- | :--- |
+| **Auth & Diagnostics** | `dataverse_connect`, `dataverse_whoami` (live `UserId`, `OrganizationId`, `x-ms-dop-hint` & remaining 5-min quota) |
+| **Metadata & ALM** | `dataverse_list_tables`, `dataverse_get_table_info` (columns + Alternate Keys), `dataverse_list_solutions`, `dataverse_create_table`, `dataverse_create_column` |
+| **Query Engines** | `dataverse_query` (OData v4 + `@odata.nextLink` + formatted values), `dataverse_query_fetchxml` (outer joins & aggregations), `dataverse_query_sql` (validated read-only `SELECT`) |
+| **CRUD, Bulk & Sync** | `dataverse_get_record`, `dataverse_create_record`, `dataverse_create_records` (`CreateMultiple`), `dataverse_update_record` (`If-Match: *`), `dataverse_upsert_record` (Alternate Keys), `dataverse_delete_record` |
+| **Relationships, Batch & Actions** | `dataverse_associate` (`$ref`), `dataverse_disassociate` (`$ref`), `dataverse_execute_action` (bound/unbound Custom APIs), `dataverse_batch` (atomic ACID `$batch` changesets) |
+| **File / Image Columns** | `dataverse_upload_file` (direct `<120MB` or chunked large files), `dataverse_download_file` |
 
-### Skills
+### 2. 11 Modular Skills (`skills/`)
 
-| Skill | Description |
-|-------|-------------|
-| `dataverse-sdk` | SDK usage, authentication, error handling |
-| `dataverse-queries` | OData and SQL query syntax |
-| `dataverse-python-apps` | Building Python apps with Dataverse |
-| `dataverse-power-platform` | Power Apps, Power Automate, Power BI |
-| `dataverse-web-apps` | Multi-language web app integration |
-| `dataverse-schema-design` | Table design best practices |
+| Skill | Purpose |
+| :--- | :--- |
+| `dataverse-sdk` | Official Python SDK (`PowerPlatform-Dataverse-Client>=1.0.0` namespaces `records`, `query`, `tables`, `files`, `batch`, `dataframe`, `AsyncDataverseClient`) + `.NET` `ServiceClient` (`AzAuth` Managed Identity, `Clone()`, `pac modelbuilder`) + `429 Retry-After` & `x-ms-dop-hint` |
+| `dataverse-queries` | OData v4 (`$select`, `$filter`, `$expand`, formatted values, Change Tracking `@odata.deltaLink`), FetchXML (outer joins, aggregations, paging cookies), and SQL (`?sql=` & TDS `:5558`) |
+| `dataverse-schema-design` | Standard, Activity, Virtual & Cosmos DB **Elastic Tables** (`partitionid` + `TTL`), Alternate Keys, Global Choices, Formula/Rollup columns, Modernized Business Units, and `POA`-safe Security Roles |
+| `dataverse-python-apps` | FastAPI `AsyncDataverseClient` lifespan services, pandas DataFrame analytics, idempotent `UpsertMultiple` ETL, and durable workflow activities |
+| `dataverse-web-apps` | Polyglot Web API `v9.2` (`.NET`, TypeScript/Node.js `@azure/identity`), root OAuth scopes, OBO delegation, and Azure Service Bus / Event Grid webhooks |
+| `dataverse-plugins-and-custom-apis` | Stateless C# `IPlugin` (`PreValidation`/`PreOperation`/`PostOperation`, `context.Depth` guards), Dependent Assembly `.nupkg` (`pac plugin init`), `pac managed-identity` FIC, and Custom APIs |
+| `dataverse-alm-and-pac-cli` | `pac` CLI (`solution init/clone/export/unpack/pack/import/check`), Managed vs Unmanaged ALM, Key Vault Secret Environment Variables, Connection References, and Federated OIDC CI/CD |
+| `dataverse-pcf-and-client-scripts` | Virtual PCF Controls (`React` `16.14.0` + `Fluent` `9.46.2` platform libraries), `ControlManifest.Input.xml`, and `@types/xrm` TypeScript `Xrm.WebApi` form/command handlers |
+| `dataverse-power-platform` | Delegation-safe Canvas Power Fx, Power Automate filtered triggers & changesets, Power BI query folding, Microsoft Fabric Link, Copilot Studio, and Managed Dataverse MCP (`/api/mcp`) |
+| `dataverse-review-and-validate` | Static audit (`DDV-*`, `DSOL-*`, `DPCF-*`) + automated Python CLI code (`validate_dataverse_code.py`) & XML/ALM (`validate_dataverse_xml.py`) validators |
+| `dataverse-shared` | Shared version matrix, Service Protection API limits, Dataverse hex error catalog (`0x8004...`, `AADSTS500011`), and audit report template |
 
-### Commands
+### 3. 12 Slash Commands (`commands/`)
 
-| Command | Description |
-|---------|-------------|
-| `/dataverse:setup` | Configure connection settings |
-| `/dataverse:status` | Check connection and list tables |
-| `/dataverse:import` | Import data from CSV/JSON |
-| `/dataverse:export` | Export table data to file |
-| `/dataverse:generate-client` | Generate typed Python client |
-| `/dataverse:scaffold-app` | Scaffold new application |
+`/dataverse:setup`, `/dataverse:status`, `/dataverse:query`, `/dataverse:schema`, `/dataverse:import`, `/dataverse:export`, `/dataverse:generate-client`, `/dataverse:scaffold-app`, `/dataverse:plugin`, `/dataverse:pcf`, `/dataverse:solution`, and `/dataverse:audit`.
 
-### Agents
+### 4. 6 Expert Subagents (`agents/`)
 
-| Agent | Description |
-|-------|-------------|
-| `dataverse-assistant` | Data operations (CRUD, queries) |
-| `dataverse-architect` | Schema design, architecture guidance |
+`dataverse-assistant`, `dataverse-architect`, `plugin-developer`, `alm-specialist`, `pcf-and-frontend-expert`, and `integration-expert`.
 
-## Authentication
+### 5. Real-Time `PostToolUse` Guardrail Hook (`hooks/`)
 
-The plugin supports three authentication methods:
+`hooks/hooks.json` + `hooks/post-edit-guardrail.mjs` automatically validates edited Dataverse `.py`/`.cs`/`.ts`/`.js` files and `Solution.xml` / `ControlManifest.Input.xml` / deployment settings JSON in real time (`<5ms` fast exit on unrelated files).
 
-### Interactive Browser (Development)
-Opens a browser for user sign-in. Best for development.
+---
 
-### Device Code (Headless)
-Displays a code to enter on another device. Use for servers without browsers.
-
-### Client Secret (Production)
-Service principal authentication. Requires:
-- Azure Tenant ID
-- Azure Client ID
-- Azure Client Secret
-
-## Configuration
-
-Set environment variables or create `.claude/dataverse.local.md`:
+## Verification & Self-Tests
 
 ```bash
-# Environment variables
-export DATAVERSE_URL="https://yourorg.crm.dynamics.com"
-export DATAVERSE_AUTH_METHOD="client_secret"
-export AZURE_TENANT_ID="00000000-0000-0000-0000-000000000000"
-export AZURE_CLIENT_ID="00000000-0000-0000-0000-000000000000"
-export AZURE_CLIENT_SECRET="your-secret"
+node scripts/validate-plugin.mjs
+python mcp/dataverse_server.py --self-test
+python skills/dataverse-review-and-validate/scripts/validate_dataverse_code.py --self-test
+python skills/dataverse-review-and-validate/scripts/validate_dataverse_xml.py --self-test
+python -m pytest tests
 ```
 
-## Usage Examples
-
-### Query Records
-```
-"Query all active accounts from Dataverse"
-"Find contacts with email ending in @contoso.com"
-"Show me the top 10 opportunities by revenue"
-```
-
-### Create Records
-```
-"Create a new account named Contoso Ltd"
-"Add a contact John Doe linked to account xyz"
-```
-
-### Design Help
-```
-"How should I design tables for a project management app?"
-"What's the best way to structure customer orders?"
-```
-
-### App Development
-```
-"Help me build a FastAPI app that uses Dataverse"
-"Generate a typed Python client for the account table"
-```
-
-## Project Structure
-
-```
-dataverse-plugin/
-├── .claude-plugin/
-│   └── plugin.json
-├── mcp/
-│   ├── dataverse_server.py
-│   └── requirements.txt
-├── skills/
-│   ├── dataverse-sdk/
-│   ├── dataverse-queries/
-│   ├── dataverse-python-apps/
-│   ├── dataverse-power-platform/
-│   ├── dataverse-web-apps/
-│   └── dataverse-schema-design/
-├── commands/
-│   ├── setup.md
-│   ├── status.md
-│   ├── import.md
-│   ├── export.md
-│   ├── generate-client.md
-│   └── scaffold-app.md
-├── agents/
-│   ├── dataverse-assistant.md
-│   └── dataverse-architect.md
-├── .mcp.json
-└── README.md
-```
-
-## License
-
-MIT License
-
-## Contributing
-
-Contributions welcome! Please submit issues and pull requests.
+See [COMPATIBILITY.md](./COMPATIBILITY.md) and [CONTRIBUTING.md](./CONTRIBUTING.md) for SDK matrices and contribution guidelines.

@@ -5,10 +5,11 @@
       "args": ["${CLAUDE_PLUGIN_ROOT}/mcp/dataverse_server.py"],
       "env": {
         "DATAVERSE_URL": "${DATAVERSE_URL}",
-        "DATAVERSE_AUTH_METHOD": "${DATAVERSE_AUTH_METHOD:-interactive}",
+        "DATAVERSE_AUTH_METHOD": "${DATAVERSE_AUTH_METHOD:-default}",
+        "DATAVERSE_READ_ONLY": "${DATAVERSE_READ_ONLY:-false}",
+        "AZURE_TENANT_ID": "${AZURE_TENANT_ID}",
         "AZURE_CLIENT_ID": "${AZURE_CLIENT_ID}",
-        "AZURE_CLIENT_SECRET": "${AZURE_CLIENT_SECRET}",
-        "AZURE_TENANT_ID": "${AZURE_TENANT_ID}"
+        "AZURE_CLIENT_SECRET": "${AZURE_CLIENT_SECRET}"
       }
     }
   }

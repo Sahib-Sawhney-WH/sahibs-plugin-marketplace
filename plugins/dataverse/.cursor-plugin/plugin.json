@@ -1,0 +1,24 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "dataverse",
+  "version": "2.0.0",
+  "description": "Microsoft Dataverse & Power Platform skills, MCP server, commands, subagents, and live guardrails for Web API v9.2, Python/C#/TS SDKs, C# IPlugin, PCF controls, and pac CLI ALM.",
+  "author": {
+    "name": "Sahib Sawhney",
+    "url": "https://github.com/Sahib-Sawhney-WH/sahibs-claude-plugin-marketplace"
+  },
+  "homepage": "https://learn.microsoft.com/power-apps/developer/data-platform/",
+  "repository": "https://github.com/Sahib-Sawhney-WH/sahibs-claude-plugin-marketplace",
+  "license": "MIT",
+  "keywords": [
+    "dataverse",
+    "dynamics-365",
+    "power-platform",
+    "pcf",
+    "iplugin",
+    "odata",
+    "fetchxml",
+    "pac-cli",
+    "mcp"
+  ]
+}

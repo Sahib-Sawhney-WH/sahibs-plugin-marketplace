@@ -1,76 +1,15 @@
 ---
-description: Import data from CSV or JSON file into Dataverse
+description: "Bulk import CSV or JSON data into Dataverse using Alternate Key Upsert or CreateMultiple batching with 429 Retry-After protection"
 argument-hint: "<table_name> <file_path>"
-allowed-tools:
-  - Read
-  - Bash
-  - mcp__dataverse__dataverse_connect
-  - mcp__dataverse__dataverse_create_records
-  - mcp__dataverse__dataverse_get_table_info
-  - AskUserQuestion
 ---
 
-# Dataverse Import Command
+# `/dataverse:import` — High-Throughput Idempotent Data Import
 
-Import data from a CSV or JSON file into a Dataverse table.
+Import CSV or JSON records safely into a Dataverse table (`skills/dataverse-sdk/references/crud-examples.md`).
 
-## Instructions
-
-When the user runs `/dataverse:import <table> <file>`:
-
-1. **Parse arguments**
-   - Table name (schema name like "account" or "new_mytable")
-   - File path (CSV or JSON)
-
-2. **Validate inputs**
-   - Check file exists
-   - Determine file type from extension
-   - Get table schema to validate columns
-
-3. **Read and parse file**
-   - For CSV: Parse with headers as column names
-   - For JSON: Expect array of objects
-
-4. **Map columns**
-   - Show detected columns
-   - Ask user to confirm mapping to Dataverse columns
-   - Handle column name case differences
-
-5. **Import data**
-   - Use `dataverse_create_records` for bulk import
-   - Process in batches of 100 records
-   - Report progress
-
-6. **Report results**
-   - Records imported successfully
-   - Any errors encountered
-   - Record IDs created
-
-### CSV Format Example
-```csv
-name,telephone1,websiteurl
-Contoso,555-0100,https://contoso.com
-Fabrikam,555-0200,https://fabrikam.com
-```
-
-### JSON Format Example
-```json
-[
-  {"name": "Contoso", "telephone1": "555-0100"},
-  {"name": "Fabrikam", "telephone1": "555-0200"}
-]
-```
-
-### Column Mapping
-
-If CSV/JSON column names don't match Dataverse exactly:
-- Show the mapping
-- Allow user to confirm or adjust
-- Lowercase column names automatically
-
-### Error Handling
-
-- Validate required columns exist
-- Check data types match
-- Report failed records with reason
-- Continue processing on individual record errors
+## Workflow
+1. **Inspect Target Schema**: Call `dataverse_get_table_info` to check required columns, data types, navigation properties for `@odata.bind`, and available **Alternate Keys**.
+2. **Preview Column Mapping & Mode**:
+   - Show proposed CSV/JSON -> Dataverse logical column mapping and ask user to confirm before writing.
+   - Prefer **idempotent `dataverse_upsert_record`** when an Alternate Key exists; otherwise batch in chunks of 100–250 rows via **`dataverse_create_records` (`CreateMultiple`)**.
+3. **Execute & Summarize**: Import batches while honoring Service Protection limits (`429 Retry-After`), then report created/updated counts and any failed row diagnostics.

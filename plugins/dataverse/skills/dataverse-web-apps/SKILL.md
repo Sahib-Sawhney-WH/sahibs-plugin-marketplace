@@ -1,195 +1,68 @@
-# dataverse-web-apps
+---
+name: dataverse-web-apps
+description: "Integrates .NET, Node.js/TypeScript, and polyglot backends with Microsoft Dataverse Web API v9.2, Entra OAuth 2.0 scopes, Alternate Key Upsert, $batch transactions, and Azure Service Bus / Event Grid webhooks."
+---
 
-This skill provides guidance on building web applications (any language) that connect to Microsoft Dataverse. Use when users ask about ".NET Dataverse", "Node.js Dataverse", "JavaScript Dataverse", "REST API Dataverse", "web app Dataverse", "OAuth Dataverse", or need help with web application integration.
+# Polyglot Web Apps & REST Integration (`Web API v9.2`)
 
-## Dataverse Web API
+## 1. Critical Web API v9.2 Rules
 
-All languages can access Dataverse via the OData Web API.
+1. **Entra Token Scope (`DDV-AUTH-001`)**:
+   - Token scope: **`https://<org>.crm.dynamics.com/.default`** (root URL!).
+   - HTTP base URL: **`https://<org>.crm.dynamics.com/api/data/v9.2/`**.
+   - **Never** request scope `https://<org>.crm.dynamics.com/api/data/v9.2/.default`—Entra rejects it with `AADSTS500011`!
+2. **Required Headers on Every Request**:
+   ```http
+   Authorization: Bearer <access_token>
+   OData-MaxVersion: 4.0
+   OData-Version: 4.0
+   Accept: application/json
+   ```
+3. **Plural `EntitySetName` (`DDV-ODATA-003`)**:
+   - `/api/data/v9.2/accounts`, `/contacts`, `/opportunities`, `/incidents`, `/systemusers` (never singular `/account`).
+4. **`204 No Content` vs `Prefer: return=representation`**:
+   - By default, `POST` and `PATCH` return `204 No Content` with the GUID in the `OData-EntityId` header. Add `Prefer: return=representation` when you want the created/updated JSON body back in one round-trip!
 
-**Base URL:** `https://yourorg.api.crm.dynamics.com/api/data/v9.2/`
+---
 
-### Authentication
+## 2. Production TypeScript / Node.js Client (`@azure/identity` + Native `fetch`)
 
-Dataverse uses OAuth 2.0. Get an access token first:
+```typescript
+import { DefaultAzureCredential } from "@azure/identity";
 
-```
-POST https://login.microsoftonline.com/{tenant}/oauth2/v2.0/token
-Content-Type: application/x-www-form-urlencoded
+export class DataverseRestClient {
+  private readonly orgUrl: string;
+  private readonly apiRoot: string;
+  private readonly scope: string;
+  private readonly credential = new DefaultAzureCredential();
 
-client_id={app_id}
-&client_secret={secret}
-&scope=https://yourorg.crm.dynamics.com/.default
-&grant_type=client_credentials
-```
+  constructor(orgUrl: string) {
+    this.orgUrl = orgUrl.replace(/\/+$/, "").replace(/\/api\/data\/v\d+\.\d+.*$/i, "");
+    this.apiRoot = `${this.orgUrl}/api/data/v9.2`;
+    this.scope = `${this.orgUrl}/.default`; // Root org URL scope!
+  }
 
-### REST API Examples
-
-**List records:**
-```http
-GET /api/data/v9.2/accounts?$select=name,telephone1&$top=10
-Authorization: Bearer {access_token}
-```
-
-**Get single record:**
-```http
-GET /api/data/v9.2/accounts({guid})
-Authorization: Bearer {access_token}
-```
-
-**Create record:**
-```http
-POST /api/data/v9.2/accounts
-Authorization: Bearer {access_token}
-Content-Type: application/json
-
-{"name": "New Account", "telephone1": "555-0100"}
-```
-
-**Update record:**
-```http
-PATCH /api/data/v9.2/accounts({guid})
-Authorization: Bearer {access_token}
-Content-Type: application/json
-
-{"telephone1": "555-0200"}
-```
-
-**Delete record:**
-```http
-DELETE /api/data/v9.2/accounts({guid})
-Authorization: Bearer {access_token}
-```
-
-## Node.js Client
-
-```javascript
-const axios = require('axios');
-const { ConfidentialClientApplication } = require('@azure/msal-node');
-
-// Authentication
-const msalConfig = {
-    auth: {
-        clientId: process.env.AZURE_CLIENT_ID,
-        clientSecret: process.env.AZURE_CLIENT_SECRET,
-        authority: `https://login.microsoftonline.com/${process.env.AZURE_TENANT_ID}`
-    }
-};
-
-const cca = new ConfidentialClientApplication(msalConfig);
-
-async function getToken() {
-    const result = await cca.acquireTokenByClientCredential({
-        scopes: [`${process.env.DATAVERSE_URL}/.default`]
+  async request<T = unknown>(path: string, init: RequestInit = {}): Promise<T | null> {
+    const { token } = await this.credential.getToken(this.scope);
+    const res = await fetch(`${this.apiRoot}/${path.replace(/^\/+/, "")}`, {
+      ...init,
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: "application/json",
+        "OData-MaxVersion": "4.0",
+        "OData-Version": "4.0",
+        ...(init.body ? { "Content-Type": "application/json; charset=utf-8" } : {}),
+        ...(init.headers || {}),
+      },
     });
-    return result.accessToken;
-}
-
-// Dataverse client
-class DataverseClient {
-    constructor(baseUrl) {
-        this.baseUrl = `${baseUrl}/api/data/v9.2`;
-    }
-
-    async request(method, path, data = null) {
-        const token = await getToken();
-        const response = await axios({
-            method,
-            url: `${this.baseUrl}${path}`,
-            headers: {
-                'Authorization': `Bearer ${token}`,
-                'Content-Type': 'application/json',
-                'OData-MaxVersion': '4.0',
-                'OData-Version': '4.0'
-            },
-            data
-        });
-        return response.data;
-    }
-
-    async listAccounts() {
-        return this.request('get', '/accounts?$select=name,telephone1&$top=100');
-    }
-
-    async createAccount(data) {
-        return this.request('post', '/accounts', data);
-    }
+    if (res.status === 204) return null;
+    if (!res.ok) throw new Error(`Dataverse HTTP ${res.status}: ${await res.text()}`);
+    return (await res.json()) as T;
+  }
 }
 ```
 
-## .NET Client
-
-```csharp
-using Microsoft.Identity.Client;
-using System.Net.Http;
-using System.Net.Http.Headers;
-
-public class DataverseClient
-{
-    private readonly HttpClient _httpClient;
-    private readonly string _baseUrl;
-    private readonly IConfidentialClientApplication _app;
-
-    public DataverseClient(string baseUrl, string tenantId, string clientId, string clientSecret)
-    {
-        _baseUrl = $"{baseUrl}/api/data/v9.2";
-        _httpClient = new HttpClient();
-
-        _app = ConfidentialClientApplicationBuilder
-            .Create(clientId)
-            .WithClientSecret(clientSecret)
-            .WithAuthority($"https://login.microsoftonline.com/{tenantId}")
-            .Build();
-    }
-
-    private async Task<string> GetTokenAsync()
-    {
-        var result = await _app.AcquireTokenForClient(
-            new[] { $"{_baseUrl}/.default" }
-        ).ExecuteAsync();
-        return result.AccessToken;
-    }
-
-    public async Task<string> ListAccountsAsync()
-    {
-        var token = await GetTokenAsync();
-        _httpClient.DefaultRequestHeaders.Authorization =
-            new AuthenticationHeaderValue("Bearer", token);
-
-        var response = await _httpClient.GetAsync(
-            $"{_baseUrl}/accounts?$select=name,telephone1"
-        );
-        return await response.Content.ReadAsStringAsync();
-    }
-}
-```
-
-## OAuth Flows
-
-### Client Credentials (Server-to-Server)
-- Best for backend services
-- No user interaction required
-- Uses app registration + client secret
-
-### Authorization Code (User Context)
-- Best for user-facing apps
-- User signs in via browser
-- Access data as the user
-
-### Device Code
-- Best for CLI tools
-- User enters code on separate device
-
-## Security Best Practices
-
-1. **Never expose client secrets** in frontend code
-2. **Use HTTPS** for all API calls
-3. **Implement token caching** to reduce auth calls
-4. **Handle token refresh** before expiration
-5. **Use minimal permissions** in app registration
-6. **Validate user permissions** in your app
+---
 
 ## References
-
-- See `references/dotnet-client.md` for .NET examples
-- See `references/nodejs-client.md` for Node.js examples
-- See `references/oauth-flows.md` for authentication details
+- [references/dotnet-node-and-webhooks.md](./references/dotnet-node-and-webhooks.md) — ASP.NET Core `ServiceClient` DI, On-Behalf-Of (OBO) user delegation, and Azure Service Bus / Event Grid Dataverse webhooks

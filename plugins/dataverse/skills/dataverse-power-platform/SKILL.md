@@ -1,172 +1,45 @@
-# dataverse-power-platform
+---
+name: dataverse-power-platform
+description: "Integrates Microsoft Dataverse with Canvas Apps (delegation-safe Power Fx), Model-Driven Apps, Power Automate flows, Power BI query folding, Microsoft Fabric Link, Copilot Studio, and the official managed Dataverse MCP server (/api/mcp)."
+---
 
-This skill provides guidance on integrating with the Microsoft Power Platform ecosystem. Use when users ask about "Power Apps", "Power Automate", "Power BI", "Dataverse connector", "canvas app", "model-driven app", "Power Automate flow", or need help with Power Platform integration.
+# Power Platform, Microsoft Fabric Link, Copilot Studio & Managed MCP
 
-## Power Apps Integration
+## 1. Canvas Apps: Delegation-Safe Power Fx Rules
 
-### Canvas Apps with Dataverse
-Canvas apps can connect to Dataverse tables as data sources.
+Canvas apps cap **non-delegable** operations at `500` (max `2,000`) rows, silently truncating results on large Dataverse tables!
+- **Delegable Functions on Dataverse**: `Filter`, `Search`, `LookUp`, `Sort`, `SortByColumns`, plus server-side aggregates `Sum`, `Average`, `Min`, `Max`, `CountRows` (within Dataverse aggregate limits).
+- **Delegable Operators**: `=`, `<>`, `<`, `<=`, `>`, `>=`, `And`, `Or`, `StartsWith`, `IsBlank`, `In`.
+- **Avoid Non-Delegable Patterns**: Never wrap column names in Power Fx text/math transforms inside `Filter(...)` (e.g., `Filter(Accounts, Lower(Name) = "contoso")` breaks delegation!). Pre-compute normalized values in a **Formula / Calculated column** instead.
+- **Explicit Column Selection**: Enable **Explicit column selection** in Canvas App settings so Power Apps automatically projects `$select` instead of fetching entire rows.
 
-**Connection setup:**
-1. Add Dataverse connector in Power Apps
-2. Select tables to use
-3. Use formulas to read/write data
+---
 
-**Common formulas:**
-```
-// Read all accounts
-ClearCollect(colAccounts, Accounts)
+## 2. Power Automate Dataverse Connector Best Practices
 
-// Filter records
-Filter(Accounts, Status = "Active")
+1. **Always Filter Triggers at the Source**:
+   - On `When a row is added, modified or deleted`, ALWAYS set **Select columns** (comma-separated logical names, e.g. `statuscode,estimatedvalue`—prevents infinite self-trigger loops!) AND **Filter rows** (OData filter, e.g. `statecode eq 0`).
+2. **Use Connection References & Child Flows**:
+   - Bind every step via a solution **Connection Reference** (never raw personal connections) and authenticate production flows with a **Service Principal Application User**.
+3. **Changeset Scope for Atomic Writes**:
+   - Wrap multi-row Power Automate Dataverse writes inside **Perform a changeset request** so partial failures roll back cleanly.
 
-// Create record
-Patch(Accounts, Defaults(Accounts), {Name: "New Account"})
+---
 
-// Update record
-Patch(Accounts, LookUp(Accounts, AccountId = varId), {Name: "Updated"})
+## 3. Analytics: Power BI Query Folding & Microsoft Fabric Link
 
-// Delete record
-Remove(Accounts, LookUp(Accounts, AccountId = varId))
-```
+- **Microsoft Fabric Link for Dataverse** (supersedes legacy Export to Data Lake): Zero-ETL shortcuts directly into **Microsoft Fabric OneLake** Delta Parquet tables—run Spark, SQL analytics endpoint, and Power BI **Direct Lake** without consuming Dataverse API request limits!
+- **Power BI Connector**: When connecting directly via `CommonDataService.Database`, keep filtering (`Table.SelectRows`) and column projection (`Table.SelectColumns`) as the **very first Power Query M steps** so View Native Query confirms **Query Folding** is active.
 
-### Model-Driven Apps
-Model-driven apps are built directly on Dataverse tables.
+---
 
-**Key components:**
-- **Tables** - Define the data structure
-- **Forms** - UI for viewing/editing records
-- **Views** - Lists of records with filters
-- **Business rules** - Validation logic
-- **Dashboards** - Analytics and charts
+## 4. Official Managed Dataverse MCP Server (`/api/mcp`) vs Local Python MCP
 
-**Best practices:**
-1. Design tables before building the app
-2. Use business rules for validation
-3. Create multiple views for different scenarios
-4. Use security roles for access control
+Microsoft provides a hosted remote MCP endpoint on every Dataverse environment (`https://<org>.crm.dynamics.com/api/mcp`) alongside this plugin's local 22-tool `mcp/dataverse_server.py`:
+- **Remote Managed `/api/mcp`**: Built-in for **Copilot Studio**, VS Code GitHub Copilot, and Admin-allowlisted external MCP clients with centralized PPAC governance and user OAuth RLS.
+- **Local `mcp/dataverse_server.py` (this plugin)**: Ideal when you need **keyless Managed Identity / Service Principal automation**, **`$batch` transactions**, **Alternate Key `Upsert`**, **FetchXML**, **`CreateMultiple`**, **file column streaming**, or **`DATAVERSE_READ_ONLY=true`** local guardrails.
 
-## Power Automate Integration
-
-### Dataverse Triggers
-```
-When a row is added, modified or deleted
-├── Table name: Accounts
-├── Scope: Organization
-└── Filter rows: statecode eq 0
-```
-
-### Dataverse Actions
-```
-// List rows
-List rows
-├── Table name: Accounts
-├── Select columns: name,telephone1
-├── Filter rows: statecode eq 0
-└── Row count: 100
-
-// Get a row by ID
-Get a row by ID
-├── Table name: Accounts
-└── Row ID: @{triggerOutputs()?['body/accountid']}
-
-// Add a new row
-Add a new row
-├── Table name: Accounts
-└── Name: "New Account"
-
-// Update a row
-Update a row
-├── Table name: Accounts
-├── Row ID: @{variables('accountId')}
-└── Name: "Updated Name"
-
-// Delete a row
-Delete a row
-├── Table name: Accounts
-└── Row ID: @{variables('accountId')}
-```
-
-### Flow Patterns
-
-**Sync data from external system:**
-```
-HTTP Request received
-    ↓
-Parse JSON
-    ↓
-Apply to each (items)
-    ↓
-    ├── List rows (check if exists)
-    ├── Condition (exists?)
-    │   ├── Yes → Update a row
-    │   └── No → Add a new row
-```
-
-**Send notification on record change:**
-```
-When a row is added (Accounts)
-    ↓
-Get a row by ID (Owner)
-    ↓
-Send an email (to Owner)
-```
-
-## Power BI Integration
-
-### Direct Dataverse Connection
-1. Get Data > Dataverse
-2. Sign in with your account
-3. Select tables
-4. Load or Transform data
-
-### Query Optimization
-```
-// Use query folding
-let
-    Source = CommonDataService.Database("https://yourorg.crm.dynamics.com"),
-    accounts = Source{[Schema="dbo", Item="account"]}[Data],
-    filtered = Table.SelectRows(accounts, each [statecode] = 0),
-    selected = Table.SelectColumns(filtered, {"name", "revenue"})
-in
-    selected
-```
-
-### Best Practices for Power BI
-1. **Use query folding** - Let Dataverse do filtering
-2. **Limit columns** - Only import needed fields
-3. **Use incremental refresh** - For large datasets
-4. **Schedule refreshes** - During off-peak hours
-
-## Python to Power Platform
-
-### Call Power Automate from Python
-```python
-import requests
-
-# HTTP trigger URL from Power Automate
-flow_url = "https://prod-xx.westus.logic.azure.com/workflows/..."
-
-# Trigger the flow
-response = requests.post(flow_url, json={
-    "account_name": "New Account",
-    "source": "Python App"
-})
-```
-
-### Sync Python App with Dataverse
-```python
-# Python app writes to Dataverse
-# Power Automate flow triggers on change
-# Sends notifications, updates other systems
-
-client = get_client()
-client.create("account", {"name": "From Python"})
-# Power Automate flow handles the rest
-```
+---
 
 ## References
-
-- See `references/power-apps.md` for Power Apps patterns
-- See `references/power-automate.md` for flow examples
-- See `references/power-bi.md` for reporting patterns
+- [references/copilot-mcp-and-fabric.md](./references/copilot-mcp-and-fabric.md) — Configuring `/api/mcp` in Power Platform Admin Center, Copilot Studio autonomous Dataverse triggers, and Fabric Link setup

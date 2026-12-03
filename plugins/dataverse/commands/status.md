@@ -1,67 +1,13 @@
 ---
-description: Check Dataverse connection status and list tables
-allowed-tools:
-  - Read
-  - mcp__dataverse__dataverse_connect
-  - mcp__dataverse__dataverse_list_tables
+description: "Check Microsoft Dataverse connectivity (WhoAmI), toolchain readiness, Service Protection rate limits, solutions, and tables"
 ---
 
-# Dataverse Status Command
+# `/dataverse:status` — Environment, Identity & Rate-Limit Status
 
-Check the current Dataverse connection status and list available tables.
+Inspect local toolchain readiness and live Dataverse environment health.
 
-## Instructions
-
-When the user runs `/dataverse:status`:
-
-1. **Check for configuration**
-   - Read `.claude/dataverse.local.md` if it exists
-   - Extract connection settings
-
-2. **Connect to Dataverse**
-   - Use `dataverse_connect` MCP tool with configured settings
-   - Report success or failure
-
-3. **List tables**
-   - Use `dataverse_list_tables` MCP tool
-   - Show count of tables
-   - List first 20 tables alphabetically
-
-4. **Report status**
-   - Connection: Connected/Disconnected
-   - Environment URL
-   - Auth method
-   - Table count
-   - Sample tables
-
-### Output Format
-
-```
-Dataverse Connection Status
-===========================
-
-Status: Connected
-Environment: https://yourorg.crm.dynamics.com
-Auth Method: interactive
-Tables Found: 245
-
-Sample Tables:
-- account
-- contact
-- lead
-- opportunity
-- new_customtable
-...
-
-Use the dataverse MCP tools to query data:
-- dataverse_query: Query records
-- dataverse_get_record: Get single record
-- dataverse_create_record: Create record
-```
-
-### Error Handling
-
-If connection fails:
-- Show the error message
-- Suggest running `/dataverse:setup` to configure
-- Check if credentials are expired
+## Workflow
+1. **Local Toolchain Check**: Run `python scripts/check-dataverse-env.py` (`PowerPlatform-Dataverse-Client`, `azure-identity`, `mcp`, `pac`, `az`, `dotnet`, `node`).
+2. **Live Dataverse Check**:
+   - Call `dataverse_whoami` to display Environment URL, Auth Method, `DATAVERSE_READ_ONLY` state, `UserId`, `BusinessUnitId`, `OrganizationId`, remaining 5-minute burst budget (`x-ms-ratelimit-burst-remaining-xrm-requests`), and `x-ms-dop-hint`.
+   - Call `dataverse_list_solutions(unmanaged_only=True)` and `dataverse_list_tables(custom_only=True, limit=25)` to summarize active unmanaged solutions, publisher prefixes, and custom tables.

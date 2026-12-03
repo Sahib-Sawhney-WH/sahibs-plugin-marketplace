@@ -1,20 +1,28 @@
 {
   "name": "dataverse",
-  "version": "0.1.0",
-  "description": "Microsoft Dataverse integration for Claude Code - CRUD operations, querying, metadata management, and app development assistance",
+  "displayName": "Microsoft Dataverse & Power Platform Master Plugin",
+  "version": "2.0.0",
+  "description": "Master Microsoft Dataverse & Power Platform plugin for Python (PowerPlatform-Dataverse-Client v1.x), .NET (ServiceClient & IPlugin), TypeScript (Xrm.WebApi & PCF), pac CLI ALM, Elastic Tables, Copilot Studio MCP, and Web API v9.2. Includes 22 MCP tools, 11 skills, 12 commands, 6 subagents, and live PostToolUse guardrails.",
   "author": {
-    "name": "RSM Power Factory",
-    "email": "powerfactory@rsmus.com"
+    "name": "Sahib Sawhney",
+    "email": "sahibsawhneyprofessional@gmail.com"
   },
+  "homepage": "https://learn.microsoft.com/power-apps/developer/data-platform/",
+  "repository": "https://github.com/Sahib-Sawhney-WH/sahibs-claude-plugin-marketplace",
+  "license": "MIT",
   "keywords": [
     "dataverse",
+    "power-platform",
+    "dynamics-365",
     "powerapps",
-    "powerplatform",
-    "dynamics",
-    "crm",
+    "pcf",
+    "iplugin",
+    "pac-cli",
     "odata",
-    "microsoft"
-  ],
-  "repository": "https://github.com/Sahib-Sawhney-WH/sahibs-claude-plugin-marketplace",
-  "license": "MIT"
+    "fetchxml",
+    "mcp",
+    "python",
+    "dotnet",
+    "typescript"
+  ]
 }

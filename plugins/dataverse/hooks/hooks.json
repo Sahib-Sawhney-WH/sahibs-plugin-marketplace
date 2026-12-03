@@ -1,0 +1,17 @@
+{
+  "description": "Real-time post-edit Dataverse OData, Python/C# SDK, IPlugin, Xrm.WebApi, PCF & Solution XML guardrail",
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/post-edit-guardrail.mjs\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

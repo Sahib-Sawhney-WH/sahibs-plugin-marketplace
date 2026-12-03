@@ -1,202 +1,36 @@
-# dataverse-schema-design
+---
+name: dataverse-schema-design
+description: "Designs Microsoft Dataverse data models including Standard, Activity, Virtual, and Cosmos DB-backed Elastic Tables, Alternate Keys, Polymorphic Lookups, Formula/Rollup columns, Modernized Business Units, and Security Roles."
+---
 
-This skill provides guidance on designing Dataverse table schemas and data models. Use when users ask about "Dataverse table design", "Dataverse schema", "Dataverse relationships", "Dataverse columns", "data modeling Dataverse", "Dataverse best practices", or need help designing their data structure.
+# Microsoft Dataverse Schema & Security Modeling
 
-## Table Design Fundamentals
+## 1. Choosing the Right Dataverse Table Type
 
-### Naming Conventions
-- **Table prefix**: Use publisher prefix (e.g., `new_`, `cr123_`)
-- **Table names**: PascalCase, singular (e.g., `new_Project`, `new_Task`)
-- **Column names**: prefix_columnname (e.g., `new_projectname`, `new_startdate`)
+| Table Type | Backing Store | When to Use | Key Constraints |
+| :--- | :--- | :--- | :--- |
+| **Standard Table** (`UserOwned` / `OrganizationOwned`) | Azure SQL | Core business entities (`Account`, `Project`, `Invoice`, `Approval`) requiring full ACID transactions, Rollups, Hierarchy, and TDS SQL | Prefer `User/Team` ownership whenever row-level security applies; ownership type is **immutable** after creation! |
+| **Activity Table** | Azure SQL (`ActivityPointer`) | Calls, emails, tasks, inspections, appointments appearing on unified Timeline with `Regarding` polymorphic lookup | Shares `activitypointer` storage; cannot convert standard table to activity later. |
+| **Elastic Table** (`TableType = Elastic`) | Azure Cosmos DB | High-volume IoT/telemetry, audit logs, clickstreams, ephemeral events (millions+ of rows, `TTL` auto-expiry, tens of thousands of writes/sec) | Partitioned by `partitionid`; supports `CreateMultiple`/`UpdateMultiple`/`UpsertMultiple` & `contoso_ttl` auto-delete; no Rollup columns or TDS SQL joins. |
+| **Virtual Table** | External REST / SQL / SharePoint / Cosmos / OData v4 | Surfacing external ERP/warehouse rows inside Model-Driven views & Lookups with **zero storage duplication** | Requires a custom C# `IPlugin` Data Provider (or Virtual Connector Provider) mapping external GUIDs/keys. |
 
-### Create Table with SDK
-```python
-# Basic table
-client.create_table("new_Project", {
-    "new_ProjectName": "string",      # Text column
-    "new_Description": "string",       # Multi-line text
-    "new_Budget": "decimal",           # Currency/decimal
-    "new_StartDate": "datetime",       # Date and time
-    "new_IsActive": "bool",            # Yes/No
-    "new_Priority": Priority           # Choice/enum
-})
-```
+---
 
-## Column Types
+## 2. Publisher Prefix & Naming Rules (`DSOL-002`)
+1. **Never use `new_`**: Always create a dedicated Publisher with a 2–8 character lowercase prefix (`contoso_`) inside an Unmanaged Solution (`pac solution init --publisher-name Contoso --publisher-prefix contoso`).
+2. **Singular SchemaNames**: Name tables in singular PascalCase (`contoso_Project`, `contoso_WorkOrder`); Dataverse pluralizes `EntitySetName` (`contoso_projects`, `contoso_workorders`).
+3. **Define Alternate Keys Early**: For every entity synchronized with an external ERP/HR/CRM system, define an **Alternate Key** (e.g. `contoso_externalid`) so integrations can `Upsert` atomically without `SELECT`-before-`INSERT` race conditions.
 
-### Text Columns
-```python
-# Single line (max 4000 chars)
-"new_Name": "string"
+---
 
-# Multi-line text (memo)
-"new_Description": "string"  # Will be nvarchar(max)
-```
+## 3. Column & Relationship Best Practices
+- **Global Choices (`OptionSet`)**: Reuse Global Choices across tables instead of local choices; assign explicit integer values prefixed by publisher option-value prefix (e.g., `725000001`).
+- **Formula Columns (Power Fx) vs Calculated vs Rollup**:
+  - Prefer **Power Fx Formula columns** for synchronous derived expressions (`Decimal`, `Text`, `Boolean`, `DateTime` across parent lookups).
+  - Use **Rollup columns** for asynchronous scheduled child aggregations (`SUM`, `COUNT`, `MAX` over `1:N` children; default hourly recalculation or on-demand `CalculateRollupField` request).
+- **Relationship Cascade Behaviors**: Explicitly review **Delete** (`RemoveLink` vs `Restrict` vs `Cascade All`) and **Assign / Share / Reparent** cascade rules on `1:N` relationships! Accidental `Parental` relationships re-share thousands of child rows whenever an Account owner changes, causing massive `PrincipalObjectAccess` (`POA`) table bloat!
 
-### Number Columns
-```python
-# Integer
-"new_Quantity": "int"
-
-# Decimal (with precision)
-"new_Amount": "decimal"  # Default precision
-
-# Currency (use decimal with formatting)
-"new_Budget": "decimal"
-```
-
-### Date/Time Columns
-```python
-# Date and time
-"new_StartDate": "datetime"
-
-# Date only (format in app)
-"new_DueDate": "datetime"
-```
-
-### Boolean Columns
-```python
-# Yes/No
-"new_IsActive": "bool"
-"new_IsApproved": "bool"
-```
-
-### Choice (Picklist) Columns
-```python
-from enum import IntEnum
-
-class Status(IntEnum):
-    DRAFT = 1
-    SUBMITTED = 2
-    APPROVED = 3
-    REJECTED = 4
-
-class Priority(IntEnum):
-    LOW = 1
-    MEDIUM = 2
-    HIGH = 3
-
-# Create table with choices
-client.create_table("new_Request", {
-    "new_Name": "string",
-    "new_Status": Status,
-    "new_Priority": Priority
-})
-```
-
-## Relationship Patterns
-
-### One-to-Many (1:N)
-Parent table has many child records.
-
-```
-Account (1) ←→ (N) Contact
-└── An account has many contacts
-
-Project (1) ←→ (N) Task
-└── A project has many tasks
-```
-
-**Implementation:**
-- Create lookup column on child table
-- Reference parent using `@odata.bind`
-
-```python
-# Create contact linked to account
-contact = {
-    "firstname": "John",
-    "lastname": "Doe",
-    "parentcustomerid_account@odata.bind": f"/accounts({account_id})"
-}
-client.create("contact", contact)
-```
-
-### Many-to-Many (N:N)
-Records in both tables can relate to multiple records in the other.
-
-```
-Account (N) ←→ (N) Contact
-└── Contacts can be related to multiple accounts
-```
-
-**Note:** N:N relationships require creating an intersection entity via the UI or advanced API calls.
-
-### Self-Referential
-Table references itself (e.g., employee hierarchy).
-
-```
-Employee
-├── new_ManagerId → Employee
-└── Parent employee record
-```
-
-## Schema Design Best Practices
-
-### Do's
-1. **Plan before creating** - Design schema on paper first
-2. **Use meaningful names** - Clear, descriptive column names
-3. **Add descriptions** - Document purpose of each column
-4. **Set required fields** - Enforce data quality
-5. **Use appropriate types** - Don't store numbers as text
-6. **Create indexes** - On frequently filtered columns
-7. **Use lookups** - Instead of duplicating data
-
-### Don'ts
-1. **Don't over-normalize** - Balance between normalization and performance
-2. **Don't use reserved names** - Avoid system column names
-3. **Don't create wide tables** - Split into related tables if >100 columns
-4. **Don't store calculated data** - Use calculated columns instead
-5. **Don't ignore security** - Plan field-level security early
-
-## Common Schema Patterns
-
-### Master-Detail
-```
-Account (Master)
-├── new_AccountNumber
-├── new_Name
-└── Contacts (Detail)
-    ├── new_FirstName
-    ├── new_LastName
-    └── _parentcustomerid_value (FK)
-```
-
-### Status Workflow
-```
-new_Request
-├── new_Name
-├── new_Status (Draft → Submitted → Approved/Rejected)
-├── new_SubmittedOn
-├── new_ApprovedBy
-└── new_ApprovedOn
-```
-
-### Audit Trail
-```
-new_Order
-├── new_OrderNumber
-├── new_Status
-├── createdon (system)
-├── createdby (system)
-├── modifiedon (system)
-└── modifiedby (system)
-```
-
-## Adding Columns to Existing Tables
-
-```python
-# Add new columns
-client.create_columns("new_Project", {
-    "new_CompletionPercentage": "int",
-    "new_ActualEndDate": "datetime"
-})
-
-# Remove columns
-client.delete_columns("new_Project", ["new_OldColumn"])
-```
+---
 
 ## References
-
-- See `references/table-design.md` for detailed patterns
-- See `references/relationships.md` for relationship examples
-- See `references/performance.md` for optimization tips
+- [references/elastic-virtual-and-security.md](./references/elastic-virtual-and-security.md) — Elastic table `partitionid` & `TTL`, Virtual Table providers, Modernized Business Units, Column-Level Security, and `POA` performance

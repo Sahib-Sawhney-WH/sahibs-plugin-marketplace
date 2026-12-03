@@ -1,153 +1,67 @@
-# Dataverse Authentication Patterns
+# Dataverse Authentication, Keyless Managed Identity & Application Users
 
-## Overview
+## Critical Rule: Root Entra OAuth Scope (`DDV-AUTH-001`)
+Always request tokens for the **root environment URL**:
+- **Correct**: `https://contoso.crm.dynamics.com/.default`
+- **WRONG (`AADSTS500011`)**: `https://contoso.crm.dynamics.com/api/data/v9.2/.default`
 
-The Dataverse SDK uses Azure Identity for OAuth authentication. Choose the appropriate credential type based on your scenario.
+---
 
-## Credential Types
+## 1. Keyless Production Auth: Managed Identity / Workload Identity (Recommended)
 
-### InteractiveBrowserCredential
-**Best for:** Development, testing, interactive scenarios
-
-```python
-from azure.identity import InteractiveBrowserCredential
-from PowerPlatform.Dataverse.client import DataverseClient
-
-credential = InteractiveBrowserCredential()
-client = DataverseClient("https://yourorg.crm.dynamics.com", credential)
-```
-
-**How it works:**
-1. Opens a browser window
-2. User signs in with their Microsoft account
-3. Tokens are cached for subsequent calls
-
-### DeviceCodeCredential
-**Best for:** Headless systems, SSH sessions, containers
+Zero secrets to rotate! Works on Azure Container Apps, AKS (Workload Identity), Azure Functions, App Service, Azure VMs, and GitHub Actions / Azure DevOps OIDC:
 
 ```python
-from azure.identity import DeviceCodeCredential
+import os
+from azure.identity import DefaultAzureCredential, ManagedIdentityCredential
+from PowerPlatform.Dataverse import DataverseClient
 
-def device_code_callback(verification_uri, user_code, expires_in):
-    print(f"Go to {verification_uri} and enter code: {user_code}")
-
-credential = DeviceCodeCredential(
-    prompt_callback=device_code_callback
+# User-Assigned Managed Identity (pass AZURE_CLIENT_ID) or System-Assigned MI:
+uami_client_id = os.environ.get("AZURE_CLIENT_ID")
+credential = (
+    ManagedIdentityCredential(client_id=uami_client_id)
+    if uami_client_id
+    else DefaultAzureCredential()
 )
-client = DataverseClient("https://yourorg.crm.dynamics.com", credential)
+client = DataverseClient(os.environ["DATAVERSE_URL"], credential)
 ```
 
-**How it works:**
-1. Displays a URL and code
-2. User enters code on any device with a browser
-3. Authentication completes after user signs in
+### Registering the Managed Identity / Service Principal as a Dataverse Application User
+Even with a valid Entra token, Dataverse rejects requests with **`0x80072560`** until the identity is registered inside the environment:
+1. Open **Power Platform Admin Center** -> **Environments** -> `<Your Environment>` -> **Settings** -> **Users + permissions** -> **Application users**.
+2. Click **+ New app user** -> **+ Add an app** and search by the App Registration or Managed Identity **Client ID (Application ID)**.
+3. Select the target **Business Unit** and assign a **least-privilege custom Security Role** (never `System Administrator` for routine app traffic!).
 
-### ClientSecretCredential
-**Best for:** Production services, automation, scheduled jobs
+---
 
-```python
-from azure.identity import ClientSecretCredential
+## 2. High-Security Certificate Auth (`ClientCertificateCredential`)
 
-credential = ClientSecretCredential(
-    tenant_id="00000000-0000-0000-0000-000000000000",
-    client_id="11111111-1111-1111-1111-111111111111",
-    client_secret="your-client-secret"
-)
-client = DataverseClient("https://yourorg.crm.dynamics.com", credential)
-```
-
-**Prerequisites:**
-1. Register an app in Azure AD
-2. Grant Dataverse API permissions
-3. Create a client secret
-4. Add app user to Dataverse with appropriate security role
-
-### ClientCertificateCredential
-**Best for:** High-security production environments
-
+When running outside Azure without OIDC federation, prefer X.509 certificates stored in Key Vault / HSM over client secrets:
 ```python
 from azure.identity import ClientCertificateCredential
 
 credential = ClientCertificateCredential(
-    tenant_id="00000000-0000-0000-0000-000000000000",
-    client_id="11111111-1111-1111-1111-111111111111",
-    certificate_path="/path/to/certificate.pem"
-)
-```
-
-### AzureCliCredential
-**Best for:** Local development with Azure CLI
-
-```python
-from azure.identity import AzureCliCredential
-
-# Requires: az login
-credential = AzureCliCredential()
-client = DataverseClient("https://yourorg.crm.dynamics.com", credential)
-```
-
-## Azure App Registration Setup
-
-### Step 1: Register Application
-1. Go to Azure Portal > Azure Active Directory > App registrations
-2. Click "New registration"
-3. Name: "Dataverse Python Client"
-4. Supported account types: Single tenant
-5. Redirect URI: `http://localhost` (for interactive auth)
-
-### Step 2: Configure API Permissions
-1. Go to API permissions
-2. Add permission > APIs my organization uses
-3. Search for "Dataverse" or "Common Data Service"
-4. Select "user_impersonation" permission
-5. Grant admin consent
-
-### Step 3: Create Client Secret (for service principal)
-1. Go to Certificates & secrets
-2. New client secret
-3. Copy the secret value immediately
-
-### Step 4: Add App User to Dataverse
-1. Go to Power Platform Admin Center
-2. Select your environment
-3. Settings > Users + permissions > Application users
-4. New app user
-5. Add your app and assign security role
-
-## Environment Variables Pattern
-
-```python
-import os
-from azure.identity import ClientSecretCredential
-
-credential = ClientSecretCredential(
     tenant_id=os.environ["AZURE_TENANT_ID"],
     client_id=os.environ["AZURE_CLIENT_ID"],
-    client_secret=os.environ["AZURE_CLIENT_SECRET"]
+    certificate_path=os.environ["AZURE_CLIENT_CERTIFICATE_PATH"],
 )
-
-base_url = os.environ.get("DATAVERSE_URL", "https://yourorg.crm.dynamics.com")
-client = DataverseClient(base_url, credential)
 ```
 
-## Connection Testing
+---
+
+## 3. Local Developer Auth (`AzureCliCredential` / `InteractiveBrowserCredential`)
 
 ```python
-def test_connection(client):
-    """Test that connection is working."""
-    try:
-        tables = client.list_tables()
-        print(f"Connected! Found {len(tables)} tables.")
-        return True
-    except Exception as e:
-        print(f"Connection failed: {e}")
-        return False
+from azure.identity import AzureCliCredential, InteractiveBrowserCredential
+
+# Reuses `az login --scope https://contoso.crm.dynamics.com/.default` session with zero prompts!
+credential = AzureCliCredential()
 ```
 
-## Best Practices
+---
 
-1. **Reuse client instances** - Don't create new clients for each operation
-2. **Use service principals in production** - Never use interactive auth in automated processes
-3. **Store secrets securely** - Use Azure Key Vault or environment variables
-4. **Implement token caching** - Azure Identity handles this automatically
-5. **Handle token expiration** - The SDK handles refresh automatically
+## 4. User Impersonation (`CallerObjectId`)
+
+When a backend Service Principal acts on behalf of an authenticated Entra user so Dataverse enforces that user's exact row-level security and records them in `createdby`/`modifiedby`:
+1. Grant the Application User's security role the **`prvActOnBehalfOfAnotherUser` (`Act on Behalf of Another User`)** privilege.
+2. Send header **`CallerObjectId: <user-entra-oid-guid>`** (or `MSCRMCallerID: <systemuserid>`) on each Web API request.

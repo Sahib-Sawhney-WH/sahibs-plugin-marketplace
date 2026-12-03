@@ -26,6 +26,7 @@ Open-Source CNCF Dapr & Dapr Agents | Microsoft Ecosystem | Multi-Cloud | Durabl
 
 # Universal Skills CLI (Claude Code, Antigravity, Cursor, Codex, Copilot, Windsurf, Cline, OpenCode)
 npx skills add Sahib-Sawhney-WH/sahibs-claude-plugin-marketplace/plugins/dapr
+npx skills add Sahib-Sawhney-WH/sahibs-claude-plugin-marketplace/plugins/dataverse
 ```
 
 ---
@@ -59,17 +60,17 @@ Build, migrate, validate, diagram, and deploy polyglot microservices, determinis
 <td width="50%" valign="top">
 
 ### Dataverse Plugin
-**v0.1.0** | Microsoft Power Platform
+**v2.0.0** | Microsoft Dataverse (`v9.2`), Dynamics 365 & Power Platform
 
-Full Dataverse integration with MCP server for direct data operations.
+Query, model, build, package, and audit enterprise Dataverse solutions across Python, .NET, C# `IPlugin`, PCF React controls, and `pac` CLI with a 22-tool MCP server and live guardrails.
 
 | Capability | Details |
 |------------|---------|
-| MCP Tools | 14 operations |
-| Auth Methods | Browser, Device Code, Client Secret |
-| Commands | 6 slash commands |
-| Skills | 6 specialized guides |
-| Agents | 2 expert assistants |
+| MCP Server | 22 non-blocking tools (`WhoAmI`, OData, FetchXML, SQL, Upsert, `$batch`, Actions, Files + `ReadOnly` mode) |
+| Languages & UI | Python (`v1.x` sync/async + DataFrames), .NET (`ServiceClient`), C# `IPlugin`, Virtual PCF & `Xrm.WebApi` |
+| Enterprise & AI | Keyless Managed Identity (`AzAuth` & `pac managed-identity`), Elastic Tables, Fabric Link & `/api/mcp` |
+| Skills & Guardrails | 11 skills + Code/OData/IPlugin & Solution/PCF XML validators + live `PostToolUse` hook |
+| Commands & Subagents | 12 `/dataverse:*` slash commands + 6 expert subagents |
 
 ```bash
 /plugin install dataverse
@@ -85,13 +86,13 @@ Full Dataverse integration with MCP server for direct data operations.
 
 ## Use Cases
 
-| Dapr (`v3.2.0`) | Dataverse (`v0.1.0`) |
+| Dapr (`v3.2.0`) | Dataverse (`v2.0.0`) |
 |-----------------|----------------------|
-| Polyglot microservices, HTTP middleware & event-driven Pub/Sub | CRM/ERP integrations |
-| Deterministic Saga, HITL & Multi-Application Dapr Workflows | Power Platform applications |
-| Durable multi-agent AI systems (`dapr-agents` 1.x, `ClaudeAgentExecutor` & MCP) | Data migration pipelines |
-| Keyless Kubernetes, Azure Container Apps, EKS/ECS & Cloud Run deployments + SRE alerts | Custom business portals |
-| Live `PostToolUse` YAML/AST guardrails & `docs.dapr.io` SVG/PNG architecture diagrams | Reporting and analytics |
+| Polyglot microservices, HTTP middleware & event-driven Pub/Sub | Dynamics 365, Standard/Elastic/Virtual tables & Alternate Key sync |
+| Deterministic Saga, HITL & Multi-Application Dapr Workflows | Stateless C# `IPlugin` `.nupkg` packages, Custom APIs & Virtual PCF controls |
+| Durable multi-agent AI systems (`dapr-agents` 1.x, `ClaudeAgentExecutor` & MCP) | 22-tool Dataverse MCP server, Copilot Studio (`/api/mcp`) & Fabric Link |
+| Keyless Kubernetes, Azure Container Apps, EKS/ECS & Cloud Run deployments + SRE alerts | `pac` CLI unpacked Solution ALM, Key Vault Env Vars & Federated OIDC CI/CD |
+| Live `PostToolUse` YAML/AST guardrails & `docs.dapr.io` SVG/PNG architecture diagrams | Live `PostToolUse` OData, `IPlugin`, `Xrm.WebApi`, PCF & `Solution.xml` guardrails |
 
 ---
 
@@ -116,9 +117,9 @@ Full Dataverse integration with MCP server for direct data operations.
 ```text
 sahibs-claude-plugin-marketplace/
 ├── .claude-plugin/
-│   └── marketplace.json        # Claude Code marketplace manifest (v1.3.0)
+│   └── marketplace.json        # Claude Code marketplace manifest (v1.4.0)
 ├── .cursor-plugin/
-│   └── marketplace.json        # Cursor marketplace manifest (v1.3.0)
+│   └── marketplace.json        # Cursor marketplace manifest (v1.4.0)
 ├── .github/
 │   └── workflows/
 │       └── ci.yml              # Cross-OS validation & Pytest CI pipeline
@@ -131,11 +132,15 @@ sahibs-claude-plugin-marketplace/
 │   │   ├── rules/              # Cross-agent rules (Antigravity, Cursor, Codex, Copilot, Gemini)
 │   │   ├── scripts/            # Plugin validator, cloud auth checks & dependency analyzer
 │   │   └── tests/              # 55-test Pytest validation suite
-│   └── dataverse/              # v0.1.0 Microsoft Dataverse Plugin
-│       ├── mcp/                # Python MCP server
-│       ├── agents/             # 2 agents
-│       ├── commands/           # 6 commands
-│       └── skills/             # 6 skills
+│   └── dataverse/              # v2.0.0 Microsoft Dataverse & Power Platform Master Plugin
+│       ├── mcp/                # 22-tool resilient Web API v9.2 & SDK v1.x MCP server
+│       ├── skills/             # 11 cross-agent skills + Code/IPlugin & Solution/PCF XML validators
+│       ├── commands/           # 12 /dataverse:* slash commands
+│       ├── agents/             # 6 specialized subagents
+│       ├── hooks/              # Real-time PostToolUse OData/IPlugin/PCF/Solution XML guardrail
+│       ├── rules/              # Cross-agent rules (Antigravity, Cursor, Codex, Copilot, Gemini)
+│       ├── scripts/            # Plugin validator & Dataverse toolchain readiness checker
+│       └── tests/              # Pytest validation suite
 ├── LICENSE
 └── README.md
 ```
