@@ -1,6 +1,6 @@
 {
   "name": "dataverse",
-  "version": "2.1.1",
+  "version": "2.2.0",
   "description": "Microsoft Dataverse & Power Platform extension for Web API v9.2, Python/C#/TS SDKs, C# IPlugin, PCF React controls, pac CLI ALM, Elastic Tables, and 22-tool MCP operations.",
   "contextFileName": "GEMINI.md"
 }

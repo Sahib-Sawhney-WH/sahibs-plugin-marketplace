@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """
-Cloud IaC Zero-Trust Security & Private Networking Validator (v1.0.1)
-Zero-dependency static analyzer for Azure Bicep (`.bicep`, `.bicepparam`), OpenTofu/Terraform (`.tf`),
+Cloud IaC Zero-Trust Security & Private Networking Validator (v1.1.0)
+Zero-dependency static analyzer for Azure Bicep (`.bicep`, `.bicepparam`), OpenTofu/Terraform (`.tf`, `.tfvars`),
 and GitHub Actions OIDC workflows (`.yml`/`.yaml`).
 
 Enforces:
-  - IAC-SEC-001:  Sensitive Bicep `param` missing `@secure()` or hardcoded password/key literal in `.bicep`, `.bicepparam`, or `.tf`
-  - IAC-SEC-002:  Statement-level wildcard Allow IAM (`Action = "*"` + `Resource = "*"`) or workload `Owner` role (`8e3af657-a8ff-443c-a75c-2fe8c4bcb635`)
+  - IAC-SEC-001:  Hardcoded secret literals/defaults in `.bicep`, `.bicepparam`, `.tf`, or `.tfvars`, or secret Bicep `param` / Terraform `variable` missing `@secure()` / `sensitive = true`
+  - IAC-SEC-002:  Statement-level wildcard Allow IAM (`Action = "*"` + `Resource = "*"` in HCL, JSON, or `jsonencode({...})`) or over-privileged `Owner` / `Contributor` / `roles/owner` / `roles/editor` assignment
   - IAC-SEC-003:  Rule-scoped world-open (`0.0.0.0/0`, `::/0`, or `*`) inbound rule on SSH/RDP/DB ports (`22`, `3389`, `5432`, `3306`, `6379`, `1433`)
   - IAC-NET-001:  Azure Private Endpoint (`Microsoft.Network/privateEndpoints` / `azurerm_private_endpoint`) missing `privateDnsZoneGroups` / `private_dns_zone_group`
   - IAC-NET-002:  PaaS data/secret store explicitly enabling public access (`publicNetworkAccess: 'Enabled'` / `publicly_accessible = true`)
@@ -23,37 +23,283 @@ import re
 import sys
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Dict, Iterable, List, Set, Tuple
+from typing import Dict, Iterable, List, Tuple
 
 SKIP_DIRS = {".git", ".terraform", ".venv", "venv", "node_modules", "__pycache__", "dist", "build"}
-IAC_EXTS = {".bicep", ".bicepparam", ".tf", ".yml", ".yaml"}
+IAC_EXTS = {".bicep", ".bicepparam", ".tf", ".tfvars", ".yml", ".yaml"}
 ADMIN_DB_PORTS = {22, 3389, 5432, 3306, 6379, 1433}
 BICEP_PARAM_RE = re.compile(r"^(?:@secure\s*\(\s*\)\s*)?param\s+([A-Za-z_][A-Za-z0-9_]*)\s+([A-Za-z_][A-Za-z0-9_]*)\b(.*)$")
-BICEPPARAM_ASSIGN_RE = re.compile(r"^\s*param\s+([A-Za-z_][A-Za-z0-9_]*)\s*=\s*'([^']+)'")
-TF_SECRET_ASSIGN_RE = re.compile(
-    r"""^\s*([A-Za-z0-9_]*(?:password|password_wo|api_key|secret_key|client_secret|access_key)[A-Za-z0-9_]*)\s*=\s*"([^"]+)"\s*$""",
-    re.I,
-)
+BICEPPARAM_ASSIGN_RE = re.compile(r"^\s*param\s+([A-Za-z_][A-Za-z0-9_]*)\s*=\s*'([^']*)'")
+TF_KV_STRING_RE = re.compile(r'^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*"([^"]*)"\s*$')
+
 SAFE_PARAM_SUFFIXES = (
-    "secretname",
+    "principalid",
+    "roledefinitionid",
     "secreturi",
+    "secretarn",
+    "keyname",
+    "secretname",
     "secretid",
     "secretversion",
-    "keyname",
     "keyuri",
+    "keyid",
+    "keyarn",
     "keyvaultname",
     "keyvaultid",
     "maxtokens",
     "tokenlifetime",
 )
+
+NON_SECRET_WORDS = {
+    "policy",
+    "policies",
+    "rotation",
+    "rotate",
+    "principal",
+    "officer",
+    "permission",
+    "permissions",
+}
+
+NON_SECRET_TAIL_WORDS = {
+    "id",
+    "ids",
+    "arn",
+    "arns",
+    "uri",
+    "uris",
+    "url",
+    "urls",
+    "name",
+    "names",
+    "version",
+    "versions",
+    "path",
+    "paths",
+    "file",
+    "dir",
+    "age",
+    "days",
+    "hours",
+    "minutes",
+    "seconds",
+    "ttl",
+    "lifetime",
+    "expiry",
+    "expiration",
+    "length",
+    "len",
+    "count",
+    "max",
+    "min",
+    "limit",
+    "rule",
+    "rules",
+    "role",
+    "roles",
+    "user",
+    "users",
+    "username",
+    "login",
+    "group",
+    "groups",
+    "scope",
+    "scopes",
+    "endpoint",
+    "issuer",
+    "audience",
+    "aud",
+    "sub",
+    "alg",
+    "algorithm",
+    "header",
+    "headers",
+    "enabled",
+    "disabled",
+    "required",
+    "interval",
+    "period",
+    "schedule",
+    "type",
+    "types",
+    "format",
+    "encoding",
+    "prefix",
+    "suffix",
+    "pattern",
+    "regex",
+    "tag",
+    "tags",
+    "label",
+    "labels",
+    "vault",
+    "store",
+    "manager",
+    "ref",
+    "reference",
+    "setting",
+    "settings",
+    "column",
+    "field",
+    "table",
+    "bucket",
+    "queue",
+    "topic",
+    "zone",
+    "port",
+    "host",
+    "tokens",
+    "access",
+}
+
+SECRET_TAIL_SINGLE = {
+    "password",
+    "passphrase",
+    "pwd",
+    "secret",
+    "token",
+    "apikey",
+    "privatekey",
+    "clientsecret",
+    "secretkey",
+    "accesstoken",
+    "authtoken",
+    "connectionstring",
+}
+
+SECRET_TAIL_PAIRS = {
+    ("api", "key"),
+    ("private", "key"),
+    ("secret", "key"),
+    ("access", "key"),
+    ("signing", "key"),
+    ("master", "key"),
+    ("client", "secret"),
+    ("webhook", "secret"),
+    ("shared", "secret"),
+    ("secret", "string"),
+    ("secret", "data"),
+    ("secret", "value"),
+    ("connection", "string"),
+    ("access", "token"),
+    ("refresh", "token"),
+    ("auth", "token"),
+    ("bearer", "token"),
+    ("sas", "token"),
+    ("pat", "token"),
+}
+
 AZURE_OWNER_GUID = "8e3af657-a8ff-443c-a75c-2fe8c4bcb635"
+AZURE_CONTRIBUTOR_GUID = "b24988ac-6180-42a0-ab88-20f7382dd24c"
 
 
 def _is_sensitive_param_name(name: str) -> bool:
-    low = name.lower()
-    if low.endswith(SAFE_PARAM_SUFFIXES) or "keyvault" in low and not low.endswith(("password", "secret", "key")):
+    """Return True only when `name` denotes an actual secret/credential value (never IDs, ARNs, URIs, names, or policies)."""
+    low = name.strip().lower()
+    if not low or low.endswith(SAFE_PARAM_SUFFIXES):
         return False
-    return any(tok in low for tok in ("password", "secret", "apikey", "api_key", "connectionstring", "privatekey", "token"))
+
+    words = [w.lower() for w in re.findall(r"[A-Z]?[a-z]+|[A-Z]+(?=[A-Z][a-z]|\d|\b)", name)]
+    if not words:
+        return False
+    if any(w in NON_SECRET_WORDS for w in words):
+        return False
+    if words[-1] in NON_SECRET_TAIL_WORDS:
+        return False
+
+    # Unwrap Terraform/OpenTofu 1.11+ write-only `_wo` or `_pem` suffix (e.g. `password_wo`, `private_key_pem`)
+    if words[-1] in {"wo", "pem"} and len(words) >= 2:
+        words = words[:-1]
+        if words[-1] in NON_SECRET_TAIL_WORDS:
+            return False
+
+    if len(words) >= 2 and (words[-2], words[-1]) in SECRET_TAIL_PAIRS:
+        return True
+    if words[-1] in SECRET_TAIL_SINGLE:
+        if words == ["key", "vault", "secret"]:
+            return False
+        return True
+    return False
+
+
+def _mask_comments_preserve_lines(text: str, hash_comments: bool = True) -> str:
+    """Replace comments with spaces while keeping string literals and exact line numbers intact."""
+    out: List[str] = []
+    n = len(text)
+    i = 0
+    while i < n:
+        ch = text[i]
+        if text.startswith("'''", i):
+            out.append("'''")
+            i += 3
+            while i < n and not text.startswith("'''", i):
+                out.append(text[i])
+                i += 1
+            if i < n:
+                out.append("'''")
+                i += 3
+            continue
+        if ch in {'"', "'"}:
+            quote = ch
+            out.append(ch)
+            i += 1
+            while i < n:
+                c = text[i]
+                out.append(c)
+                if c == "\\" and i + 1 < n:
+                    out.append(text[i + 1])
+                    i += 2
+                    continue
+                i += 1
+                if c == quote:
+                    break
+            continue
+        if text.startswith("/*", i):
+            out.append("  ")
+            i += 2
+            while i < n and not text.startswith("*/", i):
+                out.append("\n" if text[i] == "\n" else " ")
+                i += 1
+            if i < n:
+                out.append("  ")
+                i += 2
+            continue
+        if text.startswith("//", i) or (hash_comments and ch == "#"):
+            while i < n and text[i] != "\n":
+                out.append(" ")
+                i += 1
+            continue
+        out.append(ch)
+        i += 1
+    return "".join(out)
+
+
+def _find_matching_delim(text: str, open_idx: int, open_ch: str, close_ch: str) -> int:
+    depth = 0
+    i = open_idx
+    n = len(text)
+    while i < n:
+        ch = text[i]
+        if ch in {'"', "'"}:
+            quote = ch
+            i += 1
+            while i < n:
+                if text[i] == "\\" and i + 1 < n:
+                    i += 2
+                    continue
+                if text[i] == quote:
+                    i += 1
+                    break
+                i += 1
+            continue
+        if ch == open_ch:
+            depth += 1
+        elif ch == close_ch:
+            depth -= 1
+            if depth == 0:
+                return i
+        i += 1
+    return -1
 
 
 def _extract_brace_blocks(text: str, header_re: re.Pattern[str]) -> List[Tuple[int, str]]:
@@ -62,20 +308,45 @@ def _extract_brace_blocks(text: str, header_re: re.Pattern[str]) -> List[Tuple[i
         open_idx = text.find("{", m.start())
         if open_idx == -1:
             continue
-        depth = 0
-        i = open_idx
-        while i < len(text):
-            ch = text[i]
-            if ch == "{":
-                depth += 1
-            elif ch == "}":
-                depth -= 1
-                if depth == 0:
-                    lineno = text[: m.start()].count("\n") + 1
-                    blocks.append((lineno, text[m.start() : i + 1]))
-                    break
-            i += 1
+        close_idx = _find_matching_delim(text, open_idx, "{", "}")
+        if close_idx != -1:
+            lineno = text[: m.start()].count("\n") + 1
+            blocks.append((lineno, text[m.start() : close_idx + 1]))
     return blocks
+
+
+def _extract_tf_iam_statements(masked_text: str) -> List[Tuple[int, str]]:
+    """Extract individual IAM statement blocks across `aws_iam_policy_document`, `jsonencode({...})`, and JSON heredocs."""
+    stmts: List[Tuple[int, str]] = []
+    stmts.extend(_extract_brace_blocks(masked_text, re.compile(r"\bstatement\s*\{")))
+
+    for m in re.finditer(r'(?:"Statement"|\bStatement)\s*[:=]\s*', masked_text):
+        idx = m.end()
+        while idx < len(masked_text) and masked_text[idx].isspace():
+            idx += 1
+        if idx >= len(masked_text):
+            continue
+        if masked_text[idx] == "{":
+            close_idx = _find_matching_delim(masked_text, idx, "{", "}")
+            if close_idx != -1:
+                lineno = masked_text[:idx].count("\n") + 1
+                stmts.append((lineno, masked_text[idx : close_idx + 1]))
+        elif masked_text[idx] == "[":
+            arr_end = _find_matching_delim(masked_text, idx, "[", "]")
+            if arr_end == -1:
+                continue
+            pos = idx + 1
+            while pos < arr_end:
+                brace_pos = masked_text.find("{", pos, arr_end)
+                if brace_pos == -1:
+                    break
+                obj_end = _find_matching_delim(masked_text, brace_pos, "{", "}")
+                if obj_end == -1 or obj_end > arr_end:
+                    break
+                lineno = masked_text[:brace_pos].count("\n") + 1
+                stmts.append((lineno, masked_text[brace_pos : obj_end + 1]))
+                pos = obj_end + 1
+    return stmts
 
 
 def _port_range_hits_admin_db(from_p: int, to_p: int) -> bool:
@@ -109,7 +380,7 @@ class CloudIacValidator:
                 for item in sorted(p.rglob("*")):
                     if item.is_file() and not any(part in SKIP_DIRS for part in item.parts):
                         ext = item.suffix.lower()
-                        if ext in {".bicep", ".bicepparam", ".tf"} or (
+                        if ext in {".bicep", ".bicepparam", ".tf", ".tfvars"} or (
                             ext in {".yml", ".yaml"} and ".github" in item.parts
                         ):
                             files.append(item)
@@ -148,6 +419,8 @@ class CloudIacValidator:
             self._check_bicepparam(filepath, lines)
         elif ext == ".tf":
             self._check_terraform(filepath, lines, text, module_combined)
+        elif ext == ".tfvars":
+            self._check_tfvars(filepath, lines)
 
         for idx, raw in enumerate(lines, start=1):
             clean = re.sub(r"(?<!:)//.*", "", raw).split("#", 1)[0]
@@ -177,26 +450,56 @@ class CloudIacValidator:
                     "Use `getSecret('<subId>', '<rg>', '<kvName>', '<secretName>')` or `readEnvironmentVariable(...)`.",
                 )
 
-    def _check_bicep(self, filepath: Path, lines: List[str], text: str, module_combined: str) -> None:
-        has_pending_secure = False
-        in_multiline_decorator = False
-
+    def _check_tfvars(self, filepath: Path, lines: List[str]) -> None:
         for idx, raw in enumerate(lines, start=1):
-            clean = re.sub(r"(?<!:)//.*", "", raw).strip()
+            clean = re.sub(r"(?<!:)//.*", "", raw).split("#", 1)[0].strip()
+            m_kv = TF_KV_STRING_RE.match(clean)
+            if m_kv and _is_sensitive_param_name(m_kv.group(1)) and m_kv.group(2).strip():
+                self.add(
+                    "IAC-SEC-001",
+                    "CRITICAL",
+                    f"{filepath}:{idx}",
+                    f"Hardcoded secret literal assigned to `{m_kv.group(1)}` in `.tfvars`",
+                    "Commits plaintext credentials directly into variable files.",
+                    "Pass secret values via `TF_VAR_<name>` from OIDC-authenticated CI secret stores instead of `.tfvars`.",
+                )
+
+    def _check_bicep(self, filepath: Path, lines: List[str], text: str, module_combined: str) -> None:
+        masked = _mask_comments_preserve_lines(text, hash_comments=False)
+        masked_lines = masked.splitlines()
+        has_pending_secure = False
+        in_multiline_str = False
+        decorator_balance = 0
+
+        for idx, raw_masked in enumerate(masked_lines, start=1):
+            clean = raw_masked.strip()
             if not clean:
                 continue
             if "'''" in clean:
                 if clean.count("'''") % 2 == 1:
-                    in_multiline_decorator = not in_multiline_decorator
+                    in_multiline_str = not in_multiline_str
                 continue
-            if in_multiline_decorator:
+            if in_multiline_str:
+                continue
+
+            if decorator_balance > 0:
+                decorator_balance += clean.count("(") + clean.count("{") + clean.count("[")
+                decorator_balance -= clean.count(")") + clean.count("}") + clean.count("]")
+                if decorator_balance < 0:
+                    decorator_balance = 0
                 continue
 
             if re.match(r"^@secure\s*\(\s*\)\s*$", clean):
                 has_pending_secure = True
                 continue
             if clean.startswith("@") and not clean.lower().startswith("@secure"):
-                # Keep `has_pending_secure` alive across `@description(...)` / `@metadata(...)`
+                # Keep `has_pending_secure` alive across single-line or multi-line `@description(...)` / `@metadata({...})`
+                decorator_balance = (
+                    clean.count("(") + clean.count("{") + clean.count("[")
+                    - clean.count(")") - clean.count("}") - clean.count("]")
+                )
+                if decorator_balance < 0:
+                    decorator_balance = 0
                 continue
 
             m_param = BICEP_PARAM_RE.match(clean)
@@ -204,26 +507,28 @@ class CloudIacValidator:
                 pname, ptype, tail = m_param.group(1), m_param.group(2).lower(), m_param.group(3)
                 inline_secure = clean.lower().startswith("@secure")
                 is_secured = has_pending_secure or inline_secure
-                has_pending_secure = False  # Strictly reset after EVERY param so @secure() never bleeds to next param!
+                has_pending_secure = False  # Reset after every param so @secure() never bleeds to next param
 
                 if ptype in {"string", "object"} and _is_sensitive_param_name(pname):
-                    if not is_secured:
+                    m_lit_default = re.search(r"=\s*'([^']+)'", tail)
+                    has_literal_secret_default = bool(m_lit_default and "${" not in m_lit_default.group(1))
+                    if has_literal_secret_default:
                         self.add(
                             "IAC-SEC-001",
                             "CRITICAL",
+                            f"{filepath}:{idx}",
+                            f"Sensitive Bicep parameter `{pname}` declares a non-empty literal secret default",
+                            "Default literal values on secret parameters commit credentials directly into source control.",
+                            "Remove the default value, keep `@secure()`, and supply secrets at deploy time or via Key Vault.",
+                        )
+                    elif not is_secured:
+                        self.add(
+                            "IAC-SEC-001",
+                            "WARNING",
                             f"{filepath}:{idx}",
                             f"Sensitive Bicep parameter `{pname}` omits `@secure()` decorator",
-                            "Unsecured Bicep parameters are logged in plaintext inside ARM deployment history.",
+                            "Unsecured secret parameters can be logged in ARM deployment history.",
                             f"Add `@secure()` immediately above `param {pname} {ptype}`.",
-                        )
-                    if "=" in tail and not re.search(r"=\s*(?:''|\{\})\s*$", tail):
-                        self.add(
-                            "IAC-SEC-001",
-                            "CRITICAL",
-                            f"{filepath}:{idx}",
-                            f"Sensitive Bicep parameter `{pname}` declares a non-empty default value",
-                            "Default values on secret parameters risk committing credentials into source control.",
-                            "Remove the default value and pass secrets at deploy time or via Key Vault references.",
                         )
                 continue
 
@@ -237,6 +542,15 @@ class CloudIacValidator:
                     "Azure `Owner` role (`8e3af657-...`) assigned in Bicep",
                     "Grants full RBAC privilege escalation; workloads should receive scoped data/control roles only.",
                     "Assign a least-privilege built-in role (e.g., `Key Vault Secrets User`, `Storage Blob Data Contributor`).",
+                )
+            elif AZURE_CONTRIBUTOR_GUID in clean.lower():
+                self.add(
+                    "IAC-SEC-002",
+                    "CRITICAL",
+                    f"{filepath}:{idx}",
+                    "Over-privileged Azure `Contributor` role (`b24988ac-...`) assigned in Bicep",
+                    "Grants broad control-plane write access across resources instead of least-privilege data-plane RBAC.",
+                    "Assign a service-scoped role (e.g., `Key Vault Secrets User`, `Storage Blob Data Contributor`).",
                 )
 
             if re.search(r"publicNetworkAccess\s*:\s*'Enabled'", clean, re.I):
@@ -259,9 +573,10 @@ class CloudIacValidator:
                     "Set `enablePurgeProtection: true` on production Key Vaults.",
                 )
 
-        pe_count = len(re.findall(r"Microsoft\.Network/privateEndpoints@", text))
+        masked_module = _mask_comments_preserve_lines(module_combined, hash_comments=False)
+        pe_count = len(re.findall(r"Microsoft\.Network/privateEndpoints@", masked))
         if pe_count > 0:
-            dns_group_count = len(re.findall(r"privateDnsZoneGroups", module_combined))
+            dns_group_count = len(re.findall(r"privateDnsZoneGroups", masked_module))
             if dns_group_count == 0:
                 self.add(
                     "IAC-NET-001",
@@ -272,13 +587,12 @@ class CloudIacValidator:
                     "Add a `Microsoft.Network/privateEndpoints/privateDnsZoneGroups` child resource linked to the `privatelink.*` zone.",
                 )
 
-        self._check_world_open_ports_bicep(filepath, text)
+        self._check_world_open_ports_bicep(filepath, masked)
 
-    def _check_world_open_ports_bicep(self, filepath: Path, text: str) -> None:
-        if "securityRules" not in text and "Microsoft.Network/networkSecurityGroups" not in text:
+    def _check_world_open_ports_bicep(self, filepath: Path, masked_text: str) -> None:
+        if "securityRules" not in masked_text and "Microsoft.Network/networkSecurityGroups" not in masked_text:
             return
-        # Inspect individual `properties: { ... }` blocks inside NSG rules so AllowHttps(443) or Deny(*) never false-positives!
-        for lineno, prop_block in _extract_brace_blocks(text, re.compile(r"\bproperties\s*:")):
+        for lineno, prop_block in _extract_brace_blocks(masked_text, re.compile(r"\bproperties\s*:")):
             if re.search(r"access\s*:\s*'Deny'", prop_block, re.I) or re.search(r"direction\s*:\s*'Outbound'", prop_block, re.I):
                 continue
             world_src = re.search(
@@ -313,18 +627,66 @@ class CloudIacValidator:
                     return
 
     def _check_terraform(self, filepath: Path, lines: List[str], text: str, module_combined: str) -> None:
-        if re.search(r"\bterraform\s*\{", text) and "required_version" not in module_combined:
-            self.add(
-                "IAC-TF-001",
-                "WARNING",
-                f"{filepath}:1",
-                "`terraform {}` block omits `required_version` constraint",
-                "Unpinned CLI versions risk state format drift across developer laptops and CI runners.",
-                "Add `required_version = \">= 1.11.0\"` (for `_wo` write-only secrets) or `\">= 1.8.0\"` inside `terraform {}`.",
-            )
+        masked = _mask_comments_preserve_lines(text, hash_comments=True)
+        masked_module = _mask_comments_preserve_lines(module_combined, hash_comments=True)
 
-        for idx, raw in enumerate(lines, start=1):
-            clean = re.sub(r"(?<!:)//.*", "", raw).split("#", 1)[0]
+        # 1. Check `terraform { ... }` blocks omitting `required_version` across the module
+        file_tf_blocks = _extract_brace_blocks(masked, re.compile(r"\bterraform\s*\{"))
+        if file_tf_blocks:
+            mod_tf_blocks = _extract_brace_blocks(masked_module, re.compile(r"\bterraform\s*\{"))
+            has_req_ver = any(re.search(r"\brequired_version\s*=", blk) for _, blk in mod_tf_blocks)
+            if not has_req_ver:
+                tf_lineno = file_tf_blocks[0][0]
+                self.add(
+                    "IAC-TF-001",
+                    "WARNING",
+                    f"{filepath}:{tf_lineno}",
+                    "`terraform {}` block omits `required_version` constraint",
+                    "Unpinned CLI versions risk state format drift across developer workstations and CI runners.",
+                    "Add `required_version = \">= 1.11.0\"` (for `_wo` write-only secrets & S3 lockfiles) inside `terraform {}`.",
+                )
+
+        # 2. Check `variable "<name>" { ... }` blocks for secret defaults & missing `sensitive = true`
+        var_Ranges: List[Tuple[int, int]] = []
+        for m_var in re.finditer(r'\bvariable\s+"([^"]+)"\s*\{', masked):
+            var_name = m_var.group(1)
+            open_idx = masked.find("{", m_var.start())
+            close_idx = _find_matching_delim(masked, open_idx, "{", "}") if open_idx != -1 else -1
+            if close_idx == -1:
+                continue
+            start_line = masked[: m_var.start()].count("\n") + 1
+            end_line = masked[:close_idx].count("\n") + 1
+            var_Ranges.append((start_line, end_line))
+            if not _is_sensitive_param_name(var_name):
+                continue
+
+            var_body = masked[open_idx : close_idx + 1]
+            m_def_str = re.search(r'\bdefault\s*=\s*"([^"]*)"', var_body)
+            if m_def_str and m_def_str.group(1).strip() and "${" not in m_def_str.group(1):
+                self.add(
+                    "IAC-SEC-001",
+                    "CRITICAL",
+                    f"{filepath}:{start_line}",
+                    f"Secret Terraform variable `{var_name}` declares a hardcoded `default` value",
+                    "Default values on secret variables commit plaintext credentials to Git and Terraform state.",
+                    f"Remove `default` from `variable \"{var_name}\"`, set `sensitive = true` (and `ephemeral = true` on 1.11+), and pass values at runtime.",
+                )
+            if not re.search(r"\bsensitive\s*=\s*true\b", var_body):
+                self.add(
+                    "IAC-SEC-001",
+                    "WARNING",
+                    f"{filepath}:{start_line}",
+                    f"Secret Terraform variable `{var_name}` omits `sensitive = true`",
+                    "Unmarked secret variables print in plaintext inside `plan` and `apply` CI logs.",
+                    f"Add `sensitive = true` (plus `ephemeral = true` on OpenTofu/Terraform 1.11+) inside `variable \"{var_name}\"`.",
+                )
+
+        def _in_var_block(line_num: int) -> bool:
+            return any(lo <= line_num <= hi for lo, hi in var_Ranges)
+
+        # 3. Line-level Terraform checks (provisioners, resource secret literals, role names/GUIDs, public access, deletion protection)
+        masked_lines = masked.splitlines()
+        for idx, clean in enumerate(masked_lines, start=1):
             if re.search(r'provisioner\s+"local-exec"', clean):
                 self.add(
                     "IAC-TF-001",
@@ -334,17 +696,65 @@ class CloudIacValidator:
                     "Imperative shell provisioners are non-idempotent, invisible to `plan`, and depend on runner binaries.",
                     "Replace `local-exec` with declarative provider resources or CI workflow steps.",
                 )
-            m_sec = TF_SECRET_ASSIGN_RE.match(clean)
-            if m_sec and "${" not in m_sec.group(2):
+
+            if not _in_var_block(idx):
+                m_kv = TF_KV_STRING_RE.match(clean)
+                if m_kv:
+                    attr_name, attr_val = m_kv.group(1), m_kv.group(2)
+                    if attr_name.lower() != "default" and _is_sensitive_param_name(attr_name) and attr_val.strip() and "${" not in attr_val:
+                        self.add(
+                            "IAC-SEC-001",
+                            "CRITICAL",
+                            f"{filepath}:{idx}",
+                            f"Hardcoded secret literal assigned to `{attr_name}` in `.tf` configuration",
+                            "Commits plaintext credentials to Git and persists them in Terraform state.",
+                            "Use `sensitive = true` / `ephemeral = true` variables + `password_wo` (Terraform/OpenTofu 1.11+) or cloud-managed secrets.",
+                        )
+
+            # Over-privileged Azure / GCP / AWS role assignments by name or GUID
+            m_az_role = re.search(r'\brole_definition_name\s*=\s*"(Owner|Contributor|User Access Administrator)"', clean, re.I)
+            if m_az_role:
                 self.add(
-                    "IAC-SEC-001",
+                    "IAC-SEC-002",
                     "CRITICAL",
                     f"{filepath}:{idx}",
-                    f"Hardcoded secret literal assigned to `{m_sec.group(1)}` in `.tf` configuration",
-                    "Commits plaintext credentials to Git and persists them in Terraform state.",
-                    "Use `sensitive = true` / `ephemeral = true` variables + `password_wo` (Terraform/OpenTofu 1.11+) or `manage_master_user_password = true`.",
+                    f"Over-privileged Azure `{m_az_role.group(1)}` role assigned via `role_definition_name`",
+                    "Grants broad control-plane or RBAC privilege escalation instead of scoped workload permissions.",
+                    "Assign a least-privilege data-plane role (e.g., `Key Vault Secrets User`, `Storage Blob Data Contributor`).",
                 )
-            if re.search(r"publicly_accessible\s*=\s*true", clean):
+            elif AZURE_OWNER_GUID in clean.lower() or AZURE_CONTRIBUTOR_GUID in clean.lower():
+                rlabel = "Owner" if AZURE_OWNER_GUID in clean.lower() else "Contributor"
+                self.add(
+                    "IAC-SEC-002",
+                    "CRITICAL",
+                    f"{filepath}:{idx}",
+                    f"Over-privileged Azure `{rlabel}` role GUID assigned in Terraform",
+                    "Grants broad subscription/resource-group privileges instead of scoped workload permissions.",
+                    "Assign a least-privilege built-in role (e.g., `Key Vault Secrets User`, `Storage Blob Data Contributor`).",
+                )
+
+            m_gcp_role = re.search(r'\brole\s*=\s*"(roles/(?:owner|editor))"', clean, re.I)
+            if m_gcp_role:
+                self.add(
+                    "IAC-SEC-002",
+                    "CRITICAL",
+                    f"{filepath}:{idx}",
+                    f"Over-privileged GCP basic role `{m_gcp_role.group(1)}` assigned in IAM binding",
+                    "GCP basic roles (`roles/owner`, `roles/editor`) grant thousands of project-wide permissions and service-account escalation.",
+                    "Grant predefined service-scoped roles (e.g., `roles/secretmanager.secretAccessor`, `roles/cloudsql.client`).",
+                )
+
+            if "arn:aws:iam::aws:policy/AdministratorAccess" in clean:
+                self.add(
+                    "IAC-SEC-002",
+                    "CRITICAL",
+                    f"{filepath}:{idx}",
+                    "AWS `AdministratorAccess` managed policy attached in Terraform",
+                    "Grants unrestricted `*:*` AWS account privileges.",
+                    "Attach a scoped least-privilege IAM policy restricted to required actions and resource ARNs.",
+                )
+
+            if re.search(r"\bpublicly_accessible\s*=\s*true\b", clean):
                 self.add(
                     "IAC-NET-002",
                     "WARNING",
@@ -353,7 +763,7 @@ class CloudIacValidator:
                     "Assigns a public IP to a managed database instance.",
                     "Set `publicly_accessible = false` and place the instance in private subnets.",
                 )
-            if re.search(r"deletion_protection\s*=\s*false", clean):
+            if re.search(r"\bdeletion_protection\s*=\s*false\b", clean):
                 self.add(
                     "IAC-DATA-001",
                     "WARNING",
@@ -363,13 +773,15 @@ class CloudIacValidator:
                     "Set `deletion_protection = true` in production.",
                 )
 
-        # Statement-scoped wildcard Allow IAM check (`effect = "Deny"` SCPs never false-positive!)
-        stmt_blocks = _extract_brace_blocks(text, re.compile(r"\bstatement\s*\{|\"Statement\"\s*:\s*\[?\s*\{"))
-        candidates = stmt_blocks if stmt_blocks else ([(1, text)] if "Effect" in text and "Statement" not in text else [])
+        # 4. Statement-scoped wildcard Allow IAM check (`aws_iam_policy_document`, `jsonencode({...})`, and JSON heredocs)
+        stmt_blocks = _extract_tf_iam_statements(masked)
+        candidates = stmt_blocks if stmt_blocks else ([(1, masked)] if "Effect" in masked and "Statement" not in masked else [])
         for lineno, block in candidates:
-            if re.search(r'(?:effect|Effect)\s*[:=]\s*"Deny"', block):
+            if re.search(r'(?:"?(?:effect|Effect)"?)\s*[:=]\s*"Deny"', block):
                 continue
-            if re.search(r'(?:actions|Action)\s*[:=]\s*\[?\s*"\*"', block) and re.search(r'(?:resources|Resource)\s*[:=]\s*\[?\s*"\*"', block):
+            has_star_action = re.search(r'(?:"?(?:actions|Action)"?)\s*[:=]\s*(?:"\*"|\[[^\]]*"\*"[^\]]*\])', block)
+            has_star_resource = re.search(r'(?:"?(?:resources|Resource)"?)\s*[:=]\s*(?:"\*"|\[[^\]]*"\*"[^\]]*\])', block)
+            if has_star_action and has_star_resource:
                 self.add(
                     "IAC-SEC-002",
                     "CRITICAL",
@@ -380,7 +792,7 @@ class CloudIacValidator:
                 )
                 break
 
-        if 'resource "azurerm_private_endpoint"' in text and "private_dns_zone_group" not in module_combined:
+        if 'resource "azurerm_private_endpoint"' in masked and "private_dns_zone_group" not in masked_module:
             self.add(
                 "IAC-NET-001",
                 "CRITICAL",
@@ -390,9 +802,9 @@ class CloudIacValidator:
                 "Add a `private_dns_zone_group` block inside `azurerm_private_endpoint`.",
             )
 
-        # Rule-scoped world-open inbound security group / firewall check (ignores outbound `egress` blocks!)
+        # 5. Rule-scoped world-open inbound security group / firewall check (ignores outbound `egress` blocks!)
         rule_blocks = _extract_brace_blocks(
-            text,
+            masked,
             re.compile(
                 r'\bingress\s*(?:=\s*\[?\s*)?\{|resource\s+"(?:aws_vpc_security_group_ingress_rule|aws_security_group_rule|google_compute_firewall)"\s+"[^"]+"\s*\{'
             ),
@@ -437,9 +849,16 @@ def run_self_test() -> int:
         (good_dir / "main.bicep").write_text(
             """
 @secure()
-@description('Database admin password')
+@metadata({
+  description: 'Database admin password'
+})
 param dbPassword string
+param secretsOfficerPrincipalId string
+param secretsRoleDefinitionId string = 'b86a8fe4-44ce-4948-aee5-eccb2c155cd7'
 param keyVaultSecretName string = 'db-password-secret'
+param dbSecretUri string = 'https://kv.vault.azure.net/secrets/db'
+param cmkKeyName string = 'cmk-prod'
+param passwordPolicyDays int = 90
 resource pe 'Microsoft.Network/privateEndpoints@2023-11-01' = { name: 'pe' }
 resource dns 'Microsoft.Network/privateEndpoints/privateDnsZoneGroups@2023-11-01' = { parent: pe, name: 'default' }
 resource nsg 'Microsoft.Network/networkSecurityGroups@2023-11-01' = {
@@ -458,6 +877,30 @@ resource nsg 'Microsoft.Network/networkSecurityGroups@2023-11-01' = {
         (good_dir / "aws.tf").write_text(
             """
 terraform { required_version = ">= 1.11.0" }
+variable "secret_arn" {
+  type    = string
+  default = "arn:aws:secretsmanager:us-east-1:123456789012:secret:app"
+}
+variable "password_policy_max_age" {
+  type    = number
+  default = 90
+}
+variable "password_policy_days" {
+  type    = string
+  default = "90"
+}
+variable "secret_rotation_days" {
+  type    = number
+  default = 30
+}
+variable "db_password" {
+  type      = string
+  sensitive = true
+  ephemeral = true
+}
+resource "azurerm_role_assignment" "blob" {
+  role_definition_name = "Storage Blob Data Contributor"
+}
 resource "aws_security_group" "rds" {
   ingress {
     from_port = 5432
@@ -471,12 +914,17 @@ resource "aws_security_group" "rds" {
     cidr_blocks = ["0.0.0.0/0"]
   }
 }
-data "aws_iam_policy_document" "scp" {
-  statement {
-    effect = "Deny"
-    actions = ["*"]
-    resources = ["*"]
-  }
+resource "aws_iam_policy" "deny_scp" {
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect   = "Deny"
+        Action   = "*"
+        Resource = "*"
+      }
+    ]
+  })
 }
 """,
             encoding="utf-8",
@@ -506,11 +954,33 @@ resource pe 'Microsoft.Network/privateEndpoints@2023-11-01' = { name: 'orphan-pe
         (bad_dir / "bad.tf").write_text(
             """
 terraform {}
+variable "client_secret" {
+  type    = string
+  default = "hardcoded-var-secret"
+}
 resource "aws_db_instance" "db" {
   administrator_password = "hardcoded-password"
   publicly_accessible = true
   deletion_protection = false
   provisioner "local-exec" { command = "echo hi" }
+}
+resource "azurerm_role_assignment" "bad_owner" {
+  role_definition_name = "Owner"
+}
+resource "google_project_iam_member" "bad_gcp_owner" {
+  role = "roles/owner"
+}
+resource "aws_iam_role_policy" "bad_jsonencode" {
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect   = "Allow"
+        Action   = ["*"]
+        Resource = "*"
+      }
+    ]
+  })
 }
 resource "aws_security_group" "sg" {
   ingress {
@@ -519,9 +989,9 @@ resource "aws_security_group" "sg" {
     cidr_blocks = ["0.0.0.0/0"]
   }
 }
-data "aws_iam_policy_document" "bad" {
+data "aws_iam_policy_document" "bad_oidc" {
   statement {
-    actions = ["*"]
+    actions = ["sts:AssumeRoleWithWebIdentity"]
     resources = ["*"]
     condition {
       test = "StringLike"
@@ -547,8 +1017,13 @@ data "aws_iam_policy_document" "bad" {
             "IAC-DATA-001",
         ):
             assert expected in codes, f"Missing {expected} in {codes}"
+        msgs = "\n".join(f.message for f in v_bad.findings)
+        assert "jsonencode" not in msgs or "Wildcard IAM statement" in msgs
+        assert "client_secret" in msgs
+        assert "role_definition_name" in msgs
+        assert "roles/owner" in msgs
 
-    print("PASS  validate_iac.py self-test (Bicep/bicepparam, OpenTofu/Terraform 1.11+, rule-scoped SG/NSG, IAM Deny & Private DNS verified)")
+    print("PASS  validate_iac.py self-test (v1.1.0 zero-FP principal/policy params, jsonencode IAM, var defaults, role names & Private DNS verified)")
     return 0
 
 

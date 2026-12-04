@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "otel",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "OpenTelemetry (SemConv v1.29+ & GenAI), polyglot structured logging best practices, trace-log-metric correlation, PII/secret log redaction, Collector pipelines, and multi-window burn-rate SRE alerts across Python, .NET, TypeScript, Go, Java, and Kubernetes with live PostToolUse AST & Collector YAML guardrails.",
   "author": {
     "name": "Sahib Sawhney",

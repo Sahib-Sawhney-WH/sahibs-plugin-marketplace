@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 /**
- * Cross-Agent Master Dataverse Plugin Validator (v2.0.0)
+ * Cross-Agent Master Dataverse Plugin Validator (v2.2.0)
  * Verifies:
  *   1. Manifest parity across plugin.json, .claude-plugin/plugin.json, .cursor-plugin/plugin.json, gemini-extension.json, .mcp.json
- *   2. Documentation version parity (zero stale v0.1.0 / v1.x strings across READMEs, COMPATIBILITY.md, CONTRIBUTING.md, GEMINI.md)
+ *   2. Documentation version parity (zero stale v0.1.0 / v1.x strings across READMEs, COMPATIBILITY.md, CONTRIBUTING.md, GEMINI.md, AGENTS.md)
  *   3. Every skill folder under skills/ has a valid SKILL.md with matching kebab-case `name` and clean YAML `description`
  *   4. Total visible skill description budget (< 4,500 chars)
  *   5. Support skill `dataverse-shared` hides itself in Claude/Copilot AND Codex (`agents/openai.yaml`)
- *   6. Every `commands/*.md`, `agents/*.md`, and `hooks/hooks.json` is valid
+ *   6. Every `commands/*.md`, `agents/*.md` (requiring `Skill`, valid `effort:`, and no `Agent`/`Task`), and `hooks/hooks.json` is valid
  *   7. Every Markdown relative link (`[...](...)`) AND backtick `references/...` mention inside skills/ resolves on disk!
  */
 
@@ -111,6 +111,7 @@ if (canonicalVersion) {
     join(root, 'COMPATIBILITY.md'),
     join(root, 'CONTRIBUTING.md'),
     join(root, 'GEMINI.md'),
+    join(root, 'AGENTS.md'),
     ...(isMarketplaceSubplugin ? [join(marketplaceRoot, 'README.md')] : []),
   ];
   for (const dp of docPaths) {
@@ -189,26 +190,48 @@ check(`skill description budget (${totalDescChars} / 4500 chars; Codex cap is 80
 
 // 3. Commands, Agents & Hooks
 const cmdAgentErrors = [];
+const VALID_EFFORTS = new Set(['low', 'medium', 'high', 'max']);
+const brokenRelativeSkillPathRe = /(?<![/$A-Za-z0-9_-])skills\/[a-z0-9-]+\//;
+
 const commandsDir = join(root, 'commands');
 if (existsSync(commandsDir)) {
   for (const f of readdirSync(commandsDir).filter((x) => x.endsWith('.md'))) {
-    const fm = parseFrontmatter(readFileSync(join(commandsDir, f), 'utf8'));
+    const rawCmd = readFileSync(join(commandsDir, f), 'utf8');
+    const fm = parseFrontmatter(rawCmd);
     if (!fm || !fm.description) {
       cmdAgentErrors.push(`commands/${f}: missing YAML frontmatter description`);
+    }
+    if (brokenRelativeSkillPathRe.test(rawCmd)) {
+      cmdAgentErrors.push(`commands/${f}: contains non-portable relative "skills/<name>/..." path (load skill by name or prefix with \${CLAUDE_PLUGIN_ROOT})`);
     }
   }
 }
 const agentsDir = join(root, 'agents');
 if (existsSync(agentsDir)) {
   for (const f of readdirSync(agentsDir).filter((x) => x.endsWith('.md'))) {
-    const fm = parseFrontmatter(readFileSync(join(agentsDir, f), 'utf8'));
+    const rawAgent = readFileSync(join(agentsDir, f), 'utf8');
+    const fm = parseFrontmatter(rawAgent);
     const expectedAgent = f.replace(/\.md$/, '');
     if (!fm || fm.name !== expectedAgent || !fm.description || !fm.tools) {
       cmdAgentErrors.push(`agents/${f}: must have YAML frontmatter name="${expectedAgent}", description, and tools`);
+      continue;
+    }
+    const toolsList = fm.tools.split(',').map((t) => t.trim()).filter(Boolean);
+    if (!toolsList.includes('Skill')) {
+      cmdAgentErrors.push(`agents/${f}: tools frontmatter must include "Skill"`);
+    }
+    if (toolsList.includes('Agent') || toolsList.includes('Task')) {
+      cmdAgentErrors.push(`agents/${f}: subagent tools must not include "Agent" or "Task"`);
+    }
+    if (!fm.effort || !VALID_EFFORTS.has(fm.effort)) {
+      cmdAgentErrors.push(`agents/${f}: missing or invalid effort "${fm.effort || ''}" (expected low|medium|high|max)`);
+    }
+    if (brokenRelativeSkillPathRe.test(rawAgent)) {
+      cmdAgentErrors.push(`agents/${f}: contains broken relative "skills/<name>/..." path (load via Skill tool or \${CLAUDE_PLUGIN_ROOT})`);
     }
   }
 }
-check('commands/*.md and agents/*.md frontmatter valid', cmdAgentErrors);
+check('commands/*.md and agents/*.md frontmatter, Skill tool, effort & paths valid', cmdAgentErrors);
 
 const hookErrors = [];
 const hooksJson = join(root, 'hooks', 'hooks.json');

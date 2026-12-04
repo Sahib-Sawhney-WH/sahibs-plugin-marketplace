@@ -1,9 +1,11 @@
 ---
-description: Model Context Protocol (MCP 2025-06-18+) guardrails for stdio purity, Streamable HTTP, OAuth 2.1 security, and schema token budgets.
+description: Model Context Protocol (MCP 2026-07-28 & 2025-11-25) guardrails for stdio purity, Python SDK v2 imports, Streamable HTTP, OAuth 2.1 security, and schema token budgets.
 globs:
   - "**/*mcp*.py"
   - "**/*mcp*.ts"
   - "**/*mcp*.js"
+  - "**/*mcp*.cs"
+  - "**/*mcp*.go"
   - "**/*server*.py"
   - "**/*server*.ts"
   - "**/.mcp.json"
@@ -11,8 +13,8 @@ globs:
 alwaysApply: false
 ---
 
-# MCP Forge Guardrails
+# MCP Forge Guardrails (`v1.1.0`)
 
-1. **`stdio` Purity**: Never use `print()` or `console.log()` in `stdio` MCP servers; write all logs to `stderr`.
-2. **Streamable HTTP & OAuth 2.1**: Prefer single-endpoint Streamable HTTP (`/mcp`) over deprecated `/sse` + `/messages`. Bind unauthenticated local servers to `127.0.0.1` + check `Origin`; require OAuth 2.1 (`RFC 9728` / `RFC 8707` `aud` check) on `0.0.0.0` servers and never pass incoming MCP tokens directly to upstream APIs.
-3. **Handler Safety & Token Budgets**: Block path traversal (`is_relative_to`), `shell=True`, SSRF, and blocking `requests.*`/`time.sleep` inside `async def` tools. Annotate tools (`readOnlyHint`, `destructiveHint`, `idempotentHint`), bound response sizes, and never commit plaintext secrets in `.mcp.json`.
+1. **`stdio` Purity & SDK v2 (`MCP-PROTO-001`, `MCP-SDK-001`)**: Never use `print()` or `console.log()` in `stdio` MCP servers (log strictly to `stderr`), and never import removed `mcp.server.fastmcp` in Python (use `from mcp.server import MCPServer` or standalone `from fastmcp import FastMCP`).
+2. **Streamable HTTP (`2026-07-28` + `2025-11-25`) & OAuth 2.1 (`MCP-PROTO-002`, `MCP-SEC-001/002`)**: Prefer single-endpoint Streamable HTTP (`/mcp`) over deprecated `/sse` + `/messages`. Bind unauthenticated local servers to `127.0.0.1` + check `Origin`/`Host`, forbid wildcard CORS with credentials, require OAuth 2.1 (`RFC 9728` / `RFC 8707` `aud` check) on `0.0.0.0` servers, and never pass incoming MCP tokens (even via local variables) to upstream APIs.
+3. **Handler Safety & Token Budgets (`MCP-SEC-003`, `MCP-TOOL-001/002`, `MCP-CTX-001`, `MCP-CFG-001`)**: Block path traversal (`is_relative_to`), `shell=True` / `os.system` / `eval` / `child_process.exec` / `new Function`, DNS-rebinding SSRF (pin validated public IPs with `Host` + TLS `sni_hostname` + `follow_redirects=False`), and blocking sync I/O inside `async def` tools. Annotate tools (`ToolAnnotations`), bound response sizes, and use `${ENV_VAR}` placeholders in `.mcp.json`.

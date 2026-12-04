@@ -9,6 +9,8 @@ Build crash-proof OpenTelemetry Collector (`otelcol-contrib`) configurations for
 
 ## References
 - **DaemonSet agent, tail-sampling Gateway & K8s Operator CRDs**: [collector-production-blueprints.md](./references/collector-production-blueprints.md)
+- **Zero-code K8s Operator `Instrumentation`, `filelog` CRI/JSON logs, Head vs Tail sampling, Declarative SDK YAML & OBI/eBPF profiling**: [operator-autoinstrumentation-logs-sampling-and-ebpf.md](./references/operator-autoinstrumentation-logs-sampling-and-ebpf.md)
+- **SemConv & Collector component stability matrix**: [semconv-version-matrix-and-forbidden-attributes.md](../otel-shared/references/semconv-version-matrix-and-forbidden-attributes.md)
 - **Collector validation rules (`OCOL-001..006`)**: [error-codes-and-anti-patterns.md](../otel-shared/references/error-codes-and-anti-patterns.md)
 
 ---

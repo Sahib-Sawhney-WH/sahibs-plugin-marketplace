@@ -1,5 +1,5 @@
 ---
-description: Kubernetes Gateway API v1, Argo CD, KEDA, Karpenter v1, External Secrets, Pod Security, and Kyverno guardrails.
+description: Kubernetes Gateway API v1.5, GAMMA mesh, Argo CD, KEDA, Karpenter v1, External Secrets v1, Pod Security, and CEL/Kyverno policies.kyverno.io/v1 guardrails.
 globs:
   - "**/k8s/**/*.yaml"
   - "**/k8s/**/*.yml"
@@ -13,6 +13,6 @@ alwaysApply: false
 
 # K8s Platform Guardrails
 
-1. **Stable CRDs**: Use `gateway.networking.k8s.io/v1` (`Gateway`/`HTTPRoute`) + `ReferenceGrant` for cross-namespace refs, and `karpenter.sh/v1` `NodePool` (never `v1alpha2` or `Provisioner`).
+1. **Stable CRDs**: Use `gateway.networking.k8s.io/v1` (`Gateway`, `HTTPRoute`, `GRPCRoute`, `ReferenceGrant`), `karpenter.sh/v1` `NodePool`, `external-secrets.io/v1`, and CEL `policies.kyverno.io/v1` (`ValidatingPolicy`, `ImageValidatingPolicy`) or `admissionregistration.k8s.io/v1` `ValidatingAdmissionPolicy` (avoid deprecated `kyverno.io/v1` `ClusterPolicy`).
 2. **Drain & Autoscaling**: Never set `PodDisruptionBudget` `maxUnavailable: 0` or `minAvailable: 100%`, and never target one Deployment with both an `HPA` and a KEDA `ScaledObject`.
-3. **Security**: Enforce `runAsNonRoot: true`, `allowPrivilegeEscalation: false`, `capabilities.drop: ["ALL"]`, non-`:latest` image tags, and `kube-system` exclusions on `failurePolicy: Fail` admission policies.
+3. **Security & Migration**: Enforce `runAsNonRoot: true`, `allowPrivilegeEscalation: false`, `capabilities.drop: ["ALL"]`, non-`:latest` image tags, `kube-system` exclusions on `failurePolicy: Fail` admission policies, and never silently drop `auth-url`/mTLS/IP-allowlist annotations when migrating `Ingress` to Gateway API.

@@ -1,10 +1,10 @@
-# Microsoft Dataverse MCP Server Dependencies (v2.0.0)
+# Microsoft Dataverse MCP Server Dependencies (v2.2.0)
 
-# Model Context Protocol SDK
-mcp>=1.2.0
+# Model Context Protocol SDK (dual compatibility across MCP Python SDK v1.8+ and v2.x)
+mcp>=1.8.0,<3.0.0
 
-# Official Microsoft Dataverse Python SDK (GA v1.x; optional [async] extra supported)
-PowerPlatform-Dataverse-Client>=1.0.0
+# Official Microsoft Dataverse Python SDK (GA v1.2.0+; optional [async] extra supported)
+PowerPlatform-Dataverse-Client>=1.2.0,<2.0.0
 
 # Azure Entra ID Authentication (DefaultAzureCredential, ManagedIdentity, CLI, Secret, Cert, Interactive)
 azure-identity>=1.19.0

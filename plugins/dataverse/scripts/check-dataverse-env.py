@@ -56,7 +56,7 @@ def collect_status() -> Dict[str, Any]:
         "environment": {
             "DATAVERSE_URL_configured": bool(dv_url),
             "DATAVERSE_AUTH_METHOD": os.environ.get("DATAVERSE_AUTH_METHOD", "default"),
-            "DATAVERSE_READ_ONLY": os.environ.get("DATAVERSE_READ_ONLY", "false"),
+            "DATAVERSE_READ_ONLY": os.environ.get("DATAVERSE_READ_ONLY", "true"),
         },
     }
 

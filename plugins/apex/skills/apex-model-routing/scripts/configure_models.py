@@ -1,33 +1,24 @@
 #!/usr/bin/env python3
 """
-Apex Cognitive Multi-Model, Activation & Autonomy Configurator (`configure_models.py`)
-======================================================================================
+Apex Cognitive Multi-Model, Activation, Autonomy & Delegation Configurator (`configure_models.py`)
+==================================================================================================
 
 Generates `.apex/models.json` (and optional `.cursor/rules/apex-models.mdc` +
 `.claude/rules/apex-models.md`) mapping cognitive engineering roles to optimal model
-tiers, configuring session activation (`always` vs `on-demand`), and setting
-the default human-autonomy gear (`adaptive`, `autopilot`, `collaborative`):
+tiers, configuring session activation (`always` vs `on-demand`), setting the
+human-autonomy gear (`adaptive`, `autopilot`, `collaborative`), and locking the
+default execution delegation mode (`subagent` vs `inline`):
 
 Roles:
-- `scout`:   Fast, low-latency repo search & `/apex:how` / `/apex:why` tracing
-- `builder`: Balanced frontier coding model for file-scoped TDD & refactoring slices
-- `judge`:   Deep-reasoning model for architecture trade-offs, statecharts & `/apex:interrogate`
-- `arena`:   Diverse candidate generators for `/apex:arena` parallel bake-offs
+- `scout`:   Fast, low-latency repo search & `/apex:how` / `/apex:why` tracing (`apex:scout`)
+- `builder`: Frontier coding model for TDD slices, forensics & cleanup (`apex:slice-builder`, `apex:investigator`, `apex:deslopper`)
+- `judge`:   Deep-reasoning model for spec audits, trade-offs & `/apex:interrogate` (`apex:spec-auditor`, `apex:spec-challenger`, `apex:adversarial-judge`)
 
-Activation Modes (`--activation`):
-- `always` (default): Lightweight `SessionStart` + `PostToolUse` guardrails active automatically.
-- `on-demand`: `poteto-mode`-style explicit activation; hooks stay dormant until `/apex:go`,
-  `/apex:autopilot`, or another `/apex:*` command is invoked.
-
-Autonomy Gears (`--autonomy`):
-- `adaptive` (default): Surgical (<30 LOC) runs immediately; Tactical states a 3-line
-  contract; Architectural runs Socratic spec + trade-offs before implementation.
-- `autopilot`: Opt-in "Never Block on the Human" mode: self-grounds via `scout` +
-  internal `spec-challenger`, states a falsifiable Exit Predicate, logs choices to
-  `.apex/decisions.tsv`, settles empirical forks via prototypes, and pauses ONLY on
-  the 4 Hard Gates.
-- `collaborative`: Always align with the human on specs & plans before Tactical or
-  Architectural edits.
+Delegation Modes (`--delegation`):
+- `subagent` (default): Surgical (1-2 known files, <30 LOC) runs inline; all Tactical,
+  Architectural, and Plan tasks dispatch to `apex:slice-builder` + `apex:spec-auditor`
+  (1-worker floor above Surgical; `--inline` opts out per run).
+- `inline`: Execute tasks inline in the main conversation unless subagents are explicitly requested.
 
 Run `python configure_models.py --self-test` to verify offline.
 """
@@ -43,25 +34,35 @@ from pathlib import Path
 from typing import Any, Dict
 
 ACTIVATION_MODES: Dict[str, str] = {
-    "always": "Always-on lightweight guardrails (`SessionStart` adaptive triage + `PostToolUse` anti-slop checks active by default).",
-    "on-demand": "Explicit `/poteto-mode`-style activation: hooks and background rules stay dormant until you invoke `/apex:go`, `/apex:autopilot`, or another `/apex:*` command.",
+    "always": "Always-on lightweight guardrails (`SessionStart` router bootstrap + `PostToolUse` anti-slop checks active by default).",
+    "on-demand": "Explicit `/poteto-mode`-style activation: hooks stay dormant until you invoke `/apex:go`, `/apex:autopilot`, or another `/apex:*` command.",
 }
 
 AUTONOMY_MODES: Dict[str, str] = {
     "adaptive": (
-        "3-tier Thin-Orchestrator alignment: Surgical (1-2 known files, <30 LOC) executes inline; "
-        "Tactical (3-5 files or 30-250 LOC) posts a 3-line contract + task list and delegates high-output phases "
-        "(`scout`, `investigator`, `slice-builder`, `deslopper`); Architectural (6+ files / >250 LOC / boundary) "
-        "runs Socratic spec + trade-offs before ledger-backed execution."
+        "3-tier adaptive alignment: Surgical (1-2 known files, <30 LOC) executes inline; "
+        "Tactical (3-5 files or 30-250 LOC) posts a Short Contract + dispatches `apex:slice-builder` (1-worker floor); "
+        "Architectural (6+ files / >250 LOC / boundary) runs Socratic spec + plan approval (asking subagent-driven vs inline, defaulting to subagent-driven)."
     ),
     "autopilot": (
-        "Never Block on the Human (Thin Orchestrator): self-ground with `scout` + internal `spec-challenger`, "
-        "define a falsifiable Exit Predicate, verify exact `file:line` signatures before dispatching `slice-builder` "
-        "workers, log choices to `.apex/decisions.tsv`, and pause ONLY on the 4 Hard Gates."
+        "Never Block on the Human: main chat owns architecture, plan, ledger, and verdicts - NEVER multi-task code. "
+        "Self-ground via `apex:scout` + `apex:spec-challenger`, log the delegation ruling in `.apex/decisions.tsv`, "
+        "dispatch every task to `apex:slice-builder` + `apex:spec-auditor` (unless `--inline` or `delegation=\"inline\"`), "
+        "and pause ONLY on the 4 Hard Gates."
     ),
     "collaborative": (
-        "Human-gated alignment: present a concise spec & verification contract and wait for explicit "
-        "approval before Tactical or Architectural implementation."
+        "Human-gated alignment: present a concise spec/plan & execution choice (subagent-driven recommended vs inline) "
+        "and wait for explicit approval before Tactical or Architectural implementation."
+    ),
+}
+
+DELEGATION_MODES: Dict[str, str] = {
+    "subagent": (
+        "Subagent-driven default above Surgical: every plan task and Tactical/Architectural slice dispatches to "
+        "`apex:slice-builder` (1-worker floor) followed by `apex:spec-auditor` (`--inline` opts out)."
+    ),
+    "inline": (
+        "Inline execution in the main conversation unless `--subagents`, `/apex:execute`, or `/apex:arena` is explicitly requested."
     ),
 }
 
@@ -113,19 +114,22 @@ def render_markdown_rule(cfg: Dict[str, Any]) -> str:
     r = cfg["roles"]
     activation = cfg.get("activation", "always")
     autonomy = cfg.get("autonomy", "adaptive")
+    delegation = cfg.get("delegation", "subagent")
     activation_desc = ACTIVATION_MODES.get(activation, ACTIVATION_MODES["always"])
     autonomy_desc = AUTONOMY_MODES.get(autonomy, AUTONOMY_MODES["adaptive"])
+    delegation_desc = DELEGATION_MODES.get(delegation, DELEGATION_MODES["subagent"])
     return (
-        f"# Apex Multi-Model Routing & Autonomy (`{cfg['preset']}` | activation=`{activation}` | autonomy=`{autonomy}`)\n\n"
-        f"> **Subagent Bypass**: If you were spawned as a subagent (`scout`, `investigator`, `slice-builder`, `deslopper`, "
+        f"# Apex Multi-Model Routing, Autonomy & Delegation (`{cfg['preset']}` | activation=`{activation}` | autonomy=`{autonomy}` | delegation=`{delegation}`)\n\n"
+        f"> **Subagent Bypass**: If you were spawned as an `apex:*` subagent (`scout`, `investigator`, `slice-builder`, `deslopper`, "
         f"`spec-challenger`, `spec-auditor`, `adversarial-judge`), execute your assigned brief directly and NEVER spawn or delegate to subagents.\n\n"
         f"- **Activation Mode (`{activation}`)**: {activation_desc}\n"
         f"- **Autonomy Gear (`{autonomy}`)**: {autonomy_desc}\n"
-        f"- **Scout (`scout` - unfamiliar repo sweeps, `/apex:how`, `/apex:why`, verbatim `file:line` signatures, <400 words)**: "
+        f"- **Delegation Mode (`{delegation}`)**: {delegation_desc}\n"
+        f"- **Scout (`apex:scout` - unfamiliar repo sweeps, `/apex:how`, `/apex:why`, verbatim `file:line` signatures, <400 words)**: "
         f"Claude `{r['scout']['claude']}` | Antigravity `{r['scout']['antigravity']}` | Cursor `{r['scout']['cursor']}` (effort: `{r['scout']['reasoning_effort']}`)\n"
-        f"- **Builder (`investigator` for read+Bash root-cause forensics, `slice-builder` for TDD slices, `deslopper` for >=80-LOC cleanup)**: "
+        f"- **Builder (`apex:slice-builder` for all plan tasks & 1-worker Tactical floor, `apex:investigator` for read+Bash forensics, `apex:deslopper` for >=80-LOC cleanup)**: "
         f"Claude `{r['builder']['claude']}` | Antigravity `{r['builder']['antigravity']}` | Cursor `{r['builder']['cursor']}` (effort: `{r['builder']['reasoning_effort']}`)\n"
-        f"- **Judge (`spec-challenger`, `spec-auditor`, and risk-gated `adversarial-judge` for concurrency/security/statecharts & `/apex:interrogate`)**: "
+        f"- **Judge (`apex:spec-auditor` after every plan task, `apex:spec-challenger`, and `apex:adversarial-judge` for high-risk slices, final gates & `/apex:interrogate`)**: "
         f"Claude `{r['judge']['claude']}` | Antigravity `{r['judge']['antigravity']}` | Cursor `{r['judge']['cursor']}` (effort: `{r['judge']['reasoning_effort']}`)\n"
     )
 
@@ -136,6 +140,7 @@ def write_routing_config(
     emit_harness_rules: bool = False,
     autonomy: str = "adaptive",
     activation: str = "always",
+    delegation: str = "subagent",
 ) -> Path:
     if preset not in PRESETS:
         raise ValueError(f"Unknown preset '{preset}'. Choose from: {', '.join(PRESETS)}")
@@ -143,10 +148,13 @@ def write_routing_config(
         raise ValueError(f"Unknown autonomy mode '{autonomy}'. Choose from: {', '.join(AUTONOMY_MODES)}")
     if activation not in ACTIVATION_MODES:
         raise ValueError(f"Unknown activation mode '{activation}'. Choose from: {', '.join(ACTIVATION_MODES)}")
+    if delegation not in DELEGATION_MODES:
+        raise ValueError(f"Unknown delegation mode '{delegation}'. Choose from: {', '.join(DELEGATION_MODES)}")
 
     cfg = copy.deepcopy(PRESETS[preset])
     cfg["activation"] = activation
     cfg["autonomy"] = autonomy
+    cfg["delegation"] = delegation
 
     apex_dir = workspace / ".apex"
     apex_dir.mkdir(parents=True, exist_ok=True)
@@ -163,7 +171,7 @@ def write_routing_config(
         cursor_rule = workspace / ".cursor" / "rules" / "apex-models.mdc"
         cursor_rule.parent.mkdir(parents=True, exist_ok=True)
         cursor_rule.write_text(
-            f"---\ndescription: Apex cognitive model routing and autonomy configuration\nalwaysApply: {always_apply}\n---\n\n"
+            f"---\ndescription: Apex cognitive model routing, autonomy, and delegation configuration\nalwaysApply: {always_apply}\n---\n\n"
             + md_body,
             encoding="utf-8",
         )
@@ -176,39 +184,56 @@ def _run_self_test() -> int:
         for name in PRESETS:
             for mode in AUTONOMY_MODES:
                 for act in ACTIVATION_MODES:
-                    out = write_routing_config(ws, name, emit_harness_rules=True, autonomy=mode, activation=act)
-                    parsed = json.loads(out.read_text(encoding="utf-8"))
-                    assert parsed["preset"] == name
-                    assert parsed["autonomy"] == mode
-                    assert parsed["activation"] == act
-                    assert {"scout", "builder", "judge"} == set(parsed["roles"].keys())
-                    md_text = (ws / ".claude" / "rules" / "apex-models.md").read_text(encoding="utf-8")
-                    assert f"Autonomy Gear (`{mode}`)" in md_text
-                    assert f"Activation Mode (`{act}`)" in md_text
-                    mdc_text = (ws / ".cursor" / "rules" / "apex-models.mdc").read_text(encoding="utf-8")
-                    expected_apply = "true" if act == "always" else "false"
-                    assert f"alwaysApply: {expected_apply}" in mdc_text
+                    for deleg in DELEGATION_MODES:
+                        out = write_routing_config(
+                            ws,
+                            name,
+                            emit_harness_rules=True,
+                            autonomy=mode,
+                            activation=act,
+                            delegation=deleg,
+                        )
+                        parsed = json.loads(out.read_text(encoding="utf-8"))
+                        assert parsed["preset"] == name
+                        assert parsed["autonomy"] == mode
+                        assert parsed["activation"] == act
+                        assert parsed["delegation"] == deleg
+                        assert {"scout", "builder", "judge"} == set(parsed["roles"].keys())
+                        md_text = (ws / ".claude" / "rules" / "apex-models.md").read_text(encoding="utf-8")
+                        assert f"Autonomy Gear (`{mode}`)" in md_text
+                        assert f"Activation Mode (`{act}`)" in md_text
+                        assert f"Delegation Mode (`{deleg}`)" in md_text
+                        assert "Subagent Bypass" in md_text
+                        mdc_text = (ws / ".cursor" / "rules" / "apex-models.mdc").read_text(encoding="utf-8")
+                        expected_apply = "true" if act == "always" else "false"
+                        assert f"alwaysApply: {expected_apply}" in mdc_text
     print(
         "PASS  configure_models.py self-test "
-        "(all 4 presets x 3 autonomy gears x 2 activation modes & Cursor/Claude rule writers succeeded)"
+        "(all 4 presets x 3 autonomy gears x 2 activation modes x 2 delegation modes & rule writers succeeded)"
     )
     return 0
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Configure Apex multi-model routing, activation mode, and autonomy gear")
+    parser = argparse.ArgumentParser(description="Configure Apex multi-model routing, activation, autonomy gear, and delegation mode")
     parser.add_argument("--preset", choices=list(PRESETS.keys()), default=None, help="Model routing preset (default: balanced or existing)")
     parser.add_argument(
         "--activation",
         choices=list(ACTIVATION_MODES.keys()),
         default=None,
-        help="Session activation mode: always (default lightweight guardrails) or on-demand (/poteto-mode style explicit invocation)",
+        help="Session activation mode: always (default) or on-demand",
     )
     parser.add_argument(
         "--autonomy",
         choices=list(AUTONOMY_MODES.keys()),
         default=None,
-        help="Default alignment/autonomy gear: adaptive (default), autopilot ('Never Block on the Human'), or collaborative",
+        help="Default alignment/autonomy gear: adaptive (default), autopilot, or collaborative",
+    )
+    parser.add_argument(
+        "--delegation",
+        choices=list(DELEGATION_MODES.keys()),
+        default=None,
+        help="Default execution delegation above Surgical: subagent (default, 1-worker floor & per-task plan dispatch) or inline",
     )
     parser.add_argument("--workspace", default=".", help="Target project workspace root")
     parser.add_argument("--emit-rules", action="store_true", help="Also write .claude/rules/apex-models.md and .cursor/rules/apex-models.mdc")
@@ -222,6 +247,7 @@ def main() -> None:
     existing_preset = "balanced"
     existing_autonomy = "adaptive"
     existing_activation = "always"
+    existing_delegation = "subagent"
     existing_path = ws / ".apex" / "models.json"
     if existing_path.is_file():
         try:
@@ -232,12 +258,15 @@ def main() -> None:
                 existing_autonomy = existing_cfg["autonomy"]
             if existing_cfg.get("activation") in ACTIVATION_MODES:
                 existing_activation = existing_cfg["activation"]
+            if existing_cfg.get("delegation") in DELEGATION_MODES:
+                existing_delegation = existing_cfg["delegation"]
         except json.JSONDecodeError as exc:
             sys.stderr.write(f"Warning: ignoring malformed {existing_path} ({exc})\n")
 
     chosen_preset = args.preset or existing_preset
     chosen_autonomy = args.autonomy or existing_autonomy
     chosen_activation = args.activation or existing_activation
+    chosen_delegation = args.delegation or existing_delegation
 
     out = write_routing_config(
         ws,
@@ -245,9 +274,10 @@ def main() -> None:
         emit_harness_rules=args.emit_rules,
         autonomy=chosen_autonomy,
         activation=chosen_activation,
+        delegation=chosen_delegation,
     )
     print(
-        f"Wrote Apex `{chosen_preset}` profile (activation=`{chosen_activation}`, autonomy=`{chosen_autonomy}`) to {out}"
+        f"Wrote Apex `{chosen_preset}` profile (activation=`{chosen_activation}`, autonomy=`{chosen_autonomy}`, delegation=`{chosen_delegation}`) to {out}"
     )
 
 

@@ -5,7 +5,7 @@ argument-hint: "<module_or_flow>"
 
 # `/apex:statechart` - State Machine & Invariant Analyzer
 
-Audit stateful workflows, UIs, protocols, or retry loops (`skills/apex-verify-and-prove/SKILL.md`):
+Audit stateful workflows, UIs, protocols, or retry loops (`${CLAUDE_PLUGIN_ROOT}/skills/apex-verify-and-prove/SKILL.md`):
 
 1. Map all **States**, **Events**, **Guards (`[when ...]`)**, and **Terminal States** from the code or spec into a clean Mermaid `stateDiagram-v2`.
 2. Check every state against 4 failure classes: (a) Deadlock / missing timeout exit, (b) Duplicate or out-of-order event delivery, (c) Partial failure mid-transition, and (d) Illegal concurrent state combinations.

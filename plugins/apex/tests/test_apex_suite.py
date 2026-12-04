@@ -1,11 +1,12 @@
 """
-End-to-End Tests for Apex CLI Tools, Test Hygiene, Decision Trail & Hooks (`v1.3.2`)
-====================================================================================
+End-to-End Tests for Apex CLI Tools, Binary Delegation, Test Hygiene, Decision Trail & Hooks (`v1.4.0`)
+=======================================================================================================
 """
 
 import importlib.util
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -18,6 +19,7 @@ LEAN_PATH = PLUGIN_ROOT / "skills" / "apex-lean-and-unslop" / "scripts" / "lean_
 EVIDENCE_PATH = PLUGIN_ROOT / "skills" / "apex-verify-and-prove" / "scripts" / "verify_evidence.py"
 PLAN_PATH = PLUGIN_ROOT / "skills" / "apex-spec-and-plan" / "scripts" / "validate_plan.py"
 DECISION_PATH = PLUGIN_ROOT / "skills" / "apex-execute-and-tdd" / "scripts" / "log_decision.py"
+TASK_BRIEF_PATH = PLUGIN_ROOT / "skills" / "apex-execute-and-tdd" / "scripts" / "task_brief.py"
 MODELS_PATH = PLUGIN_ROOT / "scripts" / "configure_models.py"
 SESSION_HOOK = PLUGIN_ROOT / "hooks" / "session-bootstrap.mjs"
 POST_EDIT_HOOK = PLUGIN_ROOT / "hooks" / "post-edit-lean-guard.mjs"
@@ -36,6 +38,7 @@ lean_mod = _load_mod("lean_diff_check", LEAN_PATH)
 evd_mod = _load_mod("verify_evidence", EVIDENCE_PATH)
 plan_mod = _load_mod("validate_plan", PLAN_PATH)
 decision_mod = _load_mod("log_decision", DECISION_PATH)
+task_brief_mod = _load_mod("task_brief", TASK_BRIEF_PATH)
 models_mod = _load_mod("configure_models", MODELS_PATH)
 
 
@@ -481,23 +484,27 @@ Update as needed and handle edge cases appropriately.
         codes = {f.code for f in plan_mod.validate_plan_text(bad)}
         assert {"PLAN-002", "PLAN-003", "PLAN-004"}.issubset(codes)
 
-    def test_configure_models_writes_presets_autonomy_and_activation_modes(self, temp_dir):
+    def test_configure_models_writes_presets_autonomy_delegation_and_activation_modes(self, temp_dir):
         for preset in ("balanced", "max-rigor", "fast", "inherit"):
-            out = models_mod.write_routing_config(
-                temp_dir,
-                preset,
-                emit_harness_rules=True,
-                autonomy="autopilot",
-                activation="on-demand",
-            )
-            data = json.loads(out.read_text(encoding="utf-8"))
-            assert data["preset"] == preset
-            assert data["autonomy"] == "autopilot"
-            assert data["activation"] == "on-demand"
-            assert {"scout", "builder", "judge"} == set(data["roles"].keys())
+            for delegation in ("subagent", "inline"):
+                out = models_mod.write_routing_config(
+                    temp_dir,
+                    preset,
+                    emit_harness_rules=True,
+                    autonomy="autopilot",
+                    activation="on-demand",
+                    delegation=delegation,
+                )
+                data = json.loads(out.read_text(encoding="utf-8"))
+                assert data["preset"] == preset
+                assert data["autonomy"] == "autopilot"
+                assert data["activation"] == "on-demand"
+                assert data["delegation"] == delegation
+                assert {"scout", "builder", "judge"} == set(data["roles"].keys())
         mdc = (temp_dir / ".cursor" / "rules" / "apex-models.mdc").read_text(encoding="utf-8")
         assert "alwaysApply: false" in mdc
         assert "Subagent Bypass" in mdc
+        assert "Delegation Mode (`inline`)" in mdc
 
     def test_all_twenty_one_commands_and_seven_agents_exist(self):
         cmds = {p.stem for p in (PLUGIN_ROOT / "commands").glob("*.md")}
@@ -553,11 +560,28 @@ class TestApexLifecycleHooks:
         )
         assert proc_adaptive.returncode == 0
         ctx_adaptive = json.loads(proc_adaptive.stdout)["hookSpecificOutput"]["additionalContext"]
-        assert "Subagents: if dispatched as a subagent" in ctx_adaptive
+        assert "Subagent Bypass" in ctx_adaptive
         assert "ADAPTIVE TRIAGE" in ctx_adaptive
-        assert "Thin Orchestrator" in ctx_adaptive
+        assert "apex:apex-router" in ctx_adaptive
+        assert 'delegation="subagent"' in ctx_adaptive
+        assert "apex:slice-builder" in ctx_adaptive
+        assert "apex:spec-auditor" in ctx_adaptive
         assert 'preset="max-rigor"' in ctx_adaptive
-        assert "disable `superpowers`" in ctx_adaptive
+        assert "/plugin disable superpowers" in ctx_adaptive
+
+        env_inline = dict(env_claude)
+        env_inline["APEX_DELEGATION"] = "inline"
+        proc_inline = subprocess.run(
+            ["node", str(SESSION_HOOK)],
+            cwd=str(temp_dir),
+            env=env_inline,
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=False,
+        )
+        ctx_inline = json.loads(proc_inline.stdout)["hookSpecificOutput"]["additionalContext"]
+        assert 'delegation="inline"' in ctx_inline
 
         env_cursor = dict(env_claude)
         env_cursor["CURSOR_PLUGIN_ROOT"] = str(PLUGIN_ROOT)
@@ -772,6 +796,10 @@ class TestApexLifecycleHooks:
                 "good-plan.md",
                 "# Plan\n### Task 1: Add parser\n- Files: `src/parser.py`\n- Verify: `pytest tests/test_parser.py -q`\n",
             ),
+            (
+                "fenced-example-plan.md",
+                "# Plan\n### Task 1: Add parser\n- Files: `src/parser.py`\n```markdown\n### Task 2: Fake taskTBD\nupdate as needed\n```\n- Verify: `pytest tests/test_parser.py -q`\n",
+            ),
             ("no-tasks.md", "# Empty Plan\nJust prose without tasks or commands.\n"),
             ("vague-task.md", "# Vague Plan\n### Task 1: Do work\nUpdate as needed and TBD.\n"),
         ]
@@ -780,3 +808,408 @@ class TestApexLifecycleHooks:
             sample.write_text(content, encoding="utf-8")
             py_plan_codes = {f.code for f in plan_mod.validate_plan_text(content, filename)}
             assert run_node_codes(sample) == py_plan_codes, f"Plan parity mismatch on {filename}"
+
+
+def parse_claude_stream_transcript(jsonl_text: str) -> dict:
+    """Extract Agent/Task and AskUserQuestion tool_use invocations from `claude -p --output-format stream-json`."""
+    agent_calls = []
+    stats_by_type: dict[str, int] = {}
+    ask_calls = 0
+    for raw_line in jsonl_text.splitlines():
+        line = raw_line.strip()
+        if not line:
+            continue
+        try:
+            event = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if event.get("type") == "result" and isinstance(event.get("subagent_stats"), dict):
+            raw_bt = event["subagent_stats"].get("by_type")
+            if isinstance(raw_bt, dict):
+                for k, v in raw_bt.items():
+                    if isinstance(v, int):
+                        stats_by_type[str(k)] = max(stats_by_type.get(str(k), 0), v)
+        blocks = []
+        if isinstance(event.get("message"), dict) and isinstance(event["message"].get("content"), list):
+            blocks.extend(event["message"]["content"])
+        if isinstance(event.get("content"), list):
+            blocks.extend(event["content"])
+        for blk in blocks:
+            if not isinstance(blk, dict) or blk.get("type") != "tool_use":
+                continue
+            name = blk.get("name")
+            inp = blk.get("input") if isinstance(blk.get("input"), dict) else {}
+            if name in ("Agent", "Task"):
+                agent_calls.append(
+                    {
+                        "subagent_type": inp.get("subagent_type", ""),
+                        "model": inp.get("model", ""),
+                        "description": inp.get("description", ""),
+                    }
+                )
+            elif name == "AskUserQuestion":
+                ask_calls += 1
+    by_type: dict[str, int] = {}
+    for call in agent_calls:
+        st = call["subagent_type"]
+        by_type[st] = by_type.get(st, 0) + 1
+    for st, cnt in stats_by_type.items():
+        by_type[st] = max(by_type.get(st, 0), cnt)
+    total_calls = max(len(agent_calls), sum(by_type.values()))
+    return {"total_agent_calls": total_calls, "by_type": by_type, "ask_calls": ask_calls, "calls": agent_calls}
+
+
+class TestTaskBriefAndDelegationInvariants:
+    def test_task_brief_computes_disjoint_waves_and_emits_scoped_brief_files(self, temp_dir):
+        fixture_plan = temp_dir / "2026-12-04-fixture.md"
+        fixture_plan.write_text(
+            """# Fixture Math & Formatting Plan
+
+**Goal**: Implement integer clamp and currency formatter modules with unit tests.
+**Global Constraints**:
+- Python 3.10+ stdlib only.
+
+## Review Focus (Top Failure Modes Pinned to Tasks)
+1. Inverted bounds (`lo > hi`) -> pinned in Task 1
+2. Negative zero / rounding half-even -> pinned in Task 2
+
+---
+
+### Task 1: Integer clamp helper
+- **Files**: Create `src/clamp.py`, Test `tests/test_clamp.py`
+- **Entry-Point Boundary**: Public library function
+- **Interfaces**:
+  - Consumes: `val: int, lo: int, hi: int`
+  - Produces: `clamp(val: int, lo: int, hi: int) -> int` (raises `ValueError` if `lo > hi`)
+- [ ] Verify GREEN: `pytest tests/test_clamp.py -q`
+
+### Task 2: Currency formatter
+- **Files**: Create `src/money.py`, Test `tests/test_money.py`
+- **Entry-Point Boundary**: Validated integer minor units (`cents: int`)
+- **Interfaces**:
+  - Consumes: `cents: int`
+  - Produces: `format_usd(cents: int) -> str`
+- [ ] Verify GREEN: `pytest tests/test_money.py -q`
+
+### Task 3: Clamp range summary using `clamp.py`
+- **Files**: Modify `src/clamp.py`, Test `tests/test_clamp.py`
+- [ ] Verify GREEN: `pytest tests/test_clamp.py -q`
+""",
+            encoding="utf-8",
+        )
+        parsed = task_brief_mod.parse_plan(fixture_plan)
+        waves = task_brief_mod.compute_execution_waves(parsed.tasks)
+        assert waves == [
+            {"wave": 1, "mode": "parallel-wave", "tasks": [1, 2]},
+            {"wave": 2, "mode": "serial", "tasks": [3]},
+        ]
+
+        briefs_dir = temp_dir / ".apex" / "briefs"
+        proc = subprocess.run(
+            [sys.executable, str(TASK_BRIEF_PATH), str(fixture_plan), "--emit-all", str(briefs_dir), "--json"],
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=False,
+        )
+        assert proc.returncode == 0
+        payload = json.loads(proc.stdout)
+        assert len(payload["waves"]) == 2
+        b1 = (briefs_dir / "task-1.md").read_text(encoding="utf-8")
+        b2 = (briefs_dir / "task-2.md").read_text(encoding="utf-8")
+        b3 = (briefs_dir / "task-3.md").read_text(encoding="utf-8")
+        assert "Execution Mode**: `parallel-wave`" in b1
+        assert "Inverted bounds" in b1 and "Negative zero" not in b1
+        assert "Execution Mode**: `parallel-wave`" in b2
+        assert "Negative zero" in b2 and "Inverted bounds" not in b2
+        assert "Execution Mode**: `serial`" in b3
+
+    def test_task_brief_handles_fences_substeps_dependencies_routes_and_zero_task_errors(self, temp_dir):
+        tricky = temp_dir / "tricky-plan.md"
+        tricky.write_text(
+            """# Edge-Case Plan
+
+**Goal**: Verify fence masking, nested steps, producer->consumer ordering, and route paths.
+**Global Constraints**: Python 3.11+ stdlib only.
+
+## Review Focus
+- Check boundary overflow
+
+---
+
+## Task 1: Producer module
+- **Files**:
+  - Create `src/auth/verifier.py:1-55`
+  - Test `tests/test_verifier.py`
+- **Entry-Point Boundary**: Raw header from `src/http/router.py:20`
+- **Interfaces**:
+  - Consumes: `req.headers` with `30.0`s timeout on `v1.0`
+  - Produces: `verify_token(raw: str) -> Claims`
+### Step 1: Nested substep with fenced fake task
+```markdown
+## Task 2: Phantom task inside code fence
+```
+- Verify: pytest tests/test_verifier.py -q
+
+## Task 2: Consumer middleware (depends on `verify_token` from Task 1)
+- **Files**: Create `app/[tenant]/+page.server.ts`, Test `tests/test_mw.py`
+- **Interfaces**:
+  - Consumes: `verify_token(raw: str) -> Claims`
+  - Produces: `load_page() -> dict`
+- Verify: `pytest tests/test_mw.py -q`
+
+## Rollout Checklist
+Canary in staging before prod.
+""",
+            encoding="utf-8",
+        )
+        parsed = task_brief_mod.parse_plan(tricky)
+        assert [t.number for t in parsed.tasks] == [1, 2]
+        assert parsed.global_constraints == "Python 3.11+ stdlib only."
+        assert "---" not in parsed.review_focus
+        assert parsed.tasks[0].files == ["src/auth/verifier.py", "tests/test_verifier.py"]
+        assert parsed.tasks[1].files == ["app/[tenant]/+page.server.ts", "tests/test_mw.py"]
+        assert "Phantom task inside code fence" in parsed.tasks[0].raw_markdown
+        assert "Rollout Checklist" not in parsed.tasks[1].raw_markdown
+        # Task 2 consumes verify_token produced by Task 1 -> MUST serialize despite disjoint files!
+        waves = task_brief_mod.compute_execution_waves(parsed.tasks)
+        assert waves == [
+            {"wave": 1, "mode": "serial", "tasks": [1]},
+            {"wave": 2, "mode": "serial", "tasks": [2]},
+        ]
+
+        empty_plan = temp_dir / "empty.md"
+        empty_plan.write_text("# Just Notes\nNo tasks here.\n", encoding="utf-8")
+        proc_empty = subprocess.run(
+            [sys.executable, str(TASK_BRIEF_PATH), str(empty_plan), "--emit-all", str(temp_dir / "out")],
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=False,
+        )
+        assert proc_empty.returncode == 1
+
+    def test_zero_legacy_contract_phrasing_and_explicit_approval_ledger_handoff(self):
+        banned_re = re.compile(r"\b" + "inline" + r"\s+" + "contract" + r"\b", re.IGNORECASE)
+        offenders = []
+        for path in PLUGIN_ROOT.rglob("*"):
+            if not path.is_file() or "__pycache__" in path.parts or ".pytest_cache" in path.parts:
+                continue
+            if path.suffix.lower() not in {".md", ".py", ".mjs", ".js", ".json", ".mdc", ".yaml", ".yml"}:
+                continue
+            if banned_re.search(path.read_text(encoding="utf-8")):
+                offenders.append(str(path.relative_to(PLUGIN_ROOT)))
+        assert offenders == [], f"Found retired contract phrase in: {offenders}"
+
+        spec_plan = (PLUGIN_ROOT / "skills" / "apex-spec-and-plan" / "SKILL.md").read_text(encoding="utf-8")
+        plan_cmd = (PLUGIN_ROOT / "commands" / "plan.md").read_text(encoding="utf-8")
+        ledger_ref = (
+            PLUGIN_ROOT / "skills" / "apex-execute-and-tdd" / "references" / "ledger-and-subagent-protocol.md"
+        ).read_text(encoding="utf-8")
+        exec_skill = (PLUGIN_ROOT / "skills" / "apex-execute-and-tdd" / "SKILL.md").read_text(encoding="utf-8")
+        assert "Subagent-driven (Recommended)" in spec_plan
+        assert "Subagent-driven (Recommended)" in plan_cmd
+        assert "Execution Mode: subagent" in ledger_ref
+        assert '"subagent_type": "apex:slice-builder"' in exec_skill
+        assert '"subagent_type": "apex:spec-auditor"' in exec_skill
+
+    def test_stream_transcript_parser_verifies_plan_dispatch_and_surgical_zero_calls(self):
+        plan_stream = "\n".join(
+            [
+                json.dumps(
+                    {
+                        "type": "assistant",
+                        "message": {
+                            "content": [
+                                {
+                                    "type": "tool_use",
+                                    "name": "Agent",
+                                    "input": {
+                                        "subagent_type": "apex:slice-builder",
+                                        "model": "sonnet",
+                                        "description": "Task 1",
+                                    },
+                                },
+                                {
+                                    "type": "tool_use",
+                                    "name": "Agent",
+                                    "input": {
+                                        "subagent_type": "apex:slice-builder",
+                                        "model": "sonnet",
+                                        "description": "Task 2",
+                                    },
+                                },
+                            ]
+                        },
+                    }
+                ),
+                json.dumps(
+                    {
+                        "type": "assistant",
+                        "message": {
+                            "content": [
+                                {
+                                    "type": "tool_use",
+                                    "name": "Agent",
+                                    "input": {
+                                        "subagent_type": "apex:spec-auditor",
+                                        "model": "opus",
+                                        "description": "Audit wave 1",
+                                    },
+                                }
+                            ]
+                        },
+                    }
+                ),
+            ]
+        )
+        summary = parse_claude_stream_transcript(plan_stream)
+        assert summary["by_type"].get("apex:slice-builder", 0) >= 2
+        assert summary["by_type"].get("apex:spec-auditor", 0) >= 1
+        assert summary["ask_calls"] == 0
+
+        surgical_stream = json.dumps(
+            {
+                "type": "assistant",
+                "message": {"content": [{"type": "tool_use", "name": "Edit", "input": {"file_path": "calc.py"}}]},
+            }
+        )
+        surgical_summary = parse_claude_stream_transcript(surgical_stream)
+        assert surgical_summary["total_agent_calls"] == 0
+
+
+@pytest.mark.skipif(
+    os.environ.get("APEX_RUN_LIVE_CLAUDE_TESTS") != "1" or shutil.which("claude") is None,
+    reason="Set APEX_RUN_LIVE_CLAUDE_TESTS=1 with authenticated `claude` CLI to run live headless subagent e2e tests",
+)
+class TestHeadlessClaudeDelegationLive:
+    @staticmethod
+    def _clean_claude_env() -> dict:
+        env = dict(os.environ)
+        env.pop("CLAUDECODE", None)
+        env.pop("CLAUDE_CODE_ENTRYPOINT", None)
+        return env
+
+    def test_autopilot_two_task_fixture_plan_dispatches_slice_builders_and_logs_ruling(self, temp_dir):
+        subprocess.run(["git", "init", "-q", str(temp_dir)], check=True)
+        subprocess.run(["git", "-C", str(temp_dir), "config", "user.email", "test@example.com"], check=True)
+        subprocess.run(["git", "-C", str(temp_dir), "config", "user.name", "Apex Test"], check=True)
+        (temp_dir / "pyproject.toml").write_text("[tool.pytest.ini_options]\npythonpath = [\".\"]\n", encoding="utf-8")
+        models_mod.write_routing_config(
+            temp_dir, "fast", emit_harness_rules=False, autonomy="autopilot", activation="always", delegation="subagent"
+        )
+        plans_dir = temp_dir / "docs" / "apex" / "plans"
+        plans_dir.mkdir(parents=True)
+        plan_file = plans_dir / "2026-12-04-two-tasks.md"
+        plan_file.write_text(
+            """# Two-Task Utility Plan
+
+**Goal**: Add `clamp_int` and `slugify_tag` helpers with unit tests.
+**Global Constraints**:
+- Python 3.10+ stdlib only.
+
+## Review Focus (Top Failure Modes Pinned to Tasks)
+1. `lo > hi` raises `ValueError` -> pinned in Task 1
+2. Repeated punctuation collapses to single `-` -> pinned in Task 2
+
+---
+
+### Task 1: Add `clamp_int`
+- **Files**: Create `pkg/clamp.py`, Test `tests/test_clamp.py`
+- **Entry-Point Boundary**: Direct Python caller (`int` inputs)
+- **Interfaces**:
+  - Produces: `clamp_int(val: int, lo: int, hi: int) -> int`
+- [ ] Verify RED: `pytest tests/test_clamp.py -q`
+- [ ] Verify GREEN: `pytest tests/test_clamp.py -q`
+
+### Task 2: Add `slugify_tag`
+- **Files**: Create `pkg/slug.py`, Test `tests/test_slug.py`
+- **Entry-Point Boundary**: Raw string label
+- **Interfaces**:
+  - Produces: `slugify_tag(text: str) -> str`
+- [ ] Verify RED: `pytest tests/test_slug.py -q`
+- [ ] Verify GREEN: `pytest tests/test_slug.py -q`
+""",
+            encoding="utf-8",
+        )
+        (temp_dir / "pkg").mkdir()
+        (temp_dir / "pkg" / "__init__.py").write_text("", encoding="utf-8")
+        subprocess.run(["git", "-C", str(temp_dir), "add", "."], check=True)
+        subprocess.run(["git", "-C", str(temp_dir), "commit", "-qm", "init"], check=True)
+
+        claude_bin = shutil.which("claude")
+        assert claude_bin is not None
+        proc = subprocess.run(
+            [
+                claude_bin,
+                "-p",
+                f"/apex:autopilot {plan_file.relative_to(temp_dir).as_posix()}",
+                "--plugin-dir",
+                str(PLUGIN_ROOT),
+                "--setting-sources",
+                "project,local",
+                "--strict-mcp-config",
+                "--no-session-persistence",
+                "--output-format",
+                "stream-json",
+                "--verbose",
+                "--dangerously-skip-permissions",
+            ],
+            cwd=str(temp_dir),
+            env=self._clean_claude_env(),
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=300,
+            check=False,
+        )
+        assert proc.returncode == 0, proc.stderr
+        summary = parse_claude_stream_transcript(proc.stdout)
+        assert summary["by_type"].get("apex:slice-builder", 0) >= 2, summary
+        assert summary["by_type"].get("apex:spec-auditor", 0) >= 1, summary
+        assert summary["ask_calls"] == 0, summary
+        decisions_tsv = temp_dir / ".apex" / "decisions.tsv"
+        assert decisions_tsv.is_file()
+        assert "delegation" in decisions_tsv.read_text(encoding="utf-8").lower()
+
+    def test_surgical_one_file_fix_runs_inline_with_zero_agent_calls(self, temp_dir):
+        subprocess.run(["git", "init", "-q", str(temp_dir)], check=True)
+        subprocess.run(["git", "-C", str(temp_dir), "config", "user.email", "test@example.com"], check=True)
+        subprocess.run(["git", "-C", str(temp_dir), "config", "user.name", "Apex Test"], check=True)
+        calc = temp_dir / "calc.py"
+        calc.write_text("def double(x: int) -> int:\n    return x + 2\n", encoding="utf-8")
+        models_mod.write_routing_config(
+            temp_dir, "fast", emit_harness_rules=False, autonomy="adaptive", activation="always", delegation="subagent"
+        )
+        subprocess.run(["git", "-C", str(temp_dir), "add", "."], check=True)
+        subprocess.run(["git", "-C", str(temp_dir), "commit", "-qm", "init"], check=True)
+        claude_bin = shutil.which("claude")
+        assert claude_bin is not None
+        proc = subprocess.run(
+            [
+                claude_bin,
+                "-p",
+                "Fix the bug in calc.py so double(x) returns x * 2, and verify with `python -c \"import calc; assert calc.double(5) == 10\"`.",
+                "--plugin-dir",
+                str(PLUGIN_ROOT),
+                "--setting-sources",
+                "project,local",
+                "--strict-mcp-config",
+                "--no-session-persistence",
+                "--output-format",
+                "stream-json",
+                "--verbose",
+                "--dangerously-skip-permissions",
+            ],
+            cwd=str(temp_dir),
+            env=self._clean_claude_env(),
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=120,
+            check=False,
+        )
+        assert proc.returncode == 0, proc.stderr
+        summary = parse_claude_stream_transcript(proc.stdout)
+        assert summary["total_agent_calls"] == 0, summary
+        assert "x * 2" in calc.read_text(encoding="utf-8")

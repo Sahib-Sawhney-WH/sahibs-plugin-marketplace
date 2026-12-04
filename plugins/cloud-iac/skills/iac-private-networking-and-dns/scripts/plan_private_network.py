@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Multi-Cloud VNet/VPC Subnet CIDR & Private DNS Planner (v1.0)
+Multi-Cloud VNet/VPC Subnet CIDR & Private DNS Planner (v1.1.0)
 Allocates non-overlapping subnets from a base CIDR and maps requested cloud services
 to exact Azure `privatelink.*` Private DNS Zones, AWS VPC Endpoints, or GCP Private Service Connect.
 """

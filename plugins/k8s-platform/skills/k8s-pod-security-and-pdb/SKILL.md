@@ -1,17 +1,22 @@
 ---
 name: k8s-pod-security-and-pdb
-description: "Harden Kubernetes workloads to Restricted Pod Security Standards, configure zone TopologySpreadConstraints, default-deny NetworkPolicies, and drain-safe PodDisruptionBudgets."
+description: "Harden Kubernetes workloads to Restricted Pod Security Standards, configure probes, ResourceQuotas, RBAC, NetworkPolicies, and drain-safe PodDisruptionBudgets."
 ---
 
-# Restricted Pod Security, Network Policies, Topology Spread & Drain-Safe PDBs
+# Restricted Pod Security, Probes/Quotas, RBAC, NetworkPolicies & Drain-Safe PDBs
 
-Harden workloads to pass Kubernetes `pod-security.kubernetes.io/enforce: restricted` without breaking rolling upgrades, DNS resolution, or node drains.
+Harden workloads to pass Kubernetes `pod-security.kubernetes.io/enforce: restricted` without breaking rolling upgrades, DNS resolution, cold starts, or node drains.
+
+## References
+- **Probes, `ResourceQuota`/`LimitRange` & least-privilege RBAC**: [mesh-probes-quotas-signing-and-testing.md](../k8s-gateway-api-and-mesh/references/mesh-probes-quotas-signing-and-testing.md)
+- **Version floors & rule catalog**: [version-matrix-and-forbidden-apis.md](../k8s-platform-shared/references/version-matrix-and-forbidden-apis.md)
 
 ---
 
-## 1. Restricted Container `securityContext` & Zone `TopologySpreadConstraints` (`KPLAT-SEC-001`)
+## 1. Restricted Container `securityContext`, Probes & Zone Spread (`KPLAT-SEC-001`)
 
 ```yaml
+automountServiceAccountToken: false
 securityContext:
   runAsNonRoot: true
   runAsUser: 65532
@@ -27,6 +32,22 @@ topologySpreadConstraints:
 containers:
   - name: app
     image: ghcr.io/acme/orders-api:v1.4.2
+    resources:
+      requests:
+        cpu: 250m
+        memory: 512Mi
+      limits:
+        memory: 512Mi
+    startupProbe:
+      httpGet: { path: /healthz/startup, port: 8080 }
+      periodSeconds: 5
+      failureThreshold: 24
+    readinessProbe:
+      httpGet: { path: /healthz/ready, port: 8080 }
+      periodSeconds: 5
+    livenessProbe:
+      httpGet: { path: /healthz/live, port: 8080 }
+      periodSeconds: 10
     securityContext:
       allowPrivilegeEscalation: false
       readOnlyRootFilesystem: true
@@ -41,7 +62,7 @@ containers:
 
 ## 3. Zero-Trust Default-Deny `NetworkPolicy` + CoreDNS Egress (`UDP/TCP 53`)
 
-Always pair namespace default-deny egress with explicit CoreDNS (`kube-dns`) port `53` allowance so service discovery continues to work:
+Always pair namespace default-deny egress with explicit CoreDNS (`kube-system`) port `53` allowance so service discovery continues to work:
 
 ```yaml
 apiVersion: networking.k8s.io/v1

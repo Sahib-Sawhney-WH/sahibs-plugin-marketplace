@@ -5,7 +5,7 @@ argument-hint: "<natural_language_or_table_query>"
 
 # `/dataverse:query` - Smart OData, FetchXML & SQL Query Runner
 
-Translate natural language or structured filters into an optimized Dataverse query (`skills/dataverse-queries/SKILL.md`).
+Translate natural language or structured filters into an optimized Dataverse query (load the `dataverse-queries` skill).
 
 ## Workflow
 1. **Inspect Schema First**: Call `dataverse_get_table_info` on target table(s) to confirm exact lowercase logical column names, lookup `_<field>_value` filter names, and navigation properties.

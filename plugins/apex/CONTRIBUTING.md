@@ -1,4 +1,4 @@
-# Contributing to Apex (`v1.3.2`)
+# Contributing to Apex (`v1.4.0`)
 
 Every change to Apex applies its own rules: subtract before adding, prove changes work, and encode recurring fixes in validators or tests.
 
@@ -14,6 +14,7 @@ Every change to Apex applies its own rules: subtract before adding, prove change
 ```bash
 node scripts/validate-plugin.mjs
 python scripts/configure_models.py --self-test
+python skills/apex-execute-and-tdd/scripts/task_brief.py --self-test
 python skills/apex-execute-and-tdd/scripts/log_decision.py --self-test
 python skills/apex-lean-and-unslop/scripts/lean_diff_check.py --self-test
 python skills/apex-verify-and-prove/scripts/verify_evidence.py --self-test

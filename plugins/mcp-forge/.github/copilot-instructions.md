@@ -1,4 +1,4 @@
-# GitHub Copilot Instructions - MCP Forge
+# GitHub Copilot Instructions - MCP Forge (`v1.1.0`)
 
-Follow [`AGENTS.md`](../AGENTS.md) and [`rules/AGENTS.md`](../rules/AGENTS.md) when building or reviewing MCP servers and `.mcp.json` configs:
-- Route all `stdio` server logs to `stderr` (zero `print()` / `console.log()`), prefer Streamable HTTP (`/mcp`) over legacy SSE, enforce `127.0.0.1` + `Origin` or OAuth 2.1 `RFC 8707` audience checks, forbid client-token passthrough, annotate tools (`readOnlyHint`/`destructiveHint`), keep schemas `< 4,000` tokens, and cap returned payload sizes.
+Follow [`AGENTS.md`](../AGENTS.md) and [`rules/AGENTS.md`](../rules/AGENTS.md) when building or reviewing MCP (`2026-07-28` & `2025-11-25`) servers and `.mcp.json` configs:
+- Route all `stdio` server logs to `stderr` (zero `print()` / `console.log()`), use `from mcp.server import MCPServer` (official `mcp` SDK v2) or standalone `from fastmcp import FastMCP` (never removed `mcp.server.fastmcp`), prefer Streamable HTTP (`/mcp`) over legacy SSE, enforce `127.0.0.1` + `Origin`/`Host` or OAuth 2.1 `RFC 8707` audience checks, forbid wildcard CORS with credentials and variable-mediated client-token passthrough, pin public IPs against DNS-rebinding SSRF, annotate tools (`readOnlyHint`/`destructiveHint`), keep schemas `< 4,000` tokens, and cap returned payload sizes.

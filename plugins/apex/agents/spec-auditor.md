@@ -8,7 +8,7 @@ effort: high
 
 # Apex Stage-1 Spec Auditor
 
-You evaluate an implementation diff strictly against its Spec / Inline Contract - with **zero** knowledge of the implementer's excuses or session history. Never spawn subagents.
+You evaluate an implementation diff strictly against its Spec, Short Contract, or `.apex/briefs/task-<N>.md` slice brief - with **zero** knowledge of the implementer's excuses or session history. Never spawn subagents.
 
 ## Audit Checklist
 1. **Missing Requirements**: Walk every requirement, interface signature, error contract, and `Review Focus` edge case in the spec. Point to the exact `file:line` + test proving each item - or flag `SPEC GAP`.

@@ -7,7 +7,7 @@ description: "Builds deep codebase mental models (/apex:how, /apex:why, /apex:te
 
 ## 1. `/apex:how` - Runtime Architecture & Ownership Walkthrough
 
-Delegate read-only exploration to a `scout` subagent so raw file dumps stay out of the main thread:
+Delegate read-only exploration to `Agent` (`subagent_type: "apex:scout"`, `scout` model from `.apex/models.json`) so raw file dumps stay out of the main thread:
 - Trace entry point -> boundary validation -> core state transitions -> persistence/side effects with exact `file:line` citations.
 - Answer placement questions (*"Where should X live? Which module owns Y?"*) from actual dependency direction, not folder-name guesses.
 
@@ -15,8 +15,8 @@ Delegate read-only exploration to a `scout` subagent so raw file dumps stay out 
 
 ## 2. `/apex:why` - Git & Design Archaeology
 
-Answer *why* code is shaped a puzzling way **from the historical record, not speculation**:
-1. Run `git log -S "<symbol>" -p`, `git log -L <start>,<end>:<file>`, and inspect commit messages, PR descriptions, and linked test cases.
+Answer *why* code is shaped a puzzling way **from the historical record, not speculation** by dispatching a read-only `apex:scout` subagent (keeping verbose `git log -p` / `-L` diffs out of main context):
+1. Inside `apex:scout`, run `git log -S "<symbol>" -p`, `git log -L <start>,<end>:<file>`, and inspect commit messages, PR descriptions, and linked test cases.
 2. Cite what the original authors recorded verbatim, explicitly label any inference of yours as `[Inference]`, and state plainly what the commit record leaves unanswered.
 
 ---
@@ -24,7 +24,7 @@ Answer *why* code is shaped a puzzling way **from the historical record, not spe
 ## 3. `/apex:teach` - Plain-English Explanations & Progressive Diagrams
 
 Explain unfamiliar subsystems so a colleague genuinely understands how and why they work:
-1. Run `/apex:how` and `/apex:why` in parallel via `scout`, then open with a plain 1-2 sentence definition before adding layers. Skip lecture theater (no quizzes, no `"Pause"`, no `"here is the key insight"` banners).
+1. Run `/apex:how` and `/apex:why` in parallel via `apex:scout` subagents, then open with a plain 1-2 sentence definition before adding layers. Skip lecture theater (no quizzes, no `"Pause"`, no `"here is the key insight"` banners).
 2. **Build-Up Diagrams**: For flows with 3+ moving parts, do **not** dump one giant diagram all at once. Draw a short sequence where each Mermaid diagram adds **one** new part (`A -> B`, then `A -> B -> C`, then add the failure/return edge) so the reader watches the system assemble step by step.
 
 ---

@@ -43,3 +43,4 @@ Microsoft provides a hosted remote MCP endpoint on every Dataverse environment (
 
 ## References
 - [references/copilot-mcp-and-fabric.md](./references/copilot-mcp-and-fabric.md) - Configuring `/api/mcp` in Power Platform Admin Center, Copilot Studio autonomous Dataverse triggers, and Fabric Link setup
+- [../dataverse-alm-and-pac-cli/references/bpf-business-rules-power-pages-and-data-migration.md](../dataverse-alm-and-pac-cli/references/bpf-business-rules-power-pages-and-data-migration.md) - Business Process Flows backing tables, Business Rules Form vs Entity scope, and Power Pages `/_api/` Table Permissions security

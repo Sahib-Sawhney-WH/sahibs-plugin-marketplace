@@ -48,3 +48,4 @@ pac solution import --path ./out/ContosoCore_managed.zip \
 
 ## References
 - [references/github-actions-and-azure-devops.md](./references/github-actions-and-azure-devops.md) - Keyless Federated OIDC GitHub Actions & Azure DevOps YAML pipelines (`microsoft/powerplatform-actions`) and Deployment Settings JSON schema
+- [references/bpf-business-rules-power-pages-and-data-migration.md](./references/bpf-business-rules-power-pages-and-data-migration.md) - Business Process Flows stage-transition entity model, Business Rules scope gotchas, Power Pages Web API + Table Permissions security, and `pac data export/import` reference data ALM

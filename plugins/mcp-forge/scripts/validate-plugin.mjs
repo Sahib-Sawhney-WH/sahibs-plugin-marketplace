@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Cross-Agent Master MCP Forge Plugin Validator (v1.0.0)
+ * Cross-Agent Master MCP Forge Plugin Validator (v1.1.0)
  */
 
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
@@ -178,23 +178,47 @@ const cmdAgentErrors = [];
 const commandsDir = join(root, 'commands');
 if (existsSync(commandsDir)) {
   for (const f of readdirSync(commandsDir).filter((x) => x.endsWith('.md'))) {
-    const fm = parseFrontmatter(readFileSync(join(commandsDir, f), 'utf8'));
+    const rawCmd = readFileSync(join(commandsDir, f), 'utf8');
+    const fm = parseFrontmatter(rawCmd);
     if (!fm || !fm.description) {
       cmdAgentErrors.push(`commands/${f}: missing YAML frontmatter description`);
+    }
+    const lineCount = rawCmd.trim().split(/\r?\n/).length;
+    if (lineCount < 15) {
+      cmdAgentErrors.push(`commands/${f}: command checklist too short (${lineCount} lines; expected >= 15)`);
     }
   }
 }
 const agentsDir = join(root, 'agents');
 if (existsSync(agentsDir)) {
   for (const f of readdirSync(agentsDir).filter((x) => x.endsWith('.md'))) {
-    const fm = parseFrontmatter(readFileSync(join(agentsDir, f), 'utf8'));
+    const rawAgent = readFileSync(join(agentsDir, f), 'utf8');
+    const fm = parseFrontmatter(rawAgent);
     const expectedAgent = f.replace(/\.md$/, '');
     if (!fm || fm.name !== expectedAgent || !fm.description || !fm.tools) {
       cmdAgentErrors.push(`agents/${f}: must have YAML frontmatter name="${expectedAgent}", description, and tools`);
+      continue;
+    }
+    const toolsList = fm.tools
+      .split(',')
+      .map((t) => t.trim())
+      .filter(Boolean);
+    if (!toolsList.includes('Skill')) {
+      cmdAgentErrors.push(`agents/${f}: tools must include "Skill"`);
+    }
+    if (toolsList.includes('Agent') || toolsList.includes('Task')) {
+      cmdAgentErrors.push(`agents/${f}: subagent tools must not include "Agent" or "Task"`);
+    }
+    if (!fm.effort || !['low', 'medium', 'high'].includes(fm.effort)) {
+      cmdAgentErrors.push(`agents/${f}: must declare valid effort (low, medium, or high)`);
+    }
+    const lineCount = rawAgent.trim().split(/\r?\n/).length;
+    if (lineCount < 20) {
+      cmdAgentErrors.push(`agents/${f}: subagent procedure too short (${lineCount} lines; expected >= 20)`);
     }
   }
 }
-check('commands/*.md and agents/*.md frontmatter valid', cmdAgentErrors);
+check('commands/*.md and agents/*.md frontmatter, Skill/effort & non-stub rules valid', cmdAgentErrors);
 
 const hookErrors = [];
 const hooksJson = join(root, 'hooks', 'hooks.json');

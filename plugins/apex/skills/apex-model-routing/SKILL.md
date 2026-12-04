@@ -1,32 +1,35 @@
 ---
 name: apex-model-routing
-description: "Routes subtasks across cognitive model tiers (Scout, Builder, Judge, Arena) and configures workspace autonomy gears (adaptive, autopilot, collaborative) via configure_models.py. Use on /apex:setup or multi-agent orchestration."
+description: "Routes subtasks across cognitive model tiers (Scout, Builder, Judge, Arena) and configures workspace autonomy gears (adaptive, autopilot, collaborative) and binary delegation (subagent vs inline) via configure_models.py. Use on /apex:setup or multi-agent orchestration."
 ---
 
-# Cognitive Multi-Model Routing & Autonomy Configuration
+# Cognitive Multi-Model Routing, Autonomy & Binary Delegation
 
-Different phases of engineering demand radically different speed, context, and reasoning profiles. Configure workspace routing and default autonomy gear via [`./scripts/configure_models.py`](./scripts/configure_models.py) (stored in `.apex/models.json`):
+Different phases of engineering demand radically different speed, context, and reasoning profiles. Configure workspace routing, session activation, default autonomy gear, and delegation mode via [`./scripts/configure_models.py`](./scripts/configure_models.py) (stored in `.apex/models.json`):
 
 ```bash
-python "${CLAUDE_SKILL_DIR}/scripts/configure_models.py" --preset balanced --activation always --autonomy adaptive --emit-rules
+python "${CLAUDE_SKILL_DIR}/scripts/configure_models.py" --preset balanced --activation always --autonomy adaptive --delegation subagent --emit-rules
 ```
 
-## 1. Activation Modes (`--activation`) & Autonomy Gears (`--autonomy`)
+## 1. Activation (`--activation`), Autonomy (`--autonomy`) & Delegation (`--delegation`)
 - **Activation**: `always` (default lightweight `SessionStart` + `PostToolUse` guardrails) or `on-demand` (`poteto-mode`-style explicit activation per repo where hooks stay dormant until `/apex:*` is invoked).
-- **`adaptive` (Default Gear)**: Surgical (`1-2` known files, `<30 LOC`) executes inline; Tactical (`3-5` files or `30-250 LOC`) posts a 3-line Inline Contract + task list and delegates high-volume phases; Architectural (`6+` files / `>250 LOC` / ambiguous boundary) runs Socratic spec + trade-offs before ledger-backed execution.
-- **`autopilot` ("Never Block on the Human")**: Runs as a Thin Orchestrator (`scout` + internal `spec-challenger` + contract-pinned `slice-builder` workers), defines a falsifiable Exit Predicate, settles empirical forks via prototypes, appends choices to `.apex/decisions.tsv`, and pauses **only** on the 4 Hard Gates.
-- **`collaborative`**: Presents a concise spec & verification contract and waits for human approval on Tactical and Architectural tasks.
+- **Delegation (`subagent` default | `inline` opt-out)**:
+  - `subagent` (Default): `Surgical` (`1-2` known files, `<30 LOC`) runs inline; **everything above `Surgical` has a 1-worker floor** (`Tactical` dispatches `>=1` `apex:slice-builder` + `apex:spec-auditor`; saved plans dispatch **every** task via `task_brief.py` to `apex:slice-builder` + `apex:spec-auditor`, serially on shared files and in `parallel-wave` on disjoint files; `--inline` opts out per run).
+  - `inline`: Runs tasks inline in the main conversation unless `--subagents`, `/apex:execute`, or `/apex:arena` is explicitly invoked.
+- **`adaptive` (Default Gear)**: `Surgical` runs inline; `Tactical` (`3-5` files or `30-250 LOC`) posts a 3-line **Short Contract** + dispatches `>=1` `apex:slice-builder` worker; `Architectural` (`6+` files / `>250 LOC` / boundary) runs Socratic spec + plan handoff (asking *Subagent-driven [Recommended] vs Inline*, defaulting to Subagent-driven on plain approval).
+- **`autopilot` ("Never Block on the Human")**: Main chat owns architecture, plan, `.apex/ledger/`, `.apex/decisions.tsv`, and verdicts - never multi-task code. Logs the `delegation` ruling in `.apex/decisions.tsv`, dispatches every task via `task_brief.py` -> `apex:slice-builder` + `apex:spec-auditor`, and pauses **only** on the 4 Hard Gates.
+- **`collaborative`**: Presents a concise Short Contract or Spec/Plan + execution choice and waits for human approval on Tactical and Architectural tasks.
 
-## 2. The Three Cognitive Roles (Output-Volume Delegation)
+## 2. The Three Cognitive Roles (Literal `apex:*` Subagent Types)
 
-| Role | Subagents | Cognitive Profile | Default Tier (`balanced`) | Rules |
+| Role | `subagent_type` | Cognitive Profile | Default Tier (`balanced`) | Rules |
 | :--- | :--- | :--- | :--- | :--- |
-| **`scout`** | `scout` | Fast, cheap, read-only high-throughput search (`effort: low`) | `haiku` / `flash` / `composer-fast` | Offloads unfamiliar repo sweeps, `/apex:how`, and `/apex:why`; returns `<400`-word briefs quoting boundary signatures verbatim (`file:line`) so the orchestrator can read those lines directly before locking contracts. |
-| **`builder`** | `investigator`, `slice-builder`, `deslopper` | High-accuracy forensics, TDD slices & subtraction (`effort: medium`) | `sonnet` / `inherit` / `gpt-5` | `investigator` isolates stack traces, bisect runs, and profiles (`<250` words, read+Bash only); `slice-builder` runs TDD slices (target tests only in `parallel-wave`, `<200`-word receipts); `deslopper` trims `>=80`-LOC diffs. **Turn count beats token price**. |
-| **`judge`** | `spec-challenger`, `spec-auditor`, `adversarial-judge` | Deep invariant & security reasoning (`effort: high`) | `opus` / `pro` / `o3` / `gpt-5-high` | `spec-auditor` checks 1:1 spec + Lean Test Admission; reserve Opus `adversarial-judge` for high-risk surfaces (concurrency, auth/security, statecharts, migrations, public APIs, `/apex:interrogate`, `/apex:arena`, and Round-3 escalations). |
+| **`scout`** | `apex:scout` | Fast, cheap, read-only high-throughput search (`effort: low`) | `haiku` / `flash` / `composer-fast` | Offloads unfamiliar repo sweeps, `/apex:how`, and `/apex:why`; returns `<400`-word briefs quoting boundary signatures verbatim (`file:line`) so contracts are pinned at plan time. |
+| **`builder`** | `apex:slice-builder`, `apex:investigator`, `apex:deslopper` | High-accuracy TDD slices, forensics & subtraction (`effort: medium`) | `sonnet` / `inherit` / `claude-4.5-sonnet` | `apex:slice-builder` executes every plan task & Tactical 1-worker floor (`<200`-word receipt; target tests only in `parallel-wave`); `apex:investigator` isolates stack traces/bisect (`<250` words, read+Bash only); `apex:deslopper` trims `>=80`-LOC diffs. |
+| **`judge`** | `apex:spec-auditor`, `apex:spec-challenger`, `apex:adversarial-judge` | Deep invariant & security reasoning (`effort: high`) | `opus` / `pro` / `claude-4.5-opus-thinking` | `apex:spec-auditor` runs after **every** plan task / Tactical slice; `apex:spec-challenger` stress-tests specs; `apex:adversarial-judge` guards high-risk slices, final `Architectural` gates, `/apex:interrogate`, and `/apex:arena`. |
 
 ## 3. Escalation & Cross-Diversity Rules
-1. **Explicit Model Specification**: Always pass the role's model explicitly when invoking a subagent so `scout` workers do not burn your heaviest reasoning model and `judge` reviewers do not silently downgrade.
+1. **Explicit `subagent_type` & Preset-Aware `model`**: Always pass the full `apex:<agent>` name and resolve `model` from `.apex/models.json` (`roles.<role>.claude`; defaults under `balanced`: `scout="haiku"`, `builder="sonnet"`, `judge="opus"`). **When a role's configured model is `"inherit"`, omit the `model` parameter from the `Agent` call** so the subagent inherits the active session model cleanly without schema errors.
 2. **Cross-Vendor / Fresh-Context Judging**: When your harness exposes multiple model families, run `/apex:arena` cross-judging and `/apex:interrogate` panels across **diverse model families** (`Claude Opus` + `GPT` + `Gemini Pro`) so correlated single-family blind spots are caught.
 3. **Graceful Slug Fallback**: If a harness rejects a specific model slug, fall back to the nearest valid tier (`pro` / `opus` -> `inherit`) and note the fallback in one line.
 

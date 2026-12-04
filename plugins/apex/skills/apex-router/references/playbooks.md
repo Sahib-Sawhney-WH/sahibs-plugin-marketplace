@@ -1,62 +1,74 @@
 # Apex Execution Playbooks
 
 ## 1. Autopilot Playbook (`autopilot` - "Never Block on the Human")
-*Prevent building the wrong thing WITHOUT blocking on human Q&A, while keeping main context razor-lean.*
-1. **Self-Ground & State Falsifiable Exit Predicate**:
-   - Dispatch `scout` to trace affected files, conventions, and recent commits (`Look Before You Ask`).
-   - Initialize `.apex/ledger/<slug>.md` (on multi-slice work) and log a `start` row in `.apex/decisions.tsv` (`log_decision.py --start "<Exit Predicate>"`) naming the exact commands/assertions that prove the goal is met.
-2. **Internal `spec-challenger` Check (No Dumb Shapes)**:
-   - Compare a **Minimal Baseline** vs **Clean Domain Shape**. On multi-file work, run `spec-challenger` cold against your draft approach to expose missing failure modes, then record explicit rulings in `.apex/decisions.tsv` instead of pausing.
-3. **Thin-Orchestrator Slices & Prototype Over Asking**:
-   - Lock `Consumes` / `Produces` interfaces from verified `file:line` spans in the orchestrator and dispatch contract-pinned `slice-builder` workers (target tests only in `parallel-wave`, integrated gate at join; `deslopper` on `>=80`-LOC diffs) so verbose compiler/test logs stay out of main context.
-   - When two approaches compete on speed, ergonomics, or compatibility, run a bounded spike or benchmark and let numbers decide; fix local fixture/import hurdles yourself and log the ruling.
+> **Ownership**: You own the architecture, plan, `.apex/ledger/`, `.apex/decisions.tsv`, and final verdicts - **NEVER write multi-task or above-`Surgical` implementation code in the main chat** (unless `--inline` or `.apex/models.json` `delegation="inline"` is set).
+
+1. **Log Exit Predicate & Delegation Ruling First**:
+   - Initialize `.apex/decisions.tsv` (`log_decision.py --start "Exit Predicate: <exact checks>"`) and immediately log a `ruling` row recording `Delegation: subagent` (default from `.apex/models.json`) or `Delegation: inline` (only if `--inline` or `delegation="inline"`).
+   - **If given an existing plan path (`docs/apex/plans/...`)**: Create `.apex/ledger/<plan-slug>.md`, run `task_brief.py <plan> --emit-all .apex/briefs`, and jump straight to Step 3's per-task `/apex:execute` dispatch loop.
+2. **Self-Ground & Run `apex:spec-challenger` (When Starting From a Goal)**:
+   - Resolve role models from `.apex/models.json` (`roles.<role>.claude`; omit `model` when `"inherit"`, `balanced` defaults `"haiku"` / `"sonnet"` / `"opus"`).
+   - Dispatch `apex:scout` (`subagent_type: "apex:scout"`) to trace affected files, verbatim `file:line` signatures, conventions, and recent commits (`Look Before You Ask`).
+   - Sketch a **Minimal Baseline** vs **Clean Domain Shape**. Above `Surgical`, run `apex:spec-challenger` (`subagent_type: "apex:spec-challenger"`) cold against your draft plan/contract to surface uncovered failure inputs, log rulings in `.apex/decisions.tsv`, and save a verifiable plan (`docs/apex/plans/YYYY-MM-DD-<slug>.md`) when multi-task (`validate_plan.py`).
+3. **Execute Through `apex:slice-builder` + `apex:spec-auditor` & Prototype Over Asking**:
+   - Extract task briefs via `task_brief.py` (never copy 7-field briefs by hand or read target files in main chat at dispatch time).
+   - Dispatch **every** plan task (and >=1 worker on `Tactical` goals) via `Agent` (`subagent_type: "apex:slice-builder"`) (`serial` when sharing files or `Produces -> Consumes` contracts, `parallel-wave` running target tests only when disjoint, with orchestrator running the suite gate at wave join), and run `Agent` (`subagent_type: "apex:spec-auditor"`) after each task (or joined parallel wave).
+   - Settle empirical forks via bounded spikes/benchmarks, fix local fixture/import hurdles via `apex:slice-builder`, and log every ruling in `.apex/decisions.tsv`.
 4. **Pause Only on the 4 Hard Gates**:
    - (a) Destructive/irreversible data, schema, or git-history operations, (b) credential/auth/security exposure, (c) unapproved shared `git push`, deploy, or PR merge, or (d) genuine dead-end after 3 distinct approach pivots.
 5. **Prove, Unslop & Leave a Catch-Up Receipt**:
-   - Run tiered `verify_evidence.py` and `lean_diff_check.py`, then present outcomes + `log_decision.py --summary` so the human can review every assumption in 30 seconds.
+   - Dispatch `apex:deslopper` on diffs `>=80` LOC (or run `lean_diff_check.py --git` directly on smaller diffs), run `apex:adversarial-judge` on high-risk or `Architectural` diffs, run `verify_evidence.py --ship`, and present outcomes + `log_decision.py --summary`.
 
 ---
 
 ## 2. Figure-It-Out Meta-Playbook (`figure-it-out`)
-*When an open-ended migration, greenfield subsystem, or ambiguous research-to-prod run fits no standard playbook, design the workflow before touching code:*
+> **Ownership**: You own the phased strategy, falsifiable Exit Predicate, and `.apex/decisions.tsv` rulings. Delegate exploration to `apex:scout` and every implementation phase above `Surgical` to `apex:slice-builder` + `apex:spec-auditor`.
+
 1. **Falsifiable Exit Predicate**: Write the exact automated check that must turn green at the end (never *"migrate auth"*; instead *"all 42 integration tests pass with JWT verifier and legacy session middleware is deleted"*).
-2. **Riskiest Unknown First**: Order phases so the highest-entropy unknown (wire compatibility, perf ceiling, third-party quirk) is tested in Phase 1 with a 20-line probe before investing in surrounding plumbing.
+2. **Riskiest Unknown First**: Test the highest-entropy unknown (wire compatibility, perf ceiling, third-party quirk) in Phase 1 with a bounded probe (`apex:investigator` or `apex:slice-builder`) before investing in surrounding plumbing.
 3. **Baseline Harness Before Edits**: Capture current test pass counts, snapshots, or latency numbers before editing production files.
-4. **Append-Only Trail**: Log each phase's hypothesis, evidence, and keep/revert verdict in `.apex/decisions.tsv`.
+4. **Append-Only Trail & Per-Phase Dispatch**: Log each phase's hypothesis, evidence, and keep/revert verdict in `.apex/decisions.tsv`, dispatching each phase slice to `apex:slice-builder` + `apex:spec-auditor`.
 
 ---
 
 ## 3. Feature Playbook (`feature`)
-1. **Trace & Shape**: Trace unfamiliar subsystems via `scout` (`<400`-word brief with verbatim signatures + `file:line`), then **read those exact `file:line` signature spans directly** in the orchestrator before locking `Consumes` / `Produces` contracts.
-2. **Throughput Checkpoint** (evaluate all 4; mark `n/a: <reason>` if single-file):
-   - *Blocking first steps*: Shared types/contracts/migrations (`Consumes` / `Produces`) verified from `file:line` before fan-out so zero telephone-game drift occurs.
-   - *Independent workstreams*: Strictly disjoint file sets that can run in a `parallel-wave` (target tests only per worker; integrated gate at join) vs shared files that **must serialize**.
-   - *Shared mutable state*: Split targets first (`Separate Before Serializing Shared State`), or use `.apex/worktrees/<branch>` anchored to `HEAD` (never built-in `isolation: worktree`).
-   - *Right-sized decomposition*: Delegate when expected read/test output volume is high; keep quick, tightly coupled edits inline to avoid needless cold-start chains.
-3. **Implement**: Execute contract-pinned `slice-builder` slices with Lean Test Admission (or run `/apex:arena` if multiple competing shapes exist).
-4. **Prove & Unslop**: Verify on the real runtime surface (`verify_evidence.py`) and dispatch `deslopper` (`lean_diff_check.py`) on diffs `>=80` LOC (or run `lean_diff_check.py --git` directly on smaller diffs).
+> **Ownership**: You own the domain design, Short Contract / Plan, and verification verdicts. Above `Surgical` (`1-2` known files, `<30 LOC`), delegate implementation to `apex:slice-builder` (1-worker floor).
+
+1. **Trace & Pin Signatures at Plan/Contract Time**: Trace unfamiliar subsystems via `Agent(subagent_type="apex:scout", model="haiku", ...)` (`<400`-word brief quoting verbatim signatures + `file:line`) and pin `Consumes` / `Produces` directly in the Short Contract or Plan so dispatch never reloads source files.
+2. **Throughput Checkpoint** (evaluate all 4; mark `n/a: Surgical (<30 LOC, 1-2 files)` only on `Surgical`):
+   - *Blocking first steps*: Shared types/contracts/migrations (`Consumes` / `Produces`) pinned from `apex:scout`'s verbatim `file:line` quotes before fan-out.
+   - *Independent workstreams*: Disjoint file sets that run in a `parallel-wave` (target tests only per worker; integrated gate at join) vs shared files that **serialize across sequential `apex:slice-builder` calls**.
+   - *Shared mutable state*: Split targets first (`Separate Before Serializing Shared State`), or create `.apex/worktrees/<branch>` anchored to `HEAD` (never built-in `isolation: worktree`).
+   - *1-Worker Floor Decomposition*: Above `Surgical`, the smallest allowed decomposition is **one `apex:slice-builder` worker** owning the coupled files (state why it is 1 worker vs N workers, e.g., *"1 worker: 4 coupled files sharing `SessionStore`"*). Never use coupling as an excuse to code inline.
+3. **Implement & Audit**: Dispatch `apex:slice-builder` slices with Lean Test Admission (or `/apex:arena` for competing shapes), followed by `apex:spec-auditor` after each slice.
+4. **Prove & Unslop**: Verify on the real runtime surface (`verify_evidence.py`) and dispatch `apex:deslopper` (`lean_diff_check.py`) on diffs `>=80` LOC (or run `lean_diff_check.py --git` on smaller diffs).
 
 ---
 
 ## 4. Bug Fix Playbook (`bugfix`)
-1. **Isolate Noisy Forensics (`investigator`) & Reproduce**: When a bug emits verbose stack traces/logs, spans unfamiliar modules, or requires `git bisect` / profiler queries (or when 3+ unrelated test domains fail independently), dispatch `investigator` (`Read`/`Grep`/`Bash`, `<250` words) so 500-line traces and refuted hypotheses stay out of main context. Trigger the failure deterministically before touching production code.
-2. **Binary-Search the Mechanism**: Seed hypotheses from code trace + `git log -S` (`/apex:why`), split the problem space in half with runtime observations/logs, and confirm the exact root mechanism (`file:line`). Revert refuted diagnostic edits.
-3. **Fail-First Pin -> Minimal Fix**: Add a narrow regression test (or fold 1 row into an existing parametrized table) that fails for the right reason and passes the Test Admission Gate, then apply the smallest root-cause fix (`no belt-and-suspenders "might help" guards`).
+> **Ownership**: You own root-cause adjudication and proof. Keep `Surgical` fixes (`1-2` known files, `<30 LOC`, short error) inline; delegate noisy reproduction/bisect to `apex:investigator` and any `>=3`-file or `>=30-LOC` fix to `apex:slice-builder` + `apex:spec-auditor`.
+
+1. **Isolate Noisy Forensics (`apex:investigator`) & Reproduce**: When a bug emits verbose stack traces/logs, spans unfamiliar modules, requires `git bisect` / profiler queries, or has 3+ unrelated test domains failing independently, dispatch `Agent(subagent_type="apex:investigator", model="sonnet", ...)` (`Read`/`Grep`/`Bash`, `<250` words) so 500-line traces stay out of main context. Trigger the failure deterministically before touching production code.
+2. **Binary-Search the Mechanism**: Seed hypotheses from code trace + `git log -S` (`/apex:why`), split the problem space in half with runtime observations, and confirm the exact root mechanism (`file:line`).
+3. **Fail-First Pin -> Minimal Fix**: For `Surgical` (`1-2` known files, `<30 LOC`), apply test + fix inline; for `Tactical`/`Architectural` fixes (`>=3` files or `>=30 LOC`), dispatch `apex:slice-builder` to write the fail-first test (under the Test Admission Gate) and minimal root-cause fix, followed by `apex:spec-auditor`.
 4. **Verify**: Confirm original repro passes AND the project's suite gate stays green (`verify_evidence.py`).
 
 ---
 
 ## 5. Refactoring Playbook (`refactor`)
-*Structure changes; observable behavior does NOT.* (If you uncover a real bug or missing feature, split it out; ship structural refactor against the pinned contract first.)
-1. **Pin Behavior Contract**: Write characterization tests, output snapshots, or an old-vs-new equivalence harness *before* moving structure (typecheck/lint alone is NOT a behavior pin).
-2. **Subtract Before You Add**: Delete dead code, collapse 1-caller wrappers, prune zero-value test bloat, and drop redundant internal validators first (`deslopper`).
-3. **Migrate & Delete in One Wave**: Dispatch `slice-builder` slices against locked target signatures to move callers to the new shape and delete the legacy API in the same wave, leaving zero lingering compatibility shims or dual paths. Spot-check string/config references grep might miss.
+> **Ownership**: You own the equivalence contract and reader-load verdict. Above `Surgical`, delegate subtraction and caller migration waves to `apex:deslopper` and `apex:slice-builder`.
+
+*Structure changes; observable behavior does NOT.* (Split out real bugs or new features; ship structural refactor against the pinned contract first.)
+1. **Pin Behavior Contract**: Ensure characterization tests, output snapshots, or an old-vs-new equivalence harness exist *before* moving structure.
+2. **Subtract Before You Add**: Dispatch `apex:deslopper` to delete dead code, collapse 1-caller wrappers, and prune zero-value test bloat first.
+3. **Migrate & Delete in One Wave**: Dispatch `apex:slice-builder` slices against pinned target signatures to move callers to the new shape and delete the legacy API in the same wave, verified by `apex:spec-auditor`.
 4. **Reader-Load Gate**: If the finished diff does not measurably reduce reader load or illegal states, revert it.
 
 ---
 
 ## 6. Performance Playbook (`perf`)
-*Never optimize from code reading alone; own the measurement story.*
+> **Ownership**: You own the measurement harness and 7-Question Benchmark verdict. Above `Surgical`, delegate candidate optimizations to `apex:slice-builder`.
+
 1. **Baseline**: Capture a repeatable baseline number (alternating A/B or >=5 runs median + range, plus work count & error count).
 2. **Apply the 7 Performance Mantras (Cheapest First - Stop When Target Met)**:
    1. *Don't do it* - Drop work whose output nothing uses.
@@ -71,10 +83,11 @@
 ---
 
 ## 7. Hillclimb Playbook (`hillclimb`)
-For sustained multi-iteration metric optimization:
+> **Ownership**: You own the frozen benchmark harness and `.apex/decisions.tsv` keep/revert ledger; `apex:slice-builder` executes each single-variable experiment.
+
 1. Freeze one repeatable benchmark script + green regression test gate + explicit stop predicate (e.g., `>=40% latency drop AND >=6 iterations`).
 2. Track every attempt in `.apex/decisions.tsv` (`log_decision.py`): hypothesis, evidence (`before -> after`), and `kept` vs `reverted`.
-3. **One hypothesis per iteration (Subagent-Isolated Churn)**: Dispatch bounded `slice-builder` / benchmark iterations so verbose profiler/test stdout stays out of main context; keep *only* if metric improves past noise AND tests pass, otherwise `git checkout -- <files>` in full. Simplicity wins ties.
+3. **One hypothesis per iteration (`apex:slice-builder`)**: Dispatch bounded `apex:slice-builder` iterations so verbose profiler/test stdout stays out of main context; keep *only* if metric improves past noise AND tests pass, otherwise `git checkout -- <files>` in full. Simplicity wins ties.
 
 ---
 

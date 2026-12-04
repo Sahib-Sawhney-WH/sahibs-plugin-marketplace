@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 /**
  * Real-Time OpenTelemetry & Structured Logging PostToolUse Guardrail (`hooks/post-edit-guardrail.mjs`)
- * Runs after `Write`, `Edit`, and `MultiEdit`.
+ * Runs after `Write`, `Edit`, and `MultiEdit` (v1.1.0).
  * - Non-telemetry/non-logging files exit in <5ms with zero output.
  * - OTel Collector YAML, OpenTelemetryCollector CRDs, ConfigMaps, and PrometheusRules run `validate_otel_config.py`.
- * - Application code touching logging or OpenTelemetry runs `validate_otel_code.py`.
+ * - Application code touching logging or OpenTelemetry (Python, C#/.NET, TypeScript/Node.js, Go, Java) runs `validate_otel_code.py`.
  */
 
 import { spawnSync } from 'node:child_process';
@@ -66,7 +66,7 @@ try {
 let report = null;
 if (ext === '.yaml' || ext === '.yml') {
   const looksLikeOtelOrRules =
-    (content.includes('receivers:') && content.includes('service:')) ||
+    ((content.includes('receivers:') || content.includes('exporters:')) && content.includes('service:')) ||
     content.includes('kind: OpenTelemetryCollector') ||
     content.includes('kind: PrometheusRule');
   if (looksLikeOtelOrRules) {
@@ -78,7 +78,15 @@ if (ext === '.yaml' || ext === '.yml') {
     content.includes('OpenTelemetry') ||
     content.includes('TracerProvider') ||
     content.includes('MeterProvider') ||
+    content.includes('NodeSDK') ||
+    content.includes('SimpleSpanProcessor') ||
+    content.includes('startSpan(') ||
+    content.includes('startActiveSpan(') ||
     content.includes('ActivitySource') ||
+    content.includes('StartActivity(') ||
+    content.includes('Activity.Current') ||
+    content.includes('RecordException(') ||
+    content.includes('AddException(') ||
     content.includes('structlog') ||
     content.includes('logging.') ||
     content.includes('logger.') ||
@@ -88,10 +96,17 @@ if (ext === '.yaml' || ext === '.yml') {
     content.includes('log.warning(') ||
     content.includes('log.error(') ||
     content.includes('log.exception(') ||
+    content.includes('console.log(') ||
+    content.includes('console.info(') ||
+    content.includes('console.warn(') ||
+    content.includes('console.error(') ||
+    content.includes('console.debug(') ||
     content.includes('ILogger') ||
     content.includes('LogInformation') ||
     content.includes('LogWarning') ||
     content.includes('LogError') ||
+    content.includes('LogCritical') ||
+    content.includes('LogDebug') ||
     content.includes('pino(') ||
     content.includes('slog.') ||
     content.includes('LoggerFactory');
@@ -103,7 +118,7 @@ if (ext === '.yaml' || ext === '.yml') {
 const findings = (report?.findings || []).filter((f) => f.severity === 'CRITICAL' || f.severity === 'WARNING');
 if (findings.length === 0) process.exit(0);
 
-const summaryLines = findings.slice(0, 6).map(
+const summaryLines = findings.slice(0, 8).map(
   (f) => `- [${f.code}] (${f.severity}) ${f.location}: ${f.message} -> Fix: ${f.fix}`,
 );
 const out = {

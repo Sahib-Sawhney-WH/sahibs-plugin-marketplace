@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "mcp-forge",
-  "version": "1.0.2",
-  "description": "Production Model Context Protocol (MCP 2025-11-25 Streamable HTTP & stdio) builder, OAuth 2.1 Resource Server security, schema token-budget optimizer, Skills-over-MCP packager, live conformance/fuzz probe CLI, and PostToolUse security guardrails across Python, TypeScript, C#, and Go.",
+  "version": "1.1.0",
+  "description": "Production Model Context Protocol (MCP 2026-07-28 stateless core & 2025-11-25 Streamable HTTP / stdio) builder, Python SDK v2 (MCPServer) & polyglot C#/Go/TS blueprints, OAuth 2.1 security, token-budget optimizer, live stdio + HTTP conformance probe CLI, and PostToolUse guardrails.",
   "author": {
     "name": "Sahib Sawhney",
     "email": "sahibsawhneyprofessional@gmail.com"
@@ -13,6 +13,7 @@
   "keywords": [
     "mcp",
     "model-context-protocol",
+    "mcpserver",
     "fastmcp",
     "streamable-http",
     "oauth2",

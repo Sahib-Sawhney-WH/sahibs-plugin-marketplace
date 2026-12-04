@@ -1,4 +1,4 @@
-# OpenTelemetry & Structured Logging Plugin Compatibility (`v1.0.1`)
+# OpenTelemetry & Structured Logging Plugin Compatibility (`v1.1.0`)
 
 Targets **100% vendor-neutral CNCF OpenTelemetry (`SemConv v1.29+` & `GenAI`)** and modern structured JSON logging across **Python, .NET, TypeScript/Node.js, Go, Java, and Kubernetes**.
 

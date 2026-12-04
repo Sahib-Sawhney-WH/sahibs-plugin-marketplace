@@ -5,7 +5,7 @@ argument-hint: "[--pr | --babysit <pr_number> | --check <pr_number>]"
 
 # `/apex:ship` - Branch Finish, PR Briefing & PR Babysitter
 
-Follow `skills/apex-execute-and-tdd/references/shipping-and-pr-babysit.md`:
+Follow `${CLAUDE_PLUGIN_ROOT}/skills/apex-execute-and-tdd/references/shipping-and-pr-babysit.md`:
 
 1. **Finishing a Local Branch (Default)**:
    - Run the **full test suite by default** (always required for local merges; `--tier affected` is permitted at PR push **only** on `>=60s` suites with a real affected-test selector AND a CI full-suite workflow verified by `verify_evidence.py --ship --tier affected`) + `lean_diff_check.py --git` on `HEAD`, and check `git status --porcelain` (never `--force` remove uncommitted files).

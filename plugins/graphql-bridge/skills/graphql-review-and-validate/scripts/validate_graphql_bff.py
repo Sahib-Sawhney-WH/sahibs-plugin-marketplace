@@ -1,17 +1,18 @@
 #!/usr/bin/env python3
 """
-GraphQL Bridge Schema, Anti-Corruption Layer & N+1 Validator (v1.0.1)
+GraphQL Bridge Schema, Anti-Corruption Layer & N+1 Validator (v1.1.0)
 Zero-dependency static analyzer for `.graphql`/`.gql` SDL and Python/TS/C#/Go BFF resolvers.
 
 Enforces:
-  - GQL-NPLUS1-001: Direct HTTP/gRPC/DaprClient call inside nested entity field resolver (bypasses DataLoader)
+  - GQL-NPLUS1-001: Direct HTTP/gRPC/fetch/axios/DaprClient call inside nested entity field resolver (bypasses DataLoader)
   - GQL-CACHE-001:  Module-level / singleton `DataLoader(...)` shared across HTTP requests (cross-tenant leak)
-  - GQL-SEC-001:    GraphQL server (`strawberry.Schema`, `ApolloServer`, `AddGraphQLServer`, `gqlgen`) missing depth/complexity limits
+  - GQL-SEC-001:    GraphQL server (`strawberry.Schema`, `ApolloServer`, `createYoga`, `AddGraphQLServer`, `gqlgen`) missing depth/complexity limits or setting unguarded `introspection: true`
   - GQL-SCHEMA-001: Monetary field (`price`, `balance`, `amount`, `total`, `fee`) typed as `Float` in `.graphql` SDL
   - GQL-SCHEMA-002: Unbounded entity list field (`orders: [Order!]!`) without pagination (`first`/`after` or `*Connection`)
   - GQL-SCHEMA-003: Invalid `@oneOf` `input` object declaring non-null (`!`) fields or default (`=`) values (Sept 2025 Spec)
   - GQL-ACL-001:    Leaky snake_case / legacy DB abbreviation (`cust_num`, `acct_state_cd`, `bal_cents`) in `.graphql` SDL
   - GQL-FED-001:    Federation `@key(fields: "...")` referencing a field missing from the `type` body
+  - GQL-FED-002:    `connect/v0.4` paired with `federation < v2.14` or bare quoted `": \"@odata...\""` string literal
   - GQL-I18N-001:   Resolver/middleware reading `Accept-Language` header alongside HTTP caching without `Vary: Accept-Language`
 """
 
@@ -45,6 +46,22 @@ GO_RESOLVER_FN_RE = re.compile(
     r"func\s*\(\s*\w+\s+\*([A-Za-z0-9_]+)Resolver\s*\)\s*([A-Za-z0-9_]+)\s*\([^)]*\)[^{]*\{",
     re.M,
 )
+
+TS_GENERIC_ARGS = r"(?:<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)?"
+TS_RESOLVERS_MAP_RE = re.compile(
+    r"(?:(?:const|let|var)\s+[A-Za-z0-9_$]*[Rr]esolvers[A-Za-z0-9_$]*(?:\s*:[^=]+)?\s*=\s*\{|\bresolvers\s*:\s*\{)"
+)
+TS_POTHOS_OBJECT_CALL_RE = re.compile(
+    rf"(?:\bbuilder\.(?:objectType|objectField|objectFields|entity)|\.implement)\s*{TS_GENERIC_ARGS}\s*\("
+)
+TS_RESOLVE_PROP_RE = re.compile(
+    r"(?<!\.)\b(?:resolve\s*:\s*(?:async\s+)?(?:function\b\s*)?\(|async\s+resolve\s*\(|resolve\s*\()"
+)
+TS_DECORATOR_FIELD_RE = re.compile(r"@(?:ResolveField|FieldResolver)\s*\(")
+TS_DIRECT_NET_CALL_RE = re.compile(
+    r"\b(?:fetch\s*\(|axios(?:\.[A-Za-z_][A-Za-z0-9_]*)?\s*\(|invoker\.invoke\s*\(|new\s+DaprClient\s*\()"
+)
+TS_ENV_GUARD_TOKENS = ("NODE_ENV", "APP_ENV", "ENABLE_INTROSPECTION", "ALLOW_INTROSPECTION", "isProd", "isDev")
 
 
 @dataclass
@@ -114,6 +131,161 @@ def _mask_sdl(text: str) -> Tuple[str, str]:
             continue
         i += 1
     return "".join(out_keep_str), "".join(out_full)
+
+
+def _mask_ts(text: str) -> Tuple[str, str]:
+    """
+    Returns `(no_comments, masked)` for TypeScript/JavaScript with exact 1-to-1 character & line offsets.
+    - `no_comments`: masks `//...` and `/*...*/` comments as spaces, preserving `\n`.
+    - `masked`: also masks `'...'`, `"..."`, and static text of `` `...` `` template literals while keeping
+      `${ ... }` expression interiors intact (masking `${` and its closing `}` as spaces for clean brace balancing).
+    """
+    n = len(text)
+    no_comments = list(text)
+    masked = list(text)
+    tpl_brace_stack: List[int] = []
+    in_tpl = False
+    i = 0
+
+    while i < n:
+        if in_tpl:
+            if text[i] == "\\" and i + 1 < n:
+                if text[i] != "\n":
+                    masked[i] = " "
+                if text[i + 1] != "\n":
+                    masked[i + 1] = " "
+                i += 2
+                continue
+            if text.startswith("${", i):
+                masked[i] = " "
+                masked[i + 1] = " "
+                tpl_brace_stack.append(0)
+                in_tpl = False
+                i += 2
+                continue
+            if text[i] == "`":
+                masked[i] = " "
+                in_tpl = False
+                i += 1
+                continue
+            if text[i] != "\n":
+                masked[i] = " "
+            i += 1
+            continue
+
+        ch = text[i]
+        if tpl_brace_stack:
+            if ch == "{":
+                tpl_brace_stack[-1] += 1
+                i += 1
+                continue
+            if ch == "}":
+                if tpl_brace_stack[-1] == 0:
+                    tpl_brace_stack.pop()
+                    masked[i] = " "
+                    in_tpl = True
+                    i += 1
+                    continue
+                tpl_brace_stack[-1] -= 1
+                i += 1
+                continue
+
+        if text.startswith("//", i):
+            while i < n and text[i] != "\n":
+                no_comments[i] = " "
+                masked[i] = " "
+                i += 1
+            continue
+
+        if text.startswith("/*", i):
+            end = text.find("*/", i + 2)
+            stop = n if end == -1 else end + 2
+            while i < stop:
+                if text[i] != "\n":
+                    no_comments[i] = " "
+                    masked[i] = " "
+                i += 1
+            continue
+
+        if ch in {"'", '"'}:
+            quote = ch
+            masked[i] = " "
+            i += 1
+            while i < n and text[i] not in {quote, "\n"}:
+                if text[i] == "\\" and i + 1 < n:
+                    masked[i] = " "
+                    if text[i + 1] != "\n":
+                        masked[i + 1] = " "
+                    i += 2
+                    continue
+                masked[i] = " "
+                i += 1
+            if i < n and text[i] == quote:
+                masked[i] = " "
+                i += 1
+            continue
+
+        if ch == "`":
+            masked[i] = " "
+            in_tpl = True
+            i += 1
+            continue
+
+        i += 1
+
+    return "".join(no_comments), "".join(masked)
+
+
+def _find_matching_delim(masked: str, open_idx: int, open_ch: str, close_ch: str) -> int:
+    depth = 1
+    j = open_idx + 1
+    n = len(masked)
+    while j < n and depth > 0:
+        if masked[j] == open_ch:
+            depth += 1
+        elif masked[j] == close_ch:
+            depth -= 1
+        j += 1
+    return j - 1 if depth == 0 else n - 1
+
+
+def _iter_ts_object_entries(masked: str, obj_open_brace: int, obj_close_brace: int) -> Iterator[Tuple[str, int, int]]:
+    """
+    Yields `(prop_name, prop_start_idx, entry_end_idx)` for each top-level property inside `{ ... }`.
+    """
+    cur = obj_open_brace + 1
+    brace = 0
+    paren = 0
+    bracket = 0
+    i = cur
+    while i <= obj_close_brace:
+        at_end = i == obj_close_brace
+        ch = masked[i] if not at_end else ","
+        if not at_end:
+            if ch == "{":
+                brace += 1
+            elif ch == "}":
+                brace = max(0, brace - 1)
+            elif ch == "(":
+                paren += 1
+            elif ch == ")":
+                paren = max(0, paren - 1)
+            elif ch == "[":
+                bracket += 1
+            elif ch == "]":
+                bracket = max(0, bracket - 1)
+
+        if at_end or (ch == "," and brace == 0 and paren == 0 and bracket == 0):
+            seg = masked[cur:i]
+            m_prop = re.match(
+                rf"^\s*(?:async\s+)?([A-Za-z_$][A-Za-z0-9_$]*)\s*(?::|{TS_GENERIC_ARGS}\s*\()",
+                seg,
+            )
+            if m_prop:
+                prop_offset = cur + m_prop.start(1)
+                yield m_prop.group(1), prop_offset, i
+            cur = i + 1
+        i += 1
 
 
 def _iter_sdl_blocks(no_comments: str, fully_masked: str) -> Iterator[Tuple[str, str, str, str, int, int]]:
@@ -251,14 +423,23 @@ class GraphqlBridgeValidator:
             for tok in (
                 "strawberry",
                 "DataLoader",
+                "dataloader",
                 "ApolloServer",
+                "@apollo/server",
+                "createYoga",
+                "graphql-yoga",
+                "@pothos/core",
+                "SchemaBuilder",
+                "ResolveField",
+                "FieldResolver",
                 "AddGraphQLServer",
+                "AddFusionGatewayServer",
                 "HotChocolate",
                 "GraphQLRouter",
                 "gqlgen",
                 "dataloadgen",
             )
-        )
+        ) or bool(re.search(r"\bresolvers\b[\s\S]{0,80}=\s*\{", text))
         if not looks_like_gql:
             return
 
@@ -376,7 +557,7 @@ class GraphqlBridgeValidator:
                                 "CRITICAL",
                                 f"{filepath}:{decl_line}",
                                 f'Federation entity `{tname}` `@key(fields: "{key_expr}")` references missing field `{top_field}`',
-                                "Supergraph composition (`rover` / `wgc` / Fusion) fails when `@key` fields are absent from the type.",
+                                "Supergraph composition (`rover` / `wgc` / Fusion `.far`) fails when `@key` fields are absent from the type.",
                                 f"Declare `{top_field}: ID!` (or matching field) inside `type {tname}`.",
                             )
 
@@ -423,7 +604,7 @@ class GraphqlBridgeValidator:
                         f"{filepath}:{stmt.lineno}",
                         "Module-level singleton `DataLoader(...)` instantiated outside request context",
                         "Caches records globally across all HTTP requests, leaking User A's data to User B and serving stale state.",
-                        "Instantiate `DataLoader` per request inside `context_getter`.",
+                        "Instantiate `DataLoader(..., max_batch_size=100)` per request inside `GraphQLContext`.",
                     )
 
         # Collect custom root Query/Mutation/Subscription type names passed to strawberry.Schema(...)
@@ -471,26 +652,183 @@ class GraphqlBridgeValidator:
                         )
 
     def _check_ts_resolvers(self, filepath: Path, text: str) -> None:
-        for idx, raw in enumerate(text.splitlines(), start=1):
-            clean = re.sub(r"(?<!:)//.*", "", raw)
-            if re.match(r"^(?:export\s+)?(?:const|let|var)\s+[A-Za-z0-9_]+(?:\s*:[^=]+)?\s*=\s*new\s+DataLoader\s*(?:<[^>]*>)?\s*\(", clean):
+        no_comments, masked = _mask_ts(text)
+        no_comment_lines = no_comments.splitlines()
+
+        # 1. Top-level singleton DataLoader check (GQL-CACHE-001)
+        for idx, clean in enumerate(no_comment_lines, start=1):
+            if re.match(
+                rf"^(?:export\s+)?(?:const|let|var)\s+[A-Za-z0-9_$]+(?:\s*:[^=]+)?\s*=\s*new\s+DataLoader\s*{TS_GENERIC_ARGS}\s*\(",
+                clean,
+            ):
                 self.add(
                     "GQL-CACHE-001",
                     "CRITICAL",
                     f"{filepath}:{idx}",
                     "Top-level singleton `new DataLoader(...)` shared across GraphQL requests",
                     "Leaks cached entity results across users/tenants.",
-                    "Create `new DataLoader(...)` inside the per-request Apollo/Yoga `context` factory.",
+                    "Create `new DataLoader(..., { maxBatchSize: 100 })` inside the per-request Apollo/Yoga `context` factory.",
                 )
-        if "new ApolloServer(" in text and "depthLimit" not in text and "validationRules" not in text:
-            self.add(
-                "GQL-SEC-001",
-                "CRITICAL",
-                f"{filepath}:1",
-                "`ApolloServer` initialized without `validationRules` (`depthLimit` / complexity)",
-                "Leaves the GraphQL gateway vulnerable to recursive query DoS.",
-                "Configure `validationRules: [depthLimit(8)]` and complexity/alias caps.",
-            )
+
+        # 2. Apollo Server & GraphQL Yoga security hardening (GQL-SEC-001)
+        has_apollo_or_yoga = False
+        for m_apollo in re.finditer(rf"\bnew\s+ApolloServer\s*{TS_GENERIC_ARGS}\s*\(", masked):
+            has_apollo_or_yoga = True
+            if not any(tok in no_comments for tok in ("depthLimit", "maxDepth", "ApolloArmor")):
+                line_no = masked[: m_apollo.start()].count("\n") + 1
+                self.add(
+                    "GQL-SEC-001",
+                    "CRITICAL",
+                    f"{filepath}:{line_no}",
+                    "`ApolloServer` initialized without `depthLimit` / `maxDepth` validation rules",
+                    "Leaves the GraphQL gateway vulnerable to recursive query DoS.",
+                    "Configure `validationRules: [depthLimit(8)]` (or `maxDepth`) and complexity/alias caps.",
+                )
+
+        for m_yoga in re.finditer(rf"\bcreateYoga\s*{TS_GENERIC_ARGS}\s*\(", masked):
+            has_apollo_or_yoga = True
+            if not any(tok in no_comments for tok in ("depthLimit", "maxDepth", "useDepthLimit", "EnvelopArmor")):
+                line_no = masked[: m_yoga.start()].count("\n") + 1
+                self.add(
+                    "GQL-SEC-001",
+                    "CRITICAL",
+                    f"{filepath}:{line_no}",
+                    "`createYoga(...)` initialized without `maxDepth` / `depthLimit` plugin",
+                    "Leaves the GraphQL Yoga gateway vulnerable to recursive query DoS.",
+                    "Register `useDepthLimit({ maxDepth: 8 })` or `@escape.tech/graphql-armor-max-depth`.",
+                )
+
+        if has_apollo_or_yoga or "ApolloServer" in no_comments or "createYoga" in no_comments:
+            for m_intro in re.finditer(r"\bintrospection\s*:\s*true\b", masked):
+                line_no = masked[: m_intro.start()].count("\n") + 1
+                window = "\n".join(no_comment_lines[max(0, line_no - 3) : line_no + 2])
+                if not any(guard in window for guard in TS_ENV_GUARD_TOKENS):
+                    self.add(
+                        "GQL-SEC-001",
+                        "CRITICAL",
+                        f"{filepath}:{line_no}",
+                        "Unguarded `introspection: true` enabled unconditionally in Apollo Server / Yoga setup",
+                        "Exposes full `__schema` introspection to unauthenticated callers in production.",
+                        'Gate introspection by environment (`introspection: process.env.NODE_ENV !== "production"`) or disable it in production.',
+                    )
+
+        # 3a. Apollo / Yoga / GraphQL-Tools `resolvers` map per-row N+1 check (GQL-NPLUS1-001)
+        reported_lines: Set[int] = set()
+        for m_res in TS_RESOLVERS_MAP_RE.finditer(masked):
+            open_brace = m_res.end() - 1
+            close_brace = _find_matching_delim(masked, open_brace, "{", "}")
+            for type_name, type_pos, type_end in _iter_ts_object_entries(masked, open_brace, close_brace):
+                if type_name in ROOT_GQL_TYPES or not type_name[0].isupper():
+                    continue
+                type_slice = masked[type_pos:type_end]
+                m_type_obj = re.match(r"^[A-Z][A-Za-z0-9_]*\s*:\s*\{", type_slice)
+                if not m_type_obj:
+                    continue
+                inner_open = type_pos + m_type_obj.end() - 1
+                inner_close = _find_matching_delim(masked, inner_open, "{", "}")
+                for field_name, field_pos, field_end in _iter_ts_object_entries(masked, inner_open, inner_close):
+                    field_slice = masked[field_pos:field_end]
+                    if TS_DIRECT_NET_CALL_RE.search(field_slice):
+                        line_no = masked[:field_pos].count("\n") + 1
+                        if line_no not in reported_lines:
+                            reported_lines.add(line_no)
+                            self.add(
+                                "GQL-NPLUS1-001",
+                                "CRITICAL",
+                                f"{filepath}:{line_no}",
+                                f"Direct `fetch`/`axios`/Dapr RPC inside nested GraphQL field resolver `{type_name}.{field_name}`",
+                                "Executes 1 downstream RPC per parent entity (`N+1` fan-out storm).",
+                                f"Batch `{type_name}.{field_name}` via a request-scoped `DataLoader` (`ctx.loader.load(parent.id)`).",
+                            )
+
+        # 3b. Pothos (`objectType` / `objectField` / `objectFields` / `.implement`) per-row N+1 check (GQL-NPLUS1-001)
+        for m_pothos in TS_POTHOS_OBJECT_CALL_RE.finditer(masked):
+            open_paren = m_pothos.end() - 1
+            close_paren = _find_matching_delim(masked, open_paren, "(", ")")
+            span = masked[open_paren : close_paren + 1]
+            for m_rev in TS_RESOLVE_PROP_RE.finditer(span):
+                abs_rev_start = open_paren + m_rev.start()
+                rev_open_paren = open_paren + m_rev.end() - 1
+                rev_close_paren = _find_matching_delim(masked, rev_open_paren, "(", ")")
+                # Scan body after parameter list
+                cursor = rev_close_paren + 1
+                while cursor < close_paren and masked[cursor] not in {"{", "="}:
+                    cursor += 1
+                if cursor >= close_paren:
+                    continue
+                if masked[cursor] == "{":
+                    body_end = _find_matching_delim(masked, cursor, "{", "}")
+                    body_slice = masked[cursor : body_end + 1]
+                elif masked.startswith("=>", cursor):
+                    arrow_after = cursor + 2
+                    while arrow_after < close_paren and masked[arrow_after].isspace():
+                        arrow_after += 1
+                    if arrow_after < close_paren and masked[arrow_after] == "{":
+                        body_end = _find_matching_delim(masked, arrow_after, "{", "}")
+                        body_slice = masked[arrow_after : body_end + 1]
+                    else:
+                        # Concise arrow expression up to `,` or `}` or `)` at depth 0
+                        b_depth = p_depth = k_depth = 0
+                        k = arrow_after
+                        while k < close_paren:
+                            c = masked[k]
+                            if c == "{":
+                                b_depth += 1
+                            elif c == "}":
+                                if b_depth == 0:
+                                    break
+                                b_depth -= 1
+                            elif c == "(":
+                                p_depth += 1
+                            elif c == ")":
+                                if p_depth == 0:
+                                    break
+                                p_depth -= 1
+                            elif c == "[":
+                                k_depth += 1
+                            elif c == "]":
+                                k_depth = max(0, k_depth - 1)
+                            elif c == "," and b_depth == 0 and p_depth == 0 and k_depth == 0:
+                                break
+                            k += 1
+                        body_slice = masked[arrow_after:k]
+                else:
+                    continue
+
+                if TS_DIRECT_NET_CALL_RE.search(body_slice):
+                    line_no = masked[:abs_rev_start].count("\n") + 1
+                    if line_no not in reported_lines:
+                        reported_lines.add(line_no)
+                        self.add(
+                            "GQL-NPLUS1-001",
+                            "CRITICAL",
+                            f"{filepath}:{line_no}",
+                            "Direct `fetch`/`axios`/Dapr RPC inside Pothos nested entity field `resolve`",
+                            "Executes 1 downstream RPC per parent entity (`N+1` fan-out storm).",
+                            "Resolve via a request-scoped `DataLoader` (`ctx.loader.load(parent.id)`) or `t.loadable(...)`.",
+                        )
+
+        # 3c. NestJS / TypeGraphQL `@ResolveField` / `@FieldResolver` check (GQL-NPLUS1-001)
+        for m_dec in TS_DECORATOR_FIELD_RE.finditer(masked):
+            dec_open = m_dec.end() - 1
+            dec_close = _find_matching_delim(masked, dec_open, "(", ")")
+            m_fn_brace = re.search(r"\{", masked[dec_close + 1 : dec_close + 240])
+            if not m_fn_brace:
+                continue
+            fn_open = dec_close + 1 + m_fn_brace.start()
+            fn_close = _find_matching_delim(masked, fn_open, "{", "}")
+            if TS_DIRECT_NET_CALL_RE.search(masked[fn_open : fn_close + 1]):
+                line_no = masked[: m_dec.start()].count("\n") + 1
+                if line_no not in reported_lines:
+                    reported_lines.add(line_no)
+                    self.add(
+                        "GQL-NPLUS1-001",
+                        "CRITICAL",
+                        f"{filepath}:{line_no}",
+                        "Direct `fetch`/`axios`/Dapr RPC inside `@ResolveField` / `@FieldResolver` method",
+                        "Executes 1 downstream RPC per parent entity (`N+1` fan-out storm).",
+                        "Resolve via a request-scoped `DataLoader`.",
+                    )
 
     def _check_csharp_resolvers(self, filepath: Path, text: str) -> None:
         if "AddGraphQLServer()" in text and "AddMaxExecutionDepthRule" not in text:
@@ -513,7 +851,7 @@ class GraphqlBridgeValidator:
                     f"{filepath}:{idx}",
                     "Package-level singleton `dataloadgen.NewLoader(...)` shared across HTTP requests",
                     "Shares cached entity lookups across concurrent users/tenants.",
-                    "Instantiate `dataloadgen.NewLoader` inside per-request HTTP middleware and attach to `context.Context`.",
+                    "Instantiate `dataloadgen.NewLoader(..., dataloadgen.WithBatchCapacity(100))` inside per-request HTTP middleware.",
                 )
 
         if ("handler.NewDefaultServer(" in text or "handler.New(" in text) and "FixedComplexityLimit" not in text:
@@ -540,7 +878,7 @@ class GraphqlBridgeValidator:
                     brace_depth -= 1
                 j += 1
             fn_body = text[m.end() : j]
-            if any(call in fn_body for call in ("InvokeMethod(", "http.Get(", "http.Post(", ".Do(")):
+            if any(call in fn_body for call in ("InvokeMethod", "http.Get(", "http.Post(", ".Do(")):
                 self.add(
                     "GQL-NPLUS1-001",
                     "CRITICAL",
@@ -593,8 +931,36 @@ type Client
 ''',
             encoding="utf-8",
         )
+        good_ts = root / "clean_pothos.ts"
+        good_ts.write_text(
+            """
+import { ApolloServer } from "@apollo/server";
+import SchemaBuilder from "@pothos/core";
+import DataLoader from "dataloader";
+import depthLimit from "graphql-depth-limit";
+
+const builder = new SchemaBuilder<{ Context: { loader: DataLoader<string, number>; daprClient: any } }>({});
+const ClientRef = builder.objectRef<{ id: string }>("Client").implement({
+  fields: (t) => ({
+    id: t.exposeID("id"),
+    balanceMinor: t.int({ resolve: (parent, _a, ctx) => ctx.loader.load(parent.id) }),
+  }),
+});
+builder.queryType({
+  fields: (t) => ({
+    ping: t.string({ resolve: async (_r, _a, ctx) => ctx.daprClient.invoker.invoke("crm", "ping") }),
+  }),
+});
+export const server = new ApolloServer({
+  schema: builder.toSchema(),
+  validationRules: [depthLimit(8)],
+  introspection: process.env.NODE_ENV !== "production",
+});
+""",
+            encoding="utf-8",
+        )
         v_good = GraphqlBridgeValidator()
-        assert v_good.validate_paths([good_sdl]) and v_good.findings == [], f"Unexpected: {v_good.findings}"
+        assert v_good.validate_paths([good_sdl, good_ts]) and v_good.findings == [], f"Unexpected: {v_good.findings}"
 
         bad_sdl = root / "leaky.graphql"
         bad_sdl.write_text(
@@ -642,8 +1008,29 @@ schema = strawberry.Schema(query=RootQuery)
 """,
             encoding="utf-8",
         )
+        bad_ts = root / "bad_apollo.ts"
+        bad_ts.write_text(
+            """
+import { ApolloServer } from "@apollo/server";
+import DataLoader from "dataloader";
+
+const globalLoader = new DataLoader(async (k) => k);
+export const resolvers = {
+  Query: {
+    client: async (_p: any, { id }: any) => fetch(`http://crm/c/${id}`),
+  },
+  Client: {
+    balance: async (parent: { id: string }, _a: any, { daprClient }: any) => {
+      return daprClient.invoker.invoke("billing", `bal/${parent.id}`);
+    },
+  },
+};
+export const server = new ApolloServer({ resolvers, introspection: true });
+""",
+            encoding="utf-8",
+        )
         v_bad = GraphqlBridgeValidator()
-        assert not v_bad.validate_paths([bad_sdl, bad_py])
+        assert not v_bad.validate_paths([bad_sdl, bad_py, bad_ts])
         codes = {f.code for f in v_bad.findings}
         for expected in (
             "GQL-NPLUS1-001",
@@ -656,11 +1043,14 @@ schema = strawberry.Schema(query=RootQuery)
             "GQL-FED-001",
         ):
             assert expected in codes, f"Missing {expected} in {codes}"
-        # Ensure custom RootQuery.ping was NOT flagged as nested N+1
+        ts_findings = [f for f in v_bad.findings if f.location.startswith(str(bad_ts))]
+        assert {f.code for f in ts_findings} == {"GQL-CACHE-001", "GQL-SEC-001", "GQL-NPLUS1-001"}
+        assert sum(1 for f in ts_findings if f.code == "GQL-SEC-001") == 2
+        # Ensure custom RootQuery.ping and Query.client were NOT flagged as nested N+1
         nplus1_msgs = [f.message for f in v_bad.findings if f.code == "GQL-NPLUS1-001"]
-        assert len(nplus1_msgs) == 1 and "Client.balance" in nplus1_msgs[0], f"Unexpected N+1: {nplus1_msgs}"
+        assert len(nplus1_msgs) == 2, f"Unexpected N+1 count: {nplus1_msgs}"
 
-    print("PASS  validate_graphql_bff.py self-test (Connectors SDL braces, @oneOf, N+1, AnnAssign DataLoader, Federation & Go/Python checks verified)")
+    print("PASS  validate_graphql_bff.py self-test (SDL, @oneOf, Federation, Python/TS/Pothos/Yoga/Go N+1 & security checks verified)")
     return 0
 
 

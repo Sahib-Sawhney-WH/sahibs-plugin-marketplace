@@ -1,8 +1,9 @@
 """
-End-to-End Pytest Suite for `plugins/otel` (`v1.0.0`)
+End-to-End Pytest Suite for `plugins/otel` (`v1.1.0`)
 =====================================================
-Covers `validate_otel_code.py`, `validate_otel_config.py`, `generate_slo_alerts.py`,
-and the live `hooks/post-edit-guardrail.mjs` PostToolUse hook.
+Covers `validate_otel_code.py` (Python, TypeScript/Node.js, C#/.NET, Go, Java),
+`validate_otel_config.py` (Collector pipelines, `azureauth` + `azuremonitor`, connectors, K8s CRDs),
+`generate_slo_alerts.py`, and the live `hooks/post-edit-guardrail.mjs` PostToolUse hook.
 """
 
 from __future__ import annotations
@@ -169,7 +170,150 @@ const proc = new SimpleSpanProcessor(new OTLPTraceExporter());
         v = code_mod.OTelCodeValidator()
         assert not v.validate_paths([cs, ts])
         codes = {f.code for f in v.findings}
-        assert {"OLOG-001", "OLOG-002", "OLOG-006", "OTEL-001"} <= codes
+        assert {"OLOG-001", "OLOG-002", "OLOG-006", "OTEL-001", "OTEL-LOG-001", "OTEL-SDK-002"} <= codes
+
+    def test_typescript_checks_sdk_handler_pii_logs_span_cardinality_and_zero_false_positives(self, temp_dir):
+        clean_ts = temp_dir / "instrumentation.ts"
+        clean_ts.write_text(
+            """
+import { NodeSDK } from "@opentelemetry/sdk-node";
+import { BatchSpanProcessor } from "@opentelemetry/sdk-trace-base";
+import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-grpc";
+import { trace } from "@opentelemetry/api";
+import pino from "pino";
+
+const sdk = new NodeSDK({ spanProcessors: [new BatchSpanProcessor(new OTLPTraceExporter())] });
+sdk.start();
+const logger = pino();
+const tracer = trace.getTracer("checkout");
+
+export async function checkout(userId: string, inputTokens: number, hasToken: boolean, model: string) {
+  // Commented bad pattern should never trigger: tracer.startSpan(`GET /users/${userId}`)
+  tracer.startSpan(`chat ${model}`).end();
+  return tracer.startActiveSpan("POST /checkout", async (span) => {
+    span.setAttribute("user.id", userId);
+    logger.info({ userId, inputTokens, hasToken }, "checkout.completed");
+    span.end();
+  });
+}
+""",
+            encoding="utf-8",
+        )
+        unit_spec = temp_dir / "tracing.spec.ts"
+        unit_spec.write_text(
+            """
+import { BasicTracerProvider, InMemorySpanExporter, SimpleSpanProcessor } from "@opentelemetry/sdk-trace-base";
+const provider = new BasicTracerProvider({ spanProcessors: [new SimpleSpanProcessor(new InMemorySpanExporter())] });
+""",
+            encoding="utf-8",
+        )
+        v_clean = code_mod.OTelCodeValidator()
+        assert v_clean.validate_paths([clean_ts, unit_spec])
+        assert v_clean.findings == []
+
+        bad_ts = temp_dir / "routes.ts"
+        bad_ts.write_text(
+            """
+import { NodeSDK } from "@opentelemetry/sdk-node";
+import { BasicTracerProvider, SimpleSpanProcessor, ConsoleSpanExporter } from "@opentelemetry/sdk-trace-base";
+import { trace } from "@opentelemetry/api";
+
+const prodProc = new SimpleSpanProcessor(new ConsoleSpanExporter());
+const tracer = trace.getTracer("api");
+
+app.get("/users/:id", (req, res) => {
+  const sdk = new NodeSDK({});
+  const tp = new BasicTracerProvider();
+  console.log(`Incoming auth=${req.headers.authorization}`);
+  return tracer.startActiveSpan(`GET /users/${req.params.id}`, (span) => {
+    span.end();
+  });
+});
+""",
+            encoding="utf-8",
+        )
+        v_bad = code_mod.OTelCodeValidator()
+        assert not v_bad.validate_paths([bad_ts])
+        codes = [f.code for f in v_bad.findings]
+        assert codes.count("OTEL-SDK-002") == 3  # prod SimpleSpanProcessor + NodeSDK + BasicTracerProvider
+        assert "OTEL-LOG-002" in codes
+        assert "OTEL-SPAN-001" in codes
+
+    def test_csharp_checks_ilogger_interpolation_activity_cardinality_and_exception_status(self, temp_dir):
+        clean_cs = temp_dir / "PaymentsService.cs"
+        clean_cs.write_text(
+            """
+using System.Diagnostics;
+using Microsoft.Extensions.Logging;
+
+public partial class PaymentsService {
+    private static readonly ActivitySource Source = new("Payments");
+    private readonly ILogger<PaymentsService> _logger;
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Charged order {OrderId}")]
+    partial void LogCharged(string orderId);
+
+    public int SafeParseOrZero(string raw) {
+        try {
+            return int.Parse(raw);
+        } catch (FormatException) {
+            return 0;
+        }
+    }
+
+    public void Charge(string orderId, string secretName) {
+        using var activity = Source.StartActivity("Payments.Charge", ActivityKind.Internal);
+        activity?.SetTag("order.id", orderId);
+        try {
+            _logger.LogInformation("Charging {OrderId} using {SecretName}", orderId, secretName);
+            LogCharged(orderId);
+        } catch (Exception ex) {
+            activity?.AddException(ex);
+            activity?.SetStatus(ActivityStatusCode.Error, ex.Message);
+            throw;
+        }
+    }
+}
+""",
+            encoding="utf-8",
+        )
+        v_clean = code_mod.OTelCodeValidator()
+        assert v_clean.validate_paths([clean_cs])
+        assert v_clean.findings == []
+
+        bad_cs = temp_dir / "BrokenService.cs"
+        bad_cs.write_text(
+            """
+using System.Diagnostics;
+using Microsoft.Extensions.Logging;
+
+public class BrokenService {
+    private static readonly ActivitySource ActivitySource = new("Users");
+    private readonly ILogger<BrokenService> _logger;
+
+    public void Handle(string userId, string orderId) {
+        using var activity = ActivitySource.StartActivity($"User {userId}");
+        _logger.LogInformation($"Order {orderId}");
+        try {
+            StepOne();
+        } catch (Exception ex) {
+            activity?.RecordException(ex);
+        }
+        try {
+            StepTwo();
+        } catch (Exception) {
+        }
+    }
+}
+""",
+            encoding="utf-8",
+        )
+        v_bad = code_mod.OTelCodeValidator()
+        assert not v_bad.validate_paths([bad_cs])
+        codes = [f.code for f in v_bad.findings]
+        assert "OTEL-LOG-001" in codes
+        assert "OTEL-SPAN-001" in codes
+        assert codes.count("OTEL-SPAN-002") == 2  # RecordException without Error + empty catch block
 
     def test_catches_per_request_provider_cardinality_retired_semconv_and_missing_shutdown(self, temp_dir):
         bad_otel = temp_dir / "telemetry_bug.py"
@@ -232,6 +376,83 @@ spec:
         codes = {f.code for f in v.findings}
         assert {"OCOL-001", "OCOL-002", "OCOL-003", "OCOL-004", "OCOL-005", "OCOL-006"} <= codes
 
+    def test_azuremonitor_with_azureauth_extension_and_rejects_aad_auth(self, temp_dir):
+        valid_azure = temp_dir / "azure-collector.yaml"
+        valid_azure.write_text(
+            """
+extensions:
+  azureauth:
+    workload_identity: {}
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_percentage: 75
+  batch:
+    timeout: 5s
+exporters:
+  azuremonitor:
+    connection_string: ${env:APPLICATIONINSIGHTS_CONNECTION_STRING}
+    auth:
+      authenticator: azureauth
+service:
+  extensions: [azureauth]
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [azuremonitor]
+    profiles:
+      receivers: [otlp]
+      processors: [memory_limiter]
+      exporters: [azuremonitor]
+""",
+            encoding="utf-8",
+        )
+        v_ok = cfg_mod.OTelConfigValidator()
+        assert v_ok.validate_paths([valid_azure])
+        assert v_ok.findings == []
+
+        bad_azure = temp_dir / "azure-bad.yaml"
+        bad_azure.write_text(
+            """
+extensions:
+  azureauth:
+    workload_identity: {}
+receivers:
+  otlp: {}
+processors:
+  memory_limiter: {}
+  batch: {}
+exporters:
+  azuremonitor:
+    connection_string: "InstrumentationKey=00000000-1111-2222-3333-444444444444"
+    aad_auth:
+      type: workload_identity
+    auth:
+      authenticator: azureauth
+service:
+  extensions: []
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [azuremonitor]
+""",
+            encoding="utf-8",
+        )
+        v_bad = cfg_mod.OTelConfigValidator()
+        assert not v_bad.validate_paths([bad_azure])
+        msgs = " | ".join(f.message for f in v_bad.findings)
+        codes = {f.code for f in v_bad.findings}
+        assert {"OCOL-001", "OCOL-004"} <= codes
+        assert "aad_auth" in msgs
+        assert "service.extensions" in msgs
+
     @pytest.mark.parametrize("mtype", ["http", "grpc", "workflow", "genai"])
     def test_generated_slo_alerts_pass_config_validator(self, temp_dir, mtype):
         yaml_text = slo_mod.build_prometheus_rule_yaml("payments-api", slo_percent=99.95, metric_type=mtype)
@@ -245,7 +466,7 @@ spec:
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="Node.js required for hook test")
 class TestOtelPostToolUseHook:
-    def test_hook_flags_bad_logging_and_stays_silent_on_clean_markdown(self, temp_dir):
+    def test_hook_flags_bad_logging_ts_csharp_and_stays_silent_on_clean_files(self, temp_dir):
         bad_py = temp_dir / "svc.py"
         bad_py.write_text(
             "import logging\nlogger = logging.getLogger(__name__)\ndef f(api_key: str):\n    logger.info(f'k={api_key}')\n",
@@ -263,6 +484,23 @@ class TestOtelPostToolUseHook:
         payload = json.loads(proc.stdout)
         ctx = payload["hookSpecificOutput"]["additionalContext"]
         assert "OLOG-002" in ctx and "OLOG-006" in ctx
+
+        bad_ts = temp_dir / "handler.ts"
+        bad_ts.write_text(
+            "console.log(`Auth ${req.headers.authorization}`);\ntracer.startSpan(`GET /users/${userId}`);\n",
+            encoding="utf-8",
+        )
+        proc_ts = subprocess.run(
+            ["node", str(HOOK_PATH)],
+            input=json.dumps({"tool_name": "Write", "tool_input": {"file_path": str(bad_ts)}}),
+            text=True,
+            capture_output=True,
+            timeout=10,
+            check=False,
+        )
+        assert proc_ts.returncode == 0
+        ctx_ts = json.loads(proc_ts.stdout)["hookSpecificOutput"]["additionalContext"]
+        assert "OTEL-LOG-002" in ctx_ts and "OTEL-SPAN-001" in ctx_ts
 
         md = temp_dir / "README.md"
         md.write_text("# Clean docs\n", encoding="utf-8")

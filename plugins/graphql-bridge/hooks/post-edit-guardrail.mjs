@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Real-Time GraphQL Bridge PostToolUse Guardrail (`hooks/post-edit-guardrail.mjs`)
+ * Real-Time GraphQL Bridge PostToolUse Guardrail (`hooks/post-edit-guardrail.mjs` v1.1.0)
  */
 
 import { spawnSync } from 'node:child_process';
@@ -49,12 +49,22 @@ if (!['.graphql', '.gql'].includes(ext)) {
   const looksLikeGql =
     content.includes('strawberry') ||
     content.includes('DataLoader') ||
+    content.includes('dataloader') ||
     content.includes('ApolloServer') ||
+    content.includes('@apollo/server') ||
+    content.includes('createYoga') ||
+    content.includes('graphql-yoga') ||
+    content.includes('@pothos/core') ||
+    content.includes('SchemaBuilder') ||
+    content.includes('ResolveField') ||
+    content.includes('FieldResolver') ||
     content.includes('AddGraphQLServer') ||
+    content.includes('AddFusionGatewayServer') ||
     content.includes('HotChocolate') ||
     content.includes('GraphQLRouter') ||
     content.includes('gqlgen') ||
-    content.includes('dataloadgen');
+    content.includes('dataloadgen') ||
+    /\bresolvers\b[\s\S]{0,80}=\s*\{/.test(content);
   if (!looksLikeGql) process.exit(0);
 }
 

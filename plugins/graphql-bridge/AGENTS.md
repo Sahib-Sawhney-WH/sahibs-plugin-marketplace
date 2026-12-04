@@ -1,6 +1,6 @@
 # AGENTS.md - GraphQL Bridge (Protocol Translation, Semantic ACL, Dapr BFF & i18n)
 
-This plugin equips AI coding agents to plan, architect, implement, and guardrail **GraphQL Translation Microservices, BFFs, and Federated Subgraphs** across **Python (`Strawberry`), .NET (`HotChocolate` + `GreenDonut`), TypeScript (`Apollo Server` / `Apollo Router` / `WunderGraph Cosmo` / `Pothos`), and Go (`gqlgen`)**, with first-class integration for **CNCF Dapr**, **Dataverse/OData**, **REST/OpenAPI**, and **gRPC**.
+This plugin equips AI coding agents to plan, architect, implement, and guardrail **GraphQL Translation Microservices, BFFs, and Federated Subgraphs** across **Python (`Strawberry`), .NET (`HotChocolate 16` + `Fusion 16` `.far` + `GreenDonut`), TypeScript (`Apollo Server` / `GraphQL Yoga` / `Apollo Router` / `WunderGraph Cosmo` / `Pothos`), and Go (`gqlgen` + `dataloadgen`)**, with first-class integration for **CNCF Dapr**, **Dataverse/OData**, **REST/OpenAPI**, and **gRPC**.
 
 Covers all three architectural dimensions of GraphQL translation:
 1. **Protocol Translation**: Translating a single client GraphQL query/mutation/subscription into downstream Dapr Service Invocation, REST/OData, gRPC, Pub/Sub, or Durable Workflow calls.

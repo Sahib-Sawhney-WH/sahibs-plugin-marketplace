@@ -118,6 +118,7 @@ if (canonicalVersion) {
     join(root, 'COMPATIBILITY.md'),
     join(root, 'CONTRIBUTING.md'),
     join(root, 'GEMINI.md'),
+    join(root, 'AGENTS.md'),
     ...(isMarketplaceSubplugin ? [join(marketplaceRoot, 'README.md')] : []),
   ];
   const pluginVerRe = /\bv3\.[0-8]\.\d+\b/g;
@@ -216,13 +217,34 @@ if (existsSync(commandsDir)) {
     }
   }
 }
+const VALID_AGENT_EFFORTS = new Set(['low', 'medium', 'high', 'max']);
 const agentsDir = join(root, 'agents');
 if (existsSync(agentsDir)) {
-  for (const f of readdirSync(agentsDir).filter((x) => x.endsWith('.md'))) {
-    const fm = parseFrontmatter(readFileSync(join(agentsDir, f), 'utf8'));
+  const agentFiles = readdirSync(agentsDir).filter((x) => x.endsWith('.md'));
+  if (agentFiles.length !== 11) {
+    cmdAgentErrors.push(`agents/: expected 11 agent files, found ${agentFiles.length}`);
+  }
+  for (const f of agentFiles) {
+    const agentText = readFileSync(join(agentsDir, f), 'utf8');
+    const fm = parseFrontmatter(agentText);
     const expectedAgent = f.replace(/\.md$/, '');
     if (!fm || fm.name !== expectedAgent || !fm.description || !fm.tools) {
       cmdAgentErrors.push(`agents/${f}: must have YAML frontmatter name="${expectedAgent}", description, and tools`);
+      continue;
+    }
+    const toolsList = fm.tools
+      .replace(/^\[|\]$/g, '')
+      .split(',')
+      .map((t) => t.trim())
+      .filter(Boolean);
+    if (!toolsList.includes('Skill')) {
+      cmdAgentErrors.push(`agents/${f}: tools must include "Skill"`);
+    }
+    if (toolsList.includes('Agent') || toolsList.includes('Task')) {
+      cmdAgentErrors.push(`agents/${f}: tools must NOT grant "Agent" or "Task"`);
+    }
+    if (!fm.effort || !VALID_AGENT_EFFORTS.has(fm.effort)) {
+      cmdAgentErrors.push(`agents/${f}: must define valid effort (low, medium, high, or max), got "${fm.effort || ''}"`);
     }
   }
 }
@@ -337,13 +359,18 @@ check(`zero em dashes across ${styleFiles.length} plugin files`, emDashErrors);
 
 const portablePathErrors = [];
 const bareScriptRe = /\b(?:python3?|node)\s+(?:skills|scripts)\//;
+const bareAgentPluginPathRe = /(?<![A-Za-z0-9_${/-])(?:skills\/[a-z0-9-]+\/|scripts\/[A-Za-z0-9_.-]+)/;
 for (const mdFile of [
   ...skillMdFiles,
   ...(existsSync(commandsDir) ? walkMd(commandsDir) : []),
   ...(existsSync(agentsDir) ? walkMd(agentsDir) : []),
 ]) {
-  if (bareScriptRe.test(readFileSync(mdFile, 'utf8'))) {
+  const mdText = readFileSync(mdFile, 'utf8');
+  if (bareScriptRe.test(mdText)) {
     portablePathErrors.push(`${mdFile}: contains non-portable relative script path (use \${CLAUDE_SKILL_DIR} or \${CLAUDE_PLUGIN_ROOT})`);
+  }
+  if (existsSync(agentsDir) && mdFile.startsWith(agentsDir) && bareAgentPluginPathRe.test(mdText)) {
+    portablePathErrors.push(`${mdFile}: contains bare skills/ or scripts/ path without \${CLAUDE_PLUGIN_ROOT}/`);
   }
 }
 check('portable ${CLAUDE_SKILL_DIR} / ${CLAUDE_PLUGIN_ROOT} script paths across skills, commands & agents', portablePathErrors);

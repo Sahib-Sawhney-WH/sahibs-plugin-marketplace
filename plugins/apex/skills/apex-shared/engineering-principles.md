@@ -13,8 +13,8 @@ Cite these principles by ID (`P-01`..`P-12`) during architecture reviews, `/apex
 - **`P-06` Minimize Reader Load**: Prefer flat control flow, early returns, explicit names, and self-evident code over clever indirection, single-use helper wrappers, or narration comments.
 - **`P-07` Make Mutations Idempotent & Explicit**: Separate pure state transitions from side-effecting I/O so logic is trivially testable without brittle mocks.
 
-## III. Execution & Multi-Model Principles (Thin Orchestrator & Momentum)
-- **`P-08` Output-Volume Delegation & Verbatim Contract Locking**: Keep contracts, task lists, `.apex/ledger/` + `.apex/decisions.tsv`, and `<200`-word receipts in the orchestrator. Delegate high-output phases (`scout` `<400` words, `investigator` `<250` words, `slice-builder`, `deslopper`), read exact `file:line` signature spans before locking `Consumes` / `Produces`, and have parallel-wave builders run only their target tests until the orchestrator runs the suite gate at join.
+## III. Execution & Multi-Model Principles (Thin Orchestrator & Binary Delegation)
+- **`P-08` Binary Subagent Delegation & Plan-Time Signature Pinning**: Main chat owns architecture, Short Contracts / Plans, `.apex/ledger/` + `.apex/decisions.tsv`, and verdicts - never production code above `Surgical` (`1-2` known files, `<30 LOC`). Pin verbatim `file:line` signatures at plan time via `apex:scout`, extract task briefs mechanically via `task_brief.py`, and dispatch **every** plan task (and >=1 worker on `Tactical` tasks) to `apex:slice-builder` + `apex:spec-auditor` (`serial` on shared files, `parallel-wave` running target tests only on disjoint files with suite gate at join).
 - **`P-09` Autonomous on Reversible, Gate on Irreversible**: Once a spec/plan is aligned, execute reversible steps (code edits, test runs, local builds) without pausing for permission; gate only on destructive git/cloud/schema operations or genuine spec forks.
 - **`P-10` Right Model for the Cognitive Job**: Use fast models for scouting, balanced coding models for scoped TDD slices, and high-reasoning models for architecture trade-offs and adversarial critique.
 

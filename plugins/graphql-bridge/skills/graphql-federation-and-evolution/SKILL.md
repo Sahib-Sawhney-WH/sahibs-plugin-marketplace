@@ -1,11 +1,14 @@
 ---
 name: graphql-federation-and-evolution
-description: "Architect Apollo Federation v2 (@key, @shareable, @external, @override, Apollo Connectors @source/@connect), WunderGraph Cosmo gRPC subgraphs, HotChocolate Fusion, and Relay Cursor pagination."
+description: "Architect Apollo Federation v2 (@key, @shareable, @external, @override, Apollo Connectors @source/@connect), WunderGraph Cosmo gRPC subgraphs, HotChocolate 16 Fusion (.far), and Relay Cursor pagination."
 ---
 
 # Supergraph Federation (`v2`), Router Translation & Strangler Migrations
 
 Scale GraphQL translation from a single BFF into domain-owned subgraphs without breaking mobile or partner clients.
+
+## Reference
+- **Verified spec/library version matrix & forbidden patterns**: [version-matrix-and-forbidden-patterns.md](../graphql-bridge-shared/references/version-matrix-and-forbidden-patterns.md)
 
 ---
 
@@ -15,7 +18,7 @@ Migrate fields off a legacy Anti-Corruption subgraph (`legacy-erp-subgraph`) ont
 
 ```graphql
 extend schema
-  @link(url: "https://specs.apollo.dev/federation/v2.7", import: ["@key", "@override"])
+  @link(url: "https://specs.apollo.dev/federation/v2.14", import: ["@key", "@override"])
 
 type Client @key(fields: "id") {
   id: ID!
@@ -37,18 +40,21 @@ extend schema
     http: { baseURL: "http://localhost:3500/v1.0/invoke/crm-service/method/v1" }
   )
 
-type ClientPage {
-  items: [Client!]!
+type ClientConnection {
+  nodes: [Client!]!
   nextLink: String
 }
 
 type Query {
-  clients: ClientPage!
+  clients(first: Int = 20): ClientConnection!
     @connect(
       source: "crm"
-      http: { GET: "/customers" }
+      http: {
+        GET: "/customers"
+        queryParams: { "$top": $args.first }
+      }
       selection: """
-      items: value {
+      nodes: value {
         id: cust_num
         firstName: first_nm
         lastName: last_nm
@@ -79,10 +85,13 @@ type Client
 > 1. **Version Floor & Experimental-to-GA Status**: `connect/v0.4` requires `federation_version: =2.14.1` (or newer) in `supergraph.yaml` and **Apollo Router `v2.15.0+`**. Note that `connect/v0.4` debuted as **experimental** in Router `v2.15.0` (and is still listed as experimental in some `v2.15` requirements tables before reaching GA in Router `v2.16+`); if your platform disallows experimental Router specs on `v2.15.x` or runs Router `v2.12`-`v2.14`, target stable **`connect/v0.3`** with `federation/v2.12` instead.
 > 2. **Quoted Keys Are String Literals in `v0.4`**: `connect/v0.4` unified `selection:` with JSON grammar, so a bare quoted string on the right-hand side (`nextLink: "@odata.nextLink"` or `currency: "USD"`) returns that **constant literal text**, NOT the upstream JSON property! To extract OData / special-character keys (`@odata.nextLink`, `@odata.count`, `statecode@OData.Community.Display.V1.FormattedValue`), always prefix with **`$.`** (`nextLink: $."@odata.nextLink"`), and run Apollo's `connect-migrate` tool when upgrading `v0.3 -> v0.4`.
 
-## 3. WunderGraph Cosmo gRPC Subgraphs & HotChocolate Fusion
+## 3. WunderGraph Cosmo gRPC Subgraphs & HotChocolate 16 Fusion (`.far`)
 
 - **WunderGraph Cosmo gRPC Subgraphs**: Compile subgraph SDL straight into a `.proto` contract (`wgc grpc-service generate`) so Go/.NET/Rust microservices implement native gRPC batch RPCs (`LookupClientById`) while the Cosmo Router handles GraphQL parsing, validation, and Federation v2 query planning at the edge.
-- **HotChocolate Fusion (`.NET 8/9/10`)**: Compose distributed `.NET` and OpenAPI/gRPC subgraphs via `dotnet fusion compose` and serve the unified supergraph through `builder.Services.AddFusionGatewayServer().ConfigureFromFile("./gateway.fgp")` with request-level cost and depth enforcement.
+- **HotChocolate 16 / Fusion 16 (`.NET 8/9/10`, Fusion v2)**:
+  - Subgraphs configure transport and schema metadata in **`schema-settings.json`** (replacing Fusion 15's legacy `subgraph-config.json`).
+  - Compose subgraphs into a **`.far` (Fusion Archive)** package (`./gateway.far`) and serve via `builder.Services.AddFusionGatewayServer().ConfigureFromFile("./gateway.far")` with cost and depth governance.
+  - **Rolling v15 -> v16 Migration**: Run `dnx ChilliCream.Nitro.CommandLine fusion migrate subgraph-config` to upgrade `subgraph-config.json` to `schema-settings.json`. Publish legacy `.fgp` alongside `.far` **only** during rolling gateway cutovers from Hot Chocolate 15 to 16, then drop `.fgp`.
 
 ## 4. Non-Breaking Evolution Rules (`GQL-SCHEMA-002`, `GQL-SCHEMA-003`, `GQL-FED-001`)
 - Never remove or rename a live field or enum value directly; mark `@deprecated(reason: "Use Client.balance instead")` until operation telemetry confirms `0` callers.

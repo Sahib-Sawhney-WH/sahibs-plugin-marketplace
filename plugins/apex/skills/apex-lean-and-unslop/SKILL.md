@@ -17,7 +17,7 @@ Catches truncation placeholders (`SLOP-002`), silent swallowed exceptions (`SLOP
 
 ## 2. Subtract Before You Add - Product & Test Code (`Laziness Protocol`)
 
-Walk every file in `git diff` (delegating diffs `>=80` LOC to `deslopper`) and ask:
+Apply inline **only** on `Surgical` diffs (`1-2` known files AND `<30 LOC`); on any diff touching `>=3` files or `>=30 LOC`, dispatch `Agent` (`subagent_type: "apex:deslopper"`, `builder` role model from `.apex/models.json`) to walk `git diff` and enforce:
 1. **Collapse 1-Caller Indirection**: Did we add a helper, interface, factory, or config option with only **one** caller? Inline it unless it isolates an external I/O boundary!
 2. **Delete Compatibility Shims**: When changing an internal signature, update all callers and delete the old path in the same commit (`Migrate Callers Then Delete Legacy APIs`).
 3. **Kill Defensive Interior Clutter**: Parse external inputs once at the boundary (`P-05`); delete redundant `if x is not None` / `typeof x === "string"` checks deep inside typed internal code.

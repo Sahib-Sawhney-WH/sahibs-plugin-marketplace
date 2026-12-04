@@ -42,19 +42,19 @@ npx skills add Sahib-Sawhney-WH/sahibs-plugin-marketplace/plugins/graphql-bridge
 
 ---
 
-## Plugin Catalog (`v2.11.2`)
+## Plugin Catalog (`v2.12.0`)
 
 | Plugin | Version | Focus & Guardrails | Footprint | Docs |
 | :--- | :--- | :--- | :--- | :--- |
-| **`apex`** | `v1.3.2` | Adaptive spec rigor, output-volume subagent routing (`investigator` + parallel-safe joins), opt-in `/apex:autopilot`, reachability-classified review & code/test-bloat checks | 10 skills · 21 commands · 7 agents · Node hooks | [README](plugins/apex/README.md) |
-| **`dapr`** | `v3.4.1` | 100% open-source CNCF Dapr (`v1.19+`) & `dapr-agents` (`v1.x`), multi-cloud solution planner, 1.19 upgrade scanner, BinaryStore/Vector/RAG & SVG/PNG diagrams | 11 skills · 20 commands · 11 agents · AST/YAML hooks | [README](plugins/dapr/README.md) |
-| **`dataverse`** | `v2.1.1` | Microsoft Dataverse (`v9.2`), Dynamics 365 & Power Platform across Python (`v1.0 GA`), .NET `IPlugin`, PCF Virtual React, `pac` CLI ALM & hardened 22-tool MCP server | 11 skills · 12 commands · 6 agents · MCP + XML/AST hooks | [README](plugins/dataverse/README.md) |
-| **`otel`** | `v1.0.1` | OpenTelemetry (`SemConv v1.29+` & `GenAI` `gen_ai.provider.name`), polyglot structured JSON logging (`structlog`, `[LoggerMessage]`, `pino`, `slog`), PII redaction, Collector & burn-rate SLOs | 9 skills · 12 commands · 6 agents · Code/Collector hooks | [README](plugins/otel/README.md) |
-| **`mcp-forge`** | `v1.0.2` | Production MCP (`2025-11-25` Streamable HTTP & `stdio`), OAuth 2.1 (`RFC 9728`/`8707`/CIMD), anti-confused-deputy, Skills-over-MCP & live `stdio` conformance/token probe | 8 skills · 10 commands · 5 agents · Probe CLI + hooks | [README](plugins/mcp-forge/README.md) |
-| **`cloud-iac`** | `v1.0.1` | Zero-trust Azure Bicep (AVM), OpenTofu `1.11+` & Terraform `1.11+`, collision-free VNet/VPC CIDR & `privatelink.*` DNS planner, OIDC subject pinning & `moved`/`import` refactors | 8 skills · 10 commands · 5 agents · Network CLI + hooks | [README](plugins/cloud-iac/README.md) |
-| **`k8s-platform`** | `v1.0.1` | Kubernetes Gateway API `v1` (`Ingress` converter CLI), Argo CD `ApplicationSet`s, KEDA, Karpenter `v1`, External Secrets `v1`, Restricted Pod Security & drain-safe PDBs | 8 skills · 10 commands · 5 agents · Multi-CRD hooks | [README](plugins/k8s-platform/README.md) |
-| **`auth-zerotrust`** | `v1.0.2` | OAuth 2.1 + PKCE (`S256`), OIDC, Entra ID v2.0 & cached OBO, Workload Identity, Passkeys (`__Host-` cookies) & Fine-Grained AuthZ (`OpenFGA`, `SpiceDB`, `OPA 1.0+`, `Cedar`) | 8 skills · 10 commands · 5 agents · Auth/Policy hooks | [README](plugins/auth-zerotrust/README.md) |
-| **`graphql-bridge`** | `v1.0.3` | GraphQL Protocol Translation (`Dapr`, `@connect v0.4` REST/OData, `Cosmo` gRPC), Semantic Anti-Corruption Layers (`ACL`), Federation v2.14+, `DataLoader` `N+1` guardrails & SHA-256 `i18n` Localization | 9 skills · 10 commands · 5 agents · Planner CLI + hooks | [README](plugins/graphql-bridge/README.md) |
+| **`apex`** | `v1.4.0` | Adaptive spec rigor, binary `apex:*` subagent delegation (`1-worker floor` above `Surgical` + `task_brief.py`), opt-in `/apex:autopilot`, reachability-classified review & code/test-bloat checks | 10 skills · 21 commands · 7 agents · Node hooks | [README](plugins/apex/README.md) |
+| **`dapr`** | `v3.4.2` | 100% open-source CNCF Dapr (`v1.18`-`v1.19+`) & `dapr-agents` (`v1.x`), multi-cloud solution planner, 1.19 upgrade & dependency scanners, BinaryStore/Vector/RAG & SVG/PNG diagrams | 11 skills · 20 commands · 11 agents · AST/YAML hooks | [README](plugins/dapr/README.md) |
+| **`dataverse`** | `v2.2.0` | Microsoft Dataverse (`v9.2`), Dynamics 365 & Power Platform across Python (`v1.2+ GA`), .NET `IPlugin`, PCF Virtual React, Power Pages, `pac` ALM & read-only-by-default 22-tool MCP server (`mcp` v1 & v2) | 11 skills · 12 commands · 6 agents · MCP + XML/AST hooks | [README](plugins/dataverse/README.md) |
+| **`otel`** | `v1.1.0` | OpenTelemetry (`SemConv v1.29+` & `GenAI`), polyglot structured logging, Operator `Instrumentation`, Collector `azureauth`/`filelog`/tail-sampling, eBPF & burn-rate SLOs | 9 skills · 12 commands · 6 agents · Code/Collector hooks | [README](plugins/otel/README.md) |
+| **`mcp-forge`** | `v1.1.0` | Production MCP (`2026-07-28` stateless & `2025-11-25` Streamable HTTP / `stdio`; Python SDK `v2` `MCPServer`, TS, C#, Go), OAuth 2.1, anti-rebinding SSRF & live `stdio`/HTTP probe | 8 skills · 10 commands · 5 agents · Probe CLI + hooks | [README](plugins/mcp-forge/README.md) |
+| **`cloud-iac`** | `v1.1.0` | Zero-trust Azure Bicep (AVM), OpenTofu `1.11+` & Terraform `1.11+` across Azure/AWS/GCP, VNet/VPC CIDR & `privatelink.*` DNS planner, `.tftest.hcl` & scanner/Infracost CI | 9 skills · 10 commands · 5 agents · Network CLI + hooks | [README](plugins/cloud-iac/README.md) |
+| **`k8s-platform`** | `v1.1.0` | Kubernetes Gateway API `v1.5+` (`ReferenceGrant v1`, GAMMA mesh & Ingress converter), Argo CD, KEDA, Karpenter `v1`, External Secrets `v1`, `ValidatingAdmissionPolicy` & Kyverno `ValidatingPolicy` (CEL) | 8 skills · 10 commands · 5 agents · Multi-CRD hooks | [README](plugins/k8s-platform/README.md) |
+| **`auth-zerotrust`** | `v1.1.0` | OAuth 2.1 + PKCE, OIDC (`Entra ID v2.0` & OBO, Auth0, Okta, Keycloak, Cognito), `DPoP`, Workload Identity, Passkeys, Postgres `RLS` & Fine-Grained AuthZ (`OpenFGA`, `SpiceDB`, `OPA`, `Cedar`) | 8 skills · 10 commands · 5 agents · Auth/Policy hooks | [README](plugins/auth-zerotrust/README.md) |
+| **`graphql-bridge`** | `v1.1.0` | GraphQL Protocol Translation (`Dapr`, `@connect v0.4` REST/OData, `Cosmo` gRPC), Semantic `ACL`, Federation `v2.14+` & Hot Chocolate Fusion `16` (`.far`), Strawberry/Pothos/`gqlgen` & `i18n` | 9 skills · 10 commands · 5 agents · Planner CLI + hooks | [README](plugins/graphql-bridge/README.md) |
 
 ---
 
@@ -62,19 +62,19 @@ npx skills add Sahib-Sawhney-WH/sahibs-plugin-marketplace/plugins/graphql-bridge
 
 ```text
 sahibs-plugin-marketplace/
-├── .claude-plugin/marketplace.json   # Claude Code marketplace manifest (v2.11.2)
-├── .cursor-plugin/marketplace.json   # Cursor marketplace manifest (v2.11.2)
+├── .claude-plugin/marketplace.json   # Claude Code marketplace manifest (v2.12.0)
+├── .cursor-plugin/marketplace.json   # Cursor marketplace manifest (v2.12.0)
 ├── .github/workflows/ci.yml          # Cross-OS validation, CLI self-tests & Pytest CI pipeline
 ├── plugins/
-│   ├── apex/                         # v1.3.2 Adaptive Spec, Thin-Orchestrator Subagents & Lean Code/Tests
-│   ├── dapr/                         # v3.4.1 CNCF Dapr (1.19+) & Dapr Agents (1.x)
-│   ├── dataverse/                    # v2.1.1 Microsoft Dataverse, D365 & 22-Tool MCP Server
-│   ├── otel/                         # v1.0.1 OpenTelemetry, Structured Logging & Burn-Rate SRE
-│   ├── mcp-forge/                    # v1.0.2 MCP 2025-11-25 Security, Skills & Live Probe
-│   ├── cloud-iac/                    # v1.0.1 Zero-Trust Bicep, OpenTofu/Terraform & Private DNS
-│   ├── k8s-platform/                 # v1.0.1 Gateway API v1, Argo CD, KEDA, Karpenter & Kyverno
-│   ├── auth-zerotrust/               # v1.0.2 OAuth 2.1, Entra ID OBO, OpenFGA, OPA & Cedar
-│   └── graphql-bridge/               # v1.0.3 Protocol Translation, Semantic ACL, Dapr BFF & i18n
+│   ├── apex/                         # v1.4.0 Adaptive Spec, Binary Subagent Delegation & Lean Code/Tests
+│   ├── dapr/                         # v3.4.2 CNCF Dapr (1.18-1.19+) & Dapr Agents (1.x)
+│   ├── dataverse/                    # v2.2.0 Microsoft Dataverse, D365 & 22-Tool MCP Server (v1/v2)
+│   ├── otel/                         # v1.1.0 OpenTelemetry, Structured Logging, Operator & Burn-Rate SRE
+│   ├── mcp-forge/                    # v1.1.0 MCP 2026-07-28 & SDK v2 Security, Polyglot & HTTP/stdio Probe
+│   ├── cloud-iac/                    # v1.1.0 Zero-Trust Bicep, OpenTofu/Terraform, GCP & Private DNS
+│   ├── k8s-platform/                 # v1.1.0 Gateway API v1.5, GAMMA Mesh, Karpenter & CEL Admission
+│   ├── auth-zerotrust/               # v1.1.0 OAuth 2.1, Multi-IdP, OBO, Passkeys, RLS, OpenFGA & Cedar
+│   └── graphql-bridge/               # v1.1.0 Protocol Translation, Semantic ACL, Fusion 16, Dapr & i18n
 ├── LICENSE
 └── README.md
 ```

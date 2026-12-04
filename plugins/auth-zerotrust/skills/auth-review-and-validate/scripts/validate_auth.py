@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """
-Auth Zero-Trust Static Code & Policy Security Validator (v1.0.1)
+Auth Zero-Trust Static Code & Policy Security Validator (v1.1.0)
 Scans Python, .NET, TypeScript/JS, Go auth code plus `.rego`, `.cedar`, and `.fga` policies.
 
 Enforces:
-  - AUTH-JWT-001:     Disabled JWT signature / `aud` / `iss` / `exp` / `nbf` verification or `algorithms=["none"]`
-  - AUTH-JWT-002:     Hardcoded HMAC secret in `jwt.decode` / `jwt.encode`
+  - AUTH-JWT-001:     Disabled JWT signature / `aud` / `iss` / `exp` / `nbf` verification, `alg: none`, `ignoreExpiration: true`, `jwt.ParseUnverified`, or Go `jwt.Parse` without `jwt.WithValidMethods`
+  - AUTH-JWT-002:     Hardcoded HMAC/JWT secret literals in `jwt.decode`/`jwt.encode`/`jwt.sign`/`TextEncoder().encode`, Go `[]byte("...")` HMAC keys, or production secret variable assignments (test/fixture files excluded)
   - AUTH-OAUTH-001:   Deprecated OAuth Implicit Flow (`response_type=token`), ROPC (`grant_type=password`), or `code_challenge_method=plain`
   - AUTH-STORAGE-001: Browser `localStorage` / `sessionStorage` storing `access_token`, `id_token`, or `refresh_token`
   - AUTH-ENTRA-001:   Per-request `ConfidentialClientApplication(...)` instantiation inside handler function
@@ -20,14 +20,111 @@ import ast
 import json
 import re
 import sys
+import tempfile
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Dict, Iterable, List, Set
+from typing import Dict, Iterable, List, Set, Tuple
 
 SKIP_DIRS = {".git", ".venv", "venv", "node_modules", "__pycache__", "dist", "build", "bin", "obj"}
-AUTH_EXTS = {".py", ".cs", ".ts", ".tsx", ".js", ".jsx", ".go", ".rego", ".cedar", ".fga"}
+AUTH_EXTS = {".py", ".cs", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".go", ".rego", ".cedar", ".fga"}
+JS_TS_EXTS = {".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs"}
 POLICY_EXTS = {".rego", ".cedar", ".fga"}
 INIT_PREFIXES = ("init", "setup", "configure", "create_app", "build_app", "get_msal", "main", "lifespan")
+TEST_DIR_NAMES = {"test", "tests", "__tests__", "fixtures", "__fixtures__", "testdata", "__mocks__"}
+
+SECRET_ASSIGNMENT_NAMES = {
+    "jwt_secret",
+    "jwt_signing_key",
+    "jwt_hmac_key",
+    "jwt_key",
+    "client_secret",
+    "signing_key",
+    "signing_secret",
+    "hmac_secret",
+    "hmac_key",
+    "token_secret",
+    "auth_secret",
+    "session_secret",
+    "cookie_secret",
+    "api_secret",
+    "app_secret",
+    "shared_secret",
+    "symmetric_key",
+    "secret_key",
+}
+
+DURATION_OR_NUMERIC_RE = re.compile(
+    r"^(?:\d+(?:\.\d+)?|\d+\s*(?:ns|us|ms|s|sec|secs|second|seconds|m|min|mins|minute|minutes|h|hr|hrs|hour|hours|d|day|days|w|wk|week|weeks|mo|y|yr|years)|P(?:\d+[YMWD])*(?:T(?:\d+[HMS])+)?)$",
+    re.I,
+)
+ALG_NAME_RE = re.compile(r"^(?:RS|ES|PS|HS)(?:256|384|512)|EdDSA$", re.I)
+
+
+def _normalize_var_name(name: str) -> str:
+    s1 = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", name.strip())
+    s2 = re.sub(r"([A-Z]+)([A-Z][a-z])", r"\1_\2", s1)
+    return s2.lower().strip("_")
+
+
+def _is_plausible_secret_literal(raw_val: str) -> bool:
+    val = raw_val.strip()
+    if len(val) < 4:
+        return False
+    if DURATION_OR_NUMERIC_RE.match(val):
+        return False
+    if ALG_NAME_RE.match(val):
+        return False
+    if re.match(r"^(?:https?|wss?|redis|postgres(?:ql)?|amqps?)://", val, re.I):
+        return False
+    if val.startswith(("/", "./", "../", "${", "{{", "<")) or re.match(r"^%[A-Z0-9_]+%$", val):
+        return False
+    if "BEGIN PUBLIC KEY" in val or "BEGIN RSA PUBLIC KEY" in val or "BEGIN CERTIFICATE" in val:
+        return False
+    if val.upper() in {"REDACTED", "NONE", "NULL", "TRUE", "FALSE"}:
+        return False
+    return True
+
+
+def is_test_or_fixture_path(filepath: Path) -> bool:
+    name = filepath.name.lower()
+    if name == "conftest.py" or name.startswith("test_"):
+        return True
+    if re.search(r"_test\.(?:py|go|ts|tsx|js|jsx|mjs|cjs|cs|rego)$", name):
+        return True
+    if re.search(r"\.(?:test|spec)\.(?:py|go|ts|tsx|js|jsx|mjs|cjs|cs)$", name):
+        return True
+
+    if not filepath.is_absolute():
+        dir_parts = filepath.parts[:-1]
+    else:
+        try:
+            resolved = filepath.resolve()
+        except Exception:  # noqa: BLE001
+            resolved = filepath
+        dir_parts = resolved.parts[:-1]
+        for root_candidate in (Path(tempfile.gettempdir()), Path.home()):
+            try:
+                rc_resolved = root_candidate.resolve()
+                if resolved.is_relative_to(rc_resolved):
+                    dir_parts = resolved.relative_to(rc_resolved).parts[:-1]
+                    break
+            except Exception:  # noqa: BLE001
+                continue
+
+    return any(part.lower() in TEST_DIR_NAMES for part in dir_parts)
+
+
+def _line_of_offset(text: str, offset: int) -> int:
+    return text.count("\n", 0, max(0, offset)) + 1
+
+
+def _strip_c_style_comments_preserve_lines(text: str) -> str:
+    def _blank_block(match: re.Match[str]) -> str:
+        return "\n" * match.group(0).count("\n")
+
+    no_blocks = re.sub(r"/\*[\s\S]*?\*/", _blank_block, text)
+    lines = [re.sub(r"(?<!:)//.*", "", line) for line in no_blocks.splitlines()]
+    return "\n".join(lines)
 
 
 @dataclass
@@ -43,9 +140,14 @@ class AuthFinding:
 class AuthZeroTrustValidator:
     def __init__(self, policy_only: bool = False) -> None:
         self.findings: List[AuthFinding] = []
+        self._seen: Set[Tuple[str, str, str]] = set()
         self.policy_only = policy_only
 
     def add(self, code: str, severity: str, location: str, message: str, why: str, fix: str) -> None:
+        dedup_key = (code, location, message)
+        if dedup_key in self._seen:
+            return
+        self._seen.add(dedup_key)
         self.findings.append(AuthFinding(code, severity, location, message, why, fix))
 
     def validate_paths(self, paths: Iterable[Path]) -> bool:
@@ -101,15 +203,23 @@ class AuthZeroTrustValidator:
             self._check_fga(filepath, text, sibling_fga_types)
             return
 
+        is_test = is_test_or_fixture_path(filepath)
         if ext == ".py":
-            self._check_python(filepath, text)
-        self._check_polyglot_auth(filepath, text)
+            self._check_python(filepath, text, is_test)
+        elif ext in JS_TS_EXTS:
+            self._check_js_ts(filepath, text, is_test)
+        elif ext == ".go":
+            self._check_go(filepath, text, is_test)
+        self._check_polyglot_auth(filepath, text, is_test)
 
-    def _check_python(self, filepath: Path, text: str) -> None:
+    def _check_python(self, filepath: Path, text: str, is_test: bool) -> None:
         try:
             tree = ast.parse(text, filename=str(filepath))
         except SyntaxError as exc:
             self.add("PARSE-001", "CRITICAL", f"{filepath}:{exc.lineno or 1}", f"Python syntax error: {exc.msg}", "Cannot parse file.", "Fix syntax.")
+            return
+
+        if is_test:
             return
 
         imported_jwt_fns: Set[str] = set()
@@ -136,6 +246,23 @@ class AuthZeroTrustValidator:
                                     "Instantiate a singleton `ConfidentialClientApplication` backed by a distributed user-keyed cache.",
                                 )
 
+            if isinstance(node, (ast.Assign, ast.AnnAssign)):
+                targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+                val_node = node.value
+                if isinstance(val_node, ast.Constant) and isinstance(val_node.value, (str, bytes)):
+                    raw_str = val_node.value.decode("utf-8", errors="ignore") if isinstance(val_node.value, bytes) else val_node.value
+                    if _is_plausible_secret_literal(raw_str):
+                        for tgt in targets:
+                            if isinstance(tgt, ast.Name) and _normalize_var_name(tgt.id) in SECRET_ASSIGNMENT_NAMES:
+                                self.add(
+                                    "AUTH-JWT-002",
+                                    "CRITICAL",
+                                    f"{filepath}:{node.lineno}",
+                                    f"Hardcoded secret literal assigned to `{tgt.id}`",
+                                    "Commits signing or client secrets to source control and enables token forgery or credential theft.",
+                                    "Load secrets at runtime from a secret manager or environment variable, or switch to asymmetric JWKS/workload identity.",
+                                )
+
             if isinstance(node, ast.Call):
                 fn_src = ast.unparse(node.func) if hasattr(ast, "unparse") else ""
                 if fn_src in {"jwt.decode", "jwt.encode"} or fn_src in imported_jwt_fns:
@@ -147,17 +274,19 @@ class AuthZeroTrustValidator:
         for kw in node.keywords:
             if kw.arg == "key":
                 key_expr = kw.value
-        if isinstance(key_expr, ast.Constant) and isinstance(key_expr.value, str) and key_expr.value.strip():
-            self.add(
-                "AUTH-JWT-002",
-                "CRITICAL",
-                f"{filepath}:{node.lineno}",
-                f"Hardcoded secret literal passed directly to `{fn_src}(...)`",
-                "Commits symmetric signing secrets to source control and enables token forgery.",
-                "Use asymmetric JWKS keys (`RS256`/`ES256`) or load a >=32-byte secret from a secret manager.",
-            )
+        if isinstance(key_expr, ast.Constant) and isinstance(key_expr.value, (str, bytes)):
+            key_str = key_expr.value.decode("utf-8", errors="ignore") if isinstance(key_expr.value, bytes) else key_expr.value
+            if key_str.strip():
+                self.add(
+                    "AUTH-JWT-002",
+                    "CRITICAL",
+                    f"{filepath}:{node.lineno}",
+                    f"Hardcoded secret literal passed directly to `{fn_src}(...)`",
+                    "Commits symmetric signing secrets to source control and enables token forgery.",
+                    "Use asymmetric JWKS keys (`RS256`/`ES256`) or load a >=32-byte secret from a secret manager.",
+                )
 
-        # 2. Separate `alg="none"` check vs disabled signature/claim verification check (inspect AST kwargs specifically!)
+        # 2. Separate `alg="none"` check vs disabled signature/claim verification check
         allows_alg_none = False
         disabled_flags: List[str] = []
         for kw in node.keywords:
@@ -195,38 +324,215 @@ class AuthZeroTrustValidator:
                 "Keep signature, `aud`, `iss`, `exp`, and `nbf` verification enabled with explicit `algorithms=[\"RS256\", \"ES256\"]`.",
             )
 
-    def _check_polyglot_auth(self, filepath: Path, text: str) -> None:
-        is_py = filepath.suffix.lower() == ".py"
+    def _check_js_ts(self, filepath: Path, text: str, is_test: bool) -> None:
+        if is_test:
+            return
+        clean = _strip_c_style_comments_preserve_lines(text)
+
+        # 1. jwt.decode(...) without signature verification
+        for m in re.finditer(r"\bjwt\.decode\s*\(", clean):
+            line = _line_of_offset(clean, m.start())
+            self.add(
+                "AUTH-JWT-001",
+                "CRITICAL",
+                f"{filepath}:{line}",
+                "JavaScript `jwt.decode(...)` used instead of `jwt.verify(...)` / `jose.jwtVerify(...)`",
+                "`jwt.decode` base64-parses the payload WITHOUT verifying the cryptographic signature.",
+                "Replace `jwt.decode` with `jose.jwtVerify(token, JWKS, { issuer, audience, algorithms: ['RS256', 'ES256'] })`.",
+            )
+
+        # 2. ignoreExpiration: true / ignoreNotBefore: true in jsonwebtoken
+        for m in re.finditer(r"\b(ignore(?:Expiration|NotBefore))\s*:\s*true\b", clean):
+            line = _line_of_offset(clean, m.start())
+            flag = m.group(1)
+            self.add(
+                "AUTH-JWT-001",
+                "CRITICAL",
+                f"{filepath}:{line}",
+                f"JWT verification sets `{flag}: true`",
+                "Disables token lifetime checks and permits replay of expired or premature tokens.",
+                f"Remove `{flag}: true` and validate `exp`/`nbf` with small clock tolerance (`<= 30s`).",
+            )
+
+        # 3. jose UnsecuredJWT or setProtectedHeader({ alg: "none" })
+        for m in re.finditer(r"(?:\bnew\s+UnsecuredJWT\s*\(|\.setProtectedHeader\s*\(\s*\{[^}]*\balg\s*:\s*['\"]none['\"])", clean, re.I):
+            line = _line_of_offset(clean, m.start())
+            self.add(
+                "AUTH-JWT-001",
+                "CRITICAL",
+                f"{filepath}:{line}",
+                "Unauthenticated `alg: \"none\"` / `UnsecuredJWT` used in `jose`",
+                "Unsigned JWTs provide zero integrity protection and allow trivial claim forgery.",
+                "Sign and verify tokens with asymmetric keys (`RS256` or `ES256`) via `SignJWT` and `jwtVerify`.",
+            )
+
+        # 4. Hardcoded secret passed to jwt.sign(payload, "secret") or jwt.verify(token, "secret")
+        jwt_secret_call_re = re.compile(
+            r"\bjwt\.(sign|verify)\s*\(\s*(?:\{[^{}]*\}|[A-Za-z0-9_$.[\]]+(?:\([^()]*\))?)\s*,\s*(?:['\"]([^'\"]+)['\"]|`([^`$]+)`)",
+            re.S,
+        )
+        for m in jwt_secret_call_re.finditer(clean):
+            secret_lit = m.group(2) if m.group(2) is not None else (m.group(3) or "")
+            if secret_lit.strip():
+                line = _line_of_offset(clean, m.start())
+                self.add(
+                    "AUTH-JWT-002",
+                    "CRITICAL",
+                    f"{filepath}:{line}",
+                    f"Hardcoded secret literal passed directly to `jwt.{m.group(1)}(...)`",
+                    "Commits symmetric signing secrets to source control and enables offline brute-force or token forgery.",
+                    "Verify with `jose.createRemoteJWKSet` (`RS256`/`ES256`) or load a >=32-byte secret from a secret manager.",
+                )
+
+        # 5. Hardcoded symmetric secret in `new TextEncoder().encode("hardcoded-secret")`
+        te_re = re.compile(r"\bnew\s+TextEncoder\s*\(\s*\)\s*\.encode\s*\(\s*(?:['\"]([^'\"]+)['\"]|`([^`$]+)`)\s*\)", re.S)
+        for m in te_re.finditer(clean):
+            secret_lit = m.group(1) if m.group(1) is not None else (m.group(2) or "")
+            if _is_plausible_secret_literal(secret_lit):
+                line = _line_of_offset(clean, m.start())
+                self.add(
+                    "AUTH-JWT-002",
+                    "CRITICAL",
+                    f"{filepath}:{line}",
+                    "Hardcoded secret encoded via `new TextEncoder().encode(...)`",
+                    "Embeds static `jose`/WebCrypto signing key material directly in source code.",
+                    "Use asymmetric JWKS (`createRemoteJWKSet`) or load the key from KMS / environment configuration.",
+                )
+
+    def _check_go(self, filepath: Path, text: str, is_test: bool) -> None:
+        if is_test:
+            return
+        clean = _strip_c_style_comments_preserve_lines(text)
+
+        # 1. jwt.ParseUnverified(...) / parser.ParseUnverified(...) / jwt.NewParser().ParseUnverified(...)
+        for m in re.finditer(r"\.ParseUnverified\s*\(", clean):
+            line = _line_of_offset(clean, m.start())
+            self.add(
+                "AUTH-JWT-001",
+                "CRITICAL",
+                f"{filepath}:{line}",
+                "Go `ParseUnverified(...)` parses JWT claims without verifying the cryptographic signature",
+                "Trusting `ParseUnverified` allows attackers to submit arbitrary forged JWT claims.",
+                "Use `jwt.ParseWithClaims` with a pinned JWKS keyfunc and `jwt.WithValidMethods([]string{\"RS256\", \"ES256\"})`.",
+            )
+
+        # 2. jwt.SigningMethodNone / jwt.UnsafeAllowNoneSignatureType / WithValidMethods containing "none"
+        for m in re.finditer(r"\bjwt\.(?:SigningMethodNone|UnsafeAllowNoneSignatureType)\b", clean):
+            line = _line_of_offset(clean, m.start())
+            self.add(
+                "AUTH-JWT-001",
+                "CRITICAL",
+                f"{filepath}:{line}",
+                "Go JWT code enables `jwt.SigningMethodNone` / `jwt.UnsafeAllowNoneSignatureType` (`alg: none` bypass)",
+                "Accepting `none` allows completely unsigned tokens to pass verification.",
+                "Remove `SigningMethodNone` and restrict algorithms via `jwt.WithValidMethods([]string{\"RS256\", \"ES256\"})`.",
+            )
+
+        for m in re.finditer(r"\bWithValidMethods\s*\(\s*\[\]string\s*\{([^}]*)\}", clean, re.S):
+            if re.search(r"['\"]none['\"]", m.group(1), re.I):
+                line = _line_of_offset(clean, m.start())
+                self.add(
+                    "AUTH-JWT-001",
+                    "CRITICAL",
+                    f"{filepath}:{line}",
+                    "`jwt.WithValidMethods(...)` explicitly includes `\"none\"`",
+                    "Allowing `none` in `WithValidMethods` permits unsigned token forgery.",
+                    "Pass only asymmetric algorithms such as `jwt.WithValidMethods([]string{\"RS256\", \"ES256\"})`.",
+                )
+
+        # 3. jwt.Parse / jwt.ParseWithClaims missing jwt.WithValidMethods(...)
+        file_has_parser_valid_methods = bool(re.search(r"\bWithValidMethods\s*\(", clean))
+        for m in re.finditer(r"\bjwt\.(Parse|ParseWithClaims)\s*\(", clean):
+            if not file_has_parser_valid_methods:
+                line = _line_of_offset(clean, m.start())
+                self.add(
+                    "AUTH-JWT-001",
+                    "CRITICAL",
+                    f"{filepath}:{line}",
+                    f"Go `jwt.{m.group(1)}(...)` called without `jwt.WithValidMethods([]string{{\"RS256\", ...}})`",
+                    "Omitting `jwt.WithValidMethods` leaves the parser exposed to unexpected signing algorithms and `RS256` -> `HS256` algorithm confusion.",
+                    "Pass `jwt.WithValidMethods([]string{\"RS256\", \"ES256\"}), jwt.WithIssuer(iss), jwt.WithAudience(aud)`.",
+                )
+
+        # 4. Hardcoded []byte("secret") HMAC keys in Go JWT/HMAC calls & secret assignments
+        go_byte_patterns = [
+            re.compile(r"\.SignedString\s*\(\s*\[\]byte\s*\(\s*(?:\"([^\"]+)\"|`([^`]+)`)"),
+            re.compile(r"\breturn\s+\[\]byte\s*\(\s*(?:\"([^\"]+)\"|`([^`]+)`)[^,\n]*,\s*nil\b"),
+            re.compile(r"\bhmac\.New\s*\([^,]+,\s*\[\]byte\s*\(\s*(?:\"([^\"]+)\"|`([^`]+)`)"),
+        ]
+        for pat in go_byte_patterns:
+            for m in pat.finditer(clean):
+                lit = m.group(1) if m.group(1) is not None else (m.group(2) or "")
+                if lit.strip():
+                    line = _line_of_offset(clean, m.start())
+                    self.add(
+                        "AUTH-JWT-002",
+                        "CRITICAL",
+                        f"{filepath}:{line}",
+                        "Hardcoded `[]byte(\"...\")` HMAC key used in Go JWT/HMAC operation",
+                        "Commits symmetric signing keys to source control and enables offline token forgery.",
+                        "Verify JWTs with asymmetric JWKS keys (`RS256`/`ES256`) or load >=32-byte keys from KMS/secret storage.",
+                    )
+
+        for m in re.finditer(r"\b([A-Za-z_][A-Za-z0-9_]*)\s*(?::=|=)\s*\[\]byte\s*\(\s*(?:\"([^\"]+)\"|`([^`]+)`)\s*\)", clean):
+            var_norm = _normalize_var_name(m.group(1))
+            lit = m.group(2) if m.group(2) is not None else (m.group(3) or "")
+            is_jwt_ctx = "jwt" in clean or "hmac" in clean
+            if (var_norm in SECRET_ASSIGNMENT_NAMES or (is_jwt_ctx and var_norm in {"secret", "key"})) and _is_plausible_secret_literal(lit):
+                line = _line_of_offset(clean, m.start())
+                self.add(
+                    "AUTH-JWT-002",
+                    "CRITICAL",
+                    f"{filepath}:{line}",
+                    f"Hardcoded `[]byte(\"...\")` secret assigned to `{m.group(1)}`",
+                    "Embeds static HMAC signing material directly in Go source code.",
+                    "Load secret bytes from a secret manager or migrate to asymmetric JWKS verification.",
+                )
+
+    def _check_polyglot_auth(self, filepath: Path, text: str, is_test: bool) -> None:
+        ext = filepath.suffix.lower()
+        is_py = ext == ".py"
         for idx, raw in enumerate(text.splitlines(), start=1):
             clean = raw.split("#", 1)[0] if is_py else re.sub(r"(?<!:)//.*", "", raw)
-            if re.search(r"\bValidate(?:Audience|Issuer|Lifetime|IssuerSigningKey)\s*=\s*false\b", clean):
-                self.add(
-                    "AUTH-JWT-001",
-                    "CRITICAL",
-                    f"{filepath}:{idx}",
-                    ".NET `TokenValidationParameters` disables `ValidateAudience`, `ValidateIssuer`, `ValidateLifetime`, or `ValidateIssuerSigningKey`",
-                    "Accepts forged, expired, or cross-audience tokens.",
-                    "Keep all four validation flags set to `true`.",
-                )
-            if re.search(r"\bjwt\.decode\s*\(", clean) and filepath.suffix.lower() in {".ts", ".tsx", ".js", ".jsx"}:
-                self.add(
-                    "AUTH-JWT-001",
-                    "CRITICAL",
-                    f"{filepath}:{idx}",
-                    "JavaScript `jwt.decode(...)` used instead of `jwt.verify(...)` / `jose.jwtVerify(...)`",
-                    "`jwt.decode` base64-parses the payload WITHOUT verifying the cryptographic signature!",
-                    "Replace `jwt.decode` with `jose.jwtVerify(token, JWKS, { issuer, audience })`.",
-                )
-            if re.search(r"\balgorithms?\s*:\s*\[?\s*['\"]none['\"]", clean, re.I) and not is_py:
-                self.add(
-                    "AUTH-JWT-001",
-                    "CRITICAL",
-                    f"{filepath}:{idx}",
-                    "JWT configuration explicitly allows the unauthenticated `\"none\"` algorithm (`alg: none` signature bypass)",
-                    "Accepting `alg: none` treats unsigned JWTs as valid and lets attackers forge arbitrary identity claims.",
-                    "Restrict `algorithms` exclusively to asymmetric signing algorithms (`['RS256', 'ES256']`).",
-                )
-            if re.search(r"(?:response_type\s*=\s*['\"]?token\b|grant_type\s*=\s*['\"]?password\b|code_challenge_method\s*=\s*['\"]?plain\b)", clean, re.I):
+
+            if not is_test:
+                if re.search(r"\bValidate(?:Audience|Issuer|Lifetime|IssuerSigningKey)\s*=\s*false\b", clean):
+                    self.add(
+                        "AUTH-JWT-001",
+                        "CRITICAL",
+                        f"{filepath}:{idx}",
+                        ".NET `TokenValidationParameters` disables `ValidateAudience`, `ValidateIssuer`, `ValidateLifetime`, or `ValidateIssuerSigningKey`",
+                        "Accepts forged, expired, or cross-audience tokens.",
+                        "Keep all four validation flags set to `true`.",
+                    )
+                if re.search(r"\balgorithms?\s*:\s*\[[^\]]*['\"]none['\"]|\balgorithms?\s*:\s*['\"]none['\"]", clean, re.I) and not is_py:
+                    self.add(
+                        "AUTH-JWT-001",
+                        "CRITICAL",
+                        f"{filepath}:{idx}",
+                        "JWT configuration explicitly allows the unauthenticated `\"none\"` algorithm (`alg: none` signature bypass)",
+                        "Accepting `alg: none` treats unsigned JWTs as valid and lets attackers forge arbitrary identity claims.",
+                        "Restrict `algorithms` exclusively to asymmetric signing algorithms (`['RS256', 'ES256']`).",
+                    )
+                if not is_py:
+                    assign_m = re.search(
+                        r"\b([A-Za-z_][A-Za-z0-9_]*)\s*(?::=|=)\s*(?:['\"]([^'\"]+)['\"]|`([^`$]+)`)",
+                        clean,
+                    )
+                    if assign_m:
+                        var_name = assign_m.group(1)
+                        lit = assign_m.group(2) if assign_m.group(2) is not None else (assign_m.group(3) or "")
+                        if _normalize_var_name(var_name) in SECRET_ASSIGNMENT_NAMES and _is_plausible_secret_literal(lit):
+                            self.add(
+                                "AUTH-JWT-002",
+                                "CRITICAL",
+                                f"{filepath}:{idx}",
+                                f"Hardcoded secret literal assigned to `{var_name}`",
+                                "Commits signing or client secrets to source control and enables token forgery or credential theft.",
+                                "Load secrets at runtime from KMS/secret storage or migrate to asymmetric JWKS / workload identity.",
+                            )
+
+            if re.search(r"(?:response_type\s*=\s*['\"]?token\b|grant_type\s*=\s*['\"]?password\b|code_challenge_method\s*=\s*['\"]?plain\b)", clean, re.I) and not is_test:
                 self.add(
                     "AUTH-OAUTH-001",
                     "CRITICAL",
@@ -235,7 +541,7 @@ class AuthZeroTrustValidator:
                     "Removed in OAuth 2.1 due to URL fragment token leakage, credential exposure, and PKCE downgrade.",
                     "Use Authorization Code + PKCE with `code_challenge_method=S256`.",
                 )
-            if re.search(r"\b(?:localStorage|sessionStorage)\.setItem\s*\(\s*['\"](?:access_token|id_token|refresh_token|auth_token|jwt)['\"]", clean, re.I):
+            if re.search(r"\b(?:localStorage|sessionStorage)\.setItem\s*\(\s*['\"](?:access_token|id_token|refresh_token|auth_token|jwt)['\"]", clean, re.I) and not is_test:
                 self.add(
                     "AUTH-STORAGE-001",
                     "WARNING",
@@ -249,7 +555,6 @@ class AuthZeroTrustValidator:
         if filepath.name.lower().endswith("_test.rego"):
             return
         uncommented = "\n".join(line.split("#", 1)[0] for line in text.splitlines())
-        # Skip violation-set (`deny contains msg`) or pure library helper modules that define no boolean allow/permit rule
         defines_allow_rule = bool(re.search(r"^\s*(?:allow|authorized|permit|grant)\b", uncommented, re.M))
         if not defines_allow_rule:
             return
@@ -301,7 +606,6 @@ class AuthZeroTrustValidator:
 
             for bracket_group in re.findall(r"\[([^\]]+)\]", line):
                 for raw_ref in bracket_group.split(","):
-                    # Support OpenFGA schema 1.1 conditional relationships (`user with non_expired_grant`), wildcards (`user:*`), and usersets (`group#member`)
                     base_ref = re.split(r"\s+with\s+", raw_ref.strip(), maxsplit=1)[0]
                     ref_type = base_ref.split("#")[0].split(":")[0].strip()
                     if ref_type and ref_type not in declared_types:
@@ -316,13 +620,30 @@ class AuthZeroTrustValidator:
 
 
 def run_self_test() -> int:
-    import tempfile
-
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         good_py = root / "good_jwt.py"
         good_py.write_text(
-            'import jwt\ndef sign(key):\n    return jwt.encode({"sub": "u1", "tier": "none"}, key, algorithm="RS256")\n',
+            "import jwt\n"
+            "password_policy_days = 90\n"
+            "token_timeout_seconds = 300\n"
+            'secret_rotation_interval = "30d"\n'
+            "def sign(key):\n"
+            '    return jwt.encode({"sub": "u1", "tier": "none"}, key, algorithm="RS256")\n',
+            encoding="utf-8",
+        )
+        test_fixture_py = root / "tests" / "test_jwt_fixtures.py"
+        test_fixture_py.parent.mkdir(parents=True, exist_ok=True)
+        test_fixture_py.write_text(
+            'import jwt\njwt_secret = "fake-unit-test-secret"\ntok = jwt.encode({"sub": "u1"}, "fake", algorithm="none")\n',
+            encoding="utf-8",
+        )
+        good_go = root / "verify.go"
+        good_go.write_text(
+            'package auth\nimport "github.com/golang-jwt/jwt/v5"\n'
+            "func Verify(raw string, kf jwt.Keyfunc) (*jwt.Token, error) {\n"
+            '    return jwt.Parse(raw, kf, jwt.WithValidMethods([]string{"RS256", "ES256"}))\n'
+            "}\n",
             encoding="utf-8",
         )
         good_rego = root / "good.rego"
@@ -347,7 +668,9 @@ condition non_expired(now: timestamp, exp: timestamp) {
             encoding="utf-8",
         )
         v_good = AuthZeroTrustValidator()
-        assert v_good.validate_paths([good_py, good_rego, test_rego, good_fga]) and v_good.findings == [], f"Unexpected: {v_good.findings}"
+        assert v_good.validate_paths([good_py, test_fixture_py, good_go, good_rego, test_rego, good_fga]) and v_good.findings == [], (
+            f"Unexpected: {v_good.findings}"
+        )
 
         bad_py = root / "bad_auth.py"
         bad_py.write_text(
@@ -362,7 +685,20 @@ def route_handler(tok: str):
         )
         bad_ts = root / "login.ts"
         bad_ts.write_text(
-            'const claims = jwt.decode(token);\nlocalStorage.setItem("refresh_token", token);\n',
+            'const claims = jwt.decode(token);\n'
+            'const s = jwt.sign({ sub: "1" }, "hardcoded-secret");\n'
+            'const k = new TextEncoder().encode("hardcoded-jose-secret");\n'
+            'jwt.verify(token, pubKey, { ignoreExpiration: true, algorithms: ["none"] });\n'
+            'localStorage.setItem("refresh_token", token);\n',
+            encoding="utf-8",
+        )
+        bad_go = root / "insecure.go"
+        bad_go.write_text(
+            'package auth\nimport "github.com/golang-jwt/jwt/v5"\n'
+            "func Bad(raw string) {\n"
+            "    _, _, _ = new(jwt.Parser).ParseUnverified(raw, jwt.MapClaims{})\n"
+            '    _, _ = jwt.Parse(raw, func(t *jwt.Token) (any, error) { return []byte("secret"), nil })\n'
+            "}\n",
             encoding="utf-8",
         )
         bad_rego = root / "open.rego"
@@ -371,7 +707,7 @@ def route_handler(tok: str):
         bad_fga.write_text("model\n  schema 1.1\ntype doc\n  relations\n    define viewer: [ghost_user]\n", encoding="utf-8")
 
         v_bad = AuthZeroTrustValidator()
-        assert not v_bad.validate_paths([bad_py, bad_ts, bad_rego, bad_fga])
+        assert not v_bad.validate_paths([bad_py, bad_ts, bad_go, bad_rego, bad_fga])
         codes = {f.code for f in v_bad.findings}
         for expected in (
             "AUTH-JWT-001",
@@ -384,7 +720,7 @@ def route_handler(tok: str):
         ):
             assert expected in codes, f"Missing {expected} in {codes}"
 
-    print("PASS  validate_auth.py self-test (JWT AST, OAuth 2.1, Entra OBO, Rego v1, Cedar & OpenFGA conditional types verified)")
+    print("PASS  validate_auth.py self-test (Python/JS/Go/.NET JWT, test-fixture & metadata FP immunity, OAuth 2.1, Entra OBO, Rego/Cedar/OpenFGA verified)")
     return 0
 
 

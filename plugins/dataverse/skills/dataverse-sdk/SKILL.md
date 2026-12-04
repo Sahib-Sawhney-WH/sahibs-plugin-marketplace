@@ -3,21 +3,21 @@ name: dataverse-sdk
 description: "Guides Microsoft Dataverse SDK development in Python (PowerPlatform-Dataverse-Client v1.x sync/async namespaces & DataFrames) and .NET (ServiceClient, AzAuth Managed Identity & pac modelbuilder), including Service Protection 429 retry and x-ms-dop-hint concurrency."
 ---
 
-# Microsoft Dataverse Official SDKs (Python v1.x & .NET `ServiceClient`)
+# Microsoft Dataverse Official SDKs (Python v1.2+ & .NET `ServiceClient`)
 
-Production guide for Microsoft's official Python (`PowerPlatform-Dataverse-Client >= 1.0.0`) and .NET (`Microsoft.PowerPlatform.Dataverse.Client >= 1.2.x`) SDKs.
+Production guide for Microsoft's official Python (`PowerPlatform-Dataverse-Client >= 1.2.0` GA `1.x` line) and .NET (`Microsoft.PowerPlatform.Dataverse.Client >= 1.2.x`) SDKs.
 
-## 1. Python SDK (`PowerPlatform-Dataverse-Client >= 1.0.0` GA)
+## 1. Python SDK (`PowerPlatform-Dataverse-Client >= 1.2.0` GA)
 
-> **Version Check First**: In `v1.0.0` GA, Microsoft replaced the flat `0.x` beta methods (`client.get`, `client.create`, `client.list_tables`, `client.query_sql`) with **explicit namespaces** (`client.records`, `client.query`, `client.tables`, `client.files`, `client.batch`, `client.dataframe`) and added native **`AsyncDataverseClient`**. If maintaining an existing repo, check `pyproject.toml` / `requirements.txt` first (`dataverse-migrate --dry-run` upgrades `0.x` code).
+> **Version Check First**: In the GA `1.x` line (`v1.0.0` - `v1.2.0+`), Microsoft replaced the flat `0.x` beta methods (`client.get`, `client.create`, `client.list_tables`, `client.query_sql`) with **explicit namespaces** (`client.records`, `client.query`, `client.tables`, `client.files`, `client.batch`, `client.dataframe`) and added native **`AsyncDataverseClient`**. If maintaining an existing repo, check `pyproject.toml` / `requirements.txt` first (`dataverse-migrate --dry-run` upgrades `0.x` code).
 
 ### Install
 ```bash
-# Sync client
-pip install "PowerPlatform-Dataverse-Client>=1.0.0" "azure-identity>=1.19.0"
+# Sync client (GA 1.x line, v1.2.0+)
+pip install "PowerPlatform-Dataverse-Client>=1.2.0,<2.0.0" "azure-identity>=1.19.0"
 
 # Async client (for FastAPI, MCP servers, async workers)
-pip install "PowerPlatform-Dataverse-Client[async]>=1.0.0" "azure-identity>=1.19.0" aiohttp
+pip install "PowerPlatform-Dataverse-Client[async]>=1.2.0,<2.0.0" "azure-identity>=1.19.0" aiohttp
 ```
 
 ### Sync & Async Quick Start (Keyless `DefaultAzureCredential`)
@@ -108,6 +108,7 @@ pac modelbuilder build --outdirectory ./Models --namespace Contoso.Dataverse.Mod
 
 ## References
 - [references/auth-patterns.md](./references/auth-patterns.md) - Keyless Managed Identity, Application Users, Client Certificates, `CallerObjectId` impersonation
-- [references/crud-examples.md](./references/crud-examples.md) - v1.x CRUD, `@odata.bind` lookups, Alternate Key `Upsert`, `CreateMultiple`, `$batch` transactions
+- [references/crud-examples.md](./references/crud-examples.md) - v1.2+ CRUD, `@odata.bind` lookups, Alternate Key `Upsert`, `CreateMultiple`, `$batch` transactions
 - [references/error-handling.md](./references/error-handling.md) - `HttpError`, `429 Retry-After` backoff, `x-ms-dop-hint`, and Service Protection limits
+- [references/sdk-v0-to-v1-migration-and-troubleshooting.md](./references/sdk-v0-to-v1-migration-and-troubleshooting.md) - Retired `0.x` -> `1.2+` replacement matrix, Forbidden APIs table, and `429` / `0x80040265` / `PrincipalObjectAccess` / 2-minute plug-in timeout runbooks
 - [../dataverse-shared/versions-and-limits.md](../dataverse-shared/versions-and-limits.md) & [../dataverse-shared/error-codes.md](../dataverse-shared/error-codes.md)

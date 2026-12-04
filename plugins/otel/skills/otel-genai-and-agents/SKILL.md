@@ -9,6 +9,7 @@ Gain full visibility into agent reasoning loops, tool latency, token burn, model
 
 ## Reference
 - **Complete `gen_ai.*` attribute & histogram specification**: [semconv-v1-29-and-genai.md](../otel-shared/references/semconv-v1-29-and-genai.md)
+- **SemConv stability matrix & retired `gen_ai.system` migration**: [semconv-version-matrix-and-forbidden-attributes.md](../otel-shared/references/semconv-version-matrix-and-forbidden-attributes.md)
 
 ---
 

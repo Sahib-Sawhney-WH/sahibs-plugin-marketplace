@@ -1,6 +1,9 @@
 #!/usr/bin/env node
 /**
- * Real-Time MCP Forge PostToolUse Guardrail (`hooks/post-edit-guardrail.mjs`)
+ * Real-Time MCP Forge PostToolUse Guardrail (`hooks/post-edit-guardrail.mjs` v1.1.0)
+ * Delegates to `validate_mcp_server.py --json` for zero-false-positive AST & protocol checks,
+ * covering MCP-PROTO-001/002, MCP-SEC-001..003, MCP-SDK-001 (retired mcp.server.fastmcp),
+ * MCP-TOOL-001/002, MCP-CTX-001, and MCP-CFG-001.
  */
 
 import { spawnSync } from 'node:child_process';
@@ -48,12 +51,19 @@ const shouldScan =
   base === 'claude_desktop_config.json' ||
   base === 'server.json' ||
   content.includes('FastMCP') ||
+  content.includes('fastmcp') ||
   content.includes('MCPServer') ||
   content.includes('mcp.server') ||
   content.includes('@modelcontextprotocol/') ||
   content.includes('McpServer') ||
+  content.includes('McpServerTool') ||
+  content.includes('ModelContextProtocol') ||
   content.includes('NewMCPServer') ||
+  content.includes('mcp.NewServer') ||
+  content.includes('StdioServerTransport') ||
+  content.includes('StreamableHTTPServerTransport') ||
   content.includes('WithStdioServerTransport') ||
+  content.includes('ServeStdio') ||
   content.includes('mcpServers');
 
 if (!shouldScan) process.exit(0);
@@ -78,7 +88,7 @@ for (const pyCmd of pyCandidates) {
 const findings = (report?.findings || []).filter((f) => f.severity === 'CRITICAL' || f.severity === 'WARNING');
 if (findings.length === 0) process.exit(0);
 
-const summaryLines = findings.slice(0, 6).map(
+const summaryLines = findings.slice(0, 8).map(
   (f) => `- [${f.code}] (${f.severity}) ${f.location}: ${f.message} -> Fix: ${f.fix}`,
 );
 const msg = `MCP Forge Guardrail detected ${findings.length} issue(s) in ${basename(filePath)}:\n${summaryLines.join('\n')}`;

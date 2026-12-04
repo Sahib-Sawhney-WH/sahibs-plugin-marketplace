@@ -1,7 +1,7 @@
 {
   "name": "dapr",
   "displayName": "Dapr & Dapr Agents Master Plugin (Open Source)",
-  "version": "3.4.1",
+  "version": "3.4.2",
   "description": "Master 100% open-source CNCF Dapr (v1.19+) and Dapr Agents (v1.x) plugin for Python, .NET, TypeScript, Go, and Java. Includes 11 skills, 20 commands, 11 subagents, multi-cloud solution planner, 1.19 upgrade readiness scanner, live PostToolUse YAML/AST guardrails, ClaudeAgentExecutor, multi-app workflows, BinaryStore/Vector/RAG, Testcontainers, MCP, SVG/PNG diagrams, and deployments across Local, Kubernetes, Azure Container Apps/AKS, AWS EKS/ECS, and GCP GKE/Cloud Run.",
   "author": {
     "name": "Sahib Sawhney",

@@ -1,4 +1,4 @@
-# Contributing to the OpenTelemetry & Structured Logging Plugin (`v1.0.1`)
+# Contributing to the OpenTelemetry & Structured Logging Plugin (`v1.1.0`)
 
 ## Required Pre-PR Checks
 

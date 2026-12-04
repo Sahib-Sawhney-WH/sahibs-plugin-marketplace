@@ -5,7 +5,7 @@ argument-hint: "<draft_prompt_or_goal>"
 
 # `/apex:sharpen` - Deepen a Task Prompt
 
-Upgrade the user's draft prompt so the task goes deeper rather than broader (`skills/apex-spec-and-plan/SKILL.md` Part 3):
+Upgrade the user's draft prompt so the task goes deeper rather than broader (`${CLAUDE_PLUGIN_ROOT}/skills/apex-spec-and-plan/SKILL.md` Part 3):
 
 1. State what a top specialist in this domain would verify here that the draft prompt leaves out.
 2. Name the rawest primary artifact to inspect (live wire payload, schema, profile capture, git history, benchmark) instead of pre-digested summaries.

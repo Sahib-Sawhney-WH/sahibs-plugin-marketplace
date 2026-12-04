@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """
-OpenTelemetry Collector, Operator CRD & PrometheusRule Config Validator (v1.0.1)
+OpenTelemetry Collector, Operator CRD & PrometheusRule Config Validator (v1.1.0)
 Validates:
-  - OCOL-001: Undeclared receiver/processor/exporter referenced in `service.pipelines.*` or removed `logging` exporter (`otelcol >= 0.111.0`)
+  - OCOL-001: Undeclared receiver/processor/exporter/extension in `service.*`, removed `logging` exporter (`otelcol >= 0.111.0`), or invalid `azuremonitor` `aad_auth` / unwired `auth.authenticator`
   - OCOL-002: Missing `memory_limiter` or `memory_limiter` not placed FIRST in pipeline processors
   - OCOL-003: Missing `batch` processor (on non-connector/non-debug pipelines) or `batch` placed BEFORE `tail_sampling`
-  - OCOL-004: Inline plaintext API key/token in Collector `exporters.*.headers` instead of `${env:VAR}` / `${file:...}`
+  - OCOL-004: Inline plaintext API key/token/connection string in Collector `exporters.*` instead of `${env:VAR}` / `${file:...}`
   - OCOL-005: Orphaned receiver/processor/exporter or half-wired `connector` not connected on both exporter and receiver sides
   - OCOL-006: Remote OTLP/HTTP exporter missing `retry_on_failure` or `sending_queue`
   - OSRE-001: `PrometheusRule` alert missing `for:`, `labels.severity`, or `annotations.summary`
@@ -108,6 +108,21 @@ class OTelConfigValidator:
         processors = cfg.get("processors") if isinstance(cfg.get("processors"), dict) else {}
         exporters = cfg.get("exporters") if isinstance(cfg.get("exporters"), dict) else {}
         connectors = cfg.get("connectors") if isinstance(cfg.get("connectors"), dict) else {}
+        extensions = cfg.get("extensions") if isinstance(cfg.get("extensions"), dict) else {}
+        svc_extensions = [
+            x for x in ((cfg.get("service") or {}).get("extensions") or []) if isinstance(x, str)
+        ]
+
+        for ext_name in svc_extensions:
+            if ext_name not in extensions:
+                self.add(
+                    "OCOL-001",
+                    "CRITICAL",
+                    f"{loc}:service.extensions",
+                    f"`service.extensions` references undeclared extension `{ext_name}`",
+                    "Collector refuses to start when an enabled service extension is missing from top-level `extensions:`.",
+                    f"Declare `{ext_name}:` under top-level `extensions:`.",
+                )
 
         connector_names = set(connectors.keys())
         valid_recv = set(receivers.keys()) | connector_names
@@ -168,7 +183,8 @@ class OTelConfigValidator:
                 e in connector_names or e in {"debug", "nop"} or e.startswith(("debug/", "nop/"))
                 for e in p_exp
             )
-            if not batch_indices and not only_connector_or_debug_exporters:
+            is_profiles_pipeline = str(pname) == "profiles" or str(pname).startswith("profiles/")
+            if not batch_indices and not only_connector_or_debug_exporters and not is_profiles_pipeline:
                 self.add("OCOL-003", "WARNING", ploc, f"Pipeline `{pname}` omits `batch` processor", "Unbatched per-span/log network RPCs degrade throughput and overwhelm backends.", "Append `batch` as the final processor in the pipeline.")
             elif batch_indices and tail_indices and batch_indices[0] < tail_indices[-1]:
                 self.add("OCOL-003", "WARNING", ploc, f"Pipeline `{pname}` runs `batch` before `tail_sampling`", "Batching before `tail_sampling` splits trace spans across batches and corrupts trace-level sampling.", "Place `tail_sampling` BEFORE `batch`.")
@@ -180,6 +196,50 @@ class OTelConfigValidator:
             if not isinstance(edef, dict):
                 continue
             eloc = f"{loc}:exporters.{ename}"
+            ename_str = str(ename)
+            if ename_str == "azuremonitor" or ename_str.startswith("azuremonitor/"):
+                if "aad_auth" in edef:
+                    self.add(
+                        "OCOL-001",
+                        "CRITICAL",
+                        f"{eloc}.aad_auth",
+                        f"Invalid `aad_auth` key on `{ename}`; `azuremonitorexporter` requires `auth.authenticator: azureauth`",
+                        "The Collector `azuremonitor` exporter does not accept an inline `aad_auth` block and fails validation.",
+                        "Declare `azureauth:` under `extensions:`, set `auth: { authenticator: azureauth }` on `azuremonitor`, and add `azureauth` to `service.extensions`.",
+                    )
+                conn_str = str(edef.get("connection_string", "")).strip()
+                if conn_str and "instrumentationkey=" in conn_str.lower() and not CONFMAP_SECRET_RE.search(conn_str):
+                    self.add(
+                        "OCOL-004",
+                        "CRITICAL",
+                        f"{eloc}.connection_string",
+                        f"Plaintext Application Insights connection string in `{ename}`",
+                        "Hardcoded instrumentation keys/connection strings in ConfigMaps expose telemetry ingestion to tampering.",
+                        "Use `${env:APPLICATIONINSIGHTS_CONNECTION_STRING}`.",
+                    )
+
+            auth_cfg = edef.get("auth")
+            if isinstance(auth_cfg, dict) and auth_cfg.get("authenticator"):
+                auth_ext = str(auth_cfg["authenticator"]).strip()
+                if auth_ext not in extensions:
+                    self.add(
+                        "OCOL-001",
+                        "CRITICAL",
+                        f"{eloc}.auth.authenticator",
+                        f"Exporter `{ename}` references undeclared authenticator extension `{auth_ext}`",
+                        "Collector fails startup when `auth.authenticator` points to an undeclared extension.",
+                        f"Declare `{auth_ext}:` under top-level `extensions:` and enable it in `service.extensions: [{auth_ext}]`.",
+                    )
+                elif auth_ext not in svc_extensions:
+                    self.add(
+                        "OCOL-001",
+                        "CRITICAL",
+                        f"{eloc}.auth.authenticator",
+                        f"Authenticator extension `{auth_ext}` used by `{ename}` is missing from `service.extensions`",
+                        "Collector extensions are inert and fail authenticator lookup unless enabled in `service.extensions`.",
+                        f"Add `{auth_ext}` to `service.extensions: [{auth_ext}]`.",
+                    )
+
             headers = edef.get("headers")
             if isinstance(headers, dict):
                 for hk, hv in headers.items():
@@ -328,6 +388,61 @@ service:
         )
         v_good = OTelConfigValidator()
         assert v_good.validate_paths([good_cfg]) and v_good.findings == [], f"Unexpected findings: {v_good.findings}"
+
+        azure_good = root / "azure-collector.yaml"
+        azure_good.write_text(
+            """
+extensions:
+  azureauth:
+    workload_identity: {}
+receivers:
+  otlp: {}
+processors:
+  memory_limiter: {}
+  batch: {}
+exporters:
+  azuremonitor:
+    connection_string: ${env:APPLICATIONINSIGHTS_CONNECTION_STRING}
+    auth:
+      authenticator: azureauth
+service:
+  extensions: [azureauth]
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [azuremonitor]
+""",
+            encoding="utf-8",
+        )
+        v_az_good = OTelConfigValidator()
+        assert v_az_good.validate_paths([azure_good]) and v_az_good.findings == [], f"Unexpected azure findings: {v_az_good.findings}"
+
+        azure_bad = root / "azure-bad.yaml"
+        azure_bad.write_text(
+            """
+receivers:
+  otlp: {}
+processors:
+  memory_limiter: {}
+  batch: {}
+exporters:
+  azuremonitor:
+    connection_string: ${env:APPLICATIONINSIGHTS_CONNECTION_STRING}
+    aad_auth:
+      type: workload_identity
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [azuremonitor]
+""",
+            encoding="utf-8",
+        )
+        v_az_bad = OTelConfigValidator()
+        assert not v_az_bad.validate_paths([azure_bad])
+        assert any(f.code == "OCOL-001" and "aad_auth" in f.message for f in v_az_bad.findings)
 
         bad_cfg = root / "bad-collector-and-rules.yaml"
         bad_cfg.write_text(

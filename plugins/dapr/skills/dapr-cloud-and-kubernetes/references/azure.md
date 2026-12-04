@@ -14,7 +14,7 @@ ACA manages `daprd` injection, mTLS, upgrades, and KEDA scaling for you - no `he
    - Uses `secrets` array on the component + `secretRef: <name>` string in `metadata` (not `secretKeyRef: {name, key}`).
    - Even better: skip `secrets` completely by using **Managed Identity** (`azureClientId` for User-Assigned MI, or zero credential fields for System-Assigned MI!).
 2. **`scopes:` Match Dapr `appId`**: `scopes` must list each Container App's `configuration.dapr.appId` (which may differ from the Container App's Azure resource name). Deploy or declare the identity before binding RBAC.
-3. **Runtime Feature Tier**: ACA manages the Dapr runtime version; verify availability in your ACA region before relying on brand-new alpha CRDs like `MCPServer` or `WorkflowAccessPolicy` (use AKS when you need bleeding-edge Dapr 1.19 control-plane CRDs or custom `Configuration` resources).
+3. **Runtime Feature Tier**: ACA manages the Dapr runtime version; verify availability in your ACA region before relying on newer Dapr `1.18+` CRDs like `MCPServer` or `WorkflowAccessPolicy` (use AKS when you need Dapr `1.18+` CRDs, Dapr `1.19+` `BinaryStore`/`Vector`/`Search` components, or custom `Configuration` resources).
 
 ### Production Bicep Template (ACA + User-Assigned Managed Identity + Service Bus + Cosmos DB)
 
@@ -133,7 +133,7 @@ az containerapp dapr enable \
 
 ## Option 2: Azure Kubernetes Service (AKS) - Official Dapr Extension + Workload Identity
 
-Use AKS when you want full open-source Dapr 1.19+ control over `Configuration`, `Resiliency`, `Subscription` v2alpha1, `MCPServer`, `WorkflowAccessPolicy`, `dapr-agents` multi-agent child workflows, and HA `dapr-scheduler`:
+Use AKS when you want full open-source Dapr 1.19+ control over `Configuration`, `Resiliency`, `Subscription` v2alpha1, Dapr 1.18+ `MCPServer` and `WorkflowAccessPolicy` CRDs, Dapr 1.19+ `BinaryStore`/`Vector`/`Search` components, `dapr-agents` multi-agent child workflows, and HA `dapr-scheduler`:
 
 ### 1. Install Official AKS Dapr Cluster Extension (with HA) - Or Upstream Helm Chart
 ```bash

@@ -86,3 +86,4 @@ with DataverseClient(os.environ["DATAVERSE_URL"], DefaultAzureCredential()) as c
 
 ## References
 - [references/fastapi-and-etl-patterns.md](./references/fastapi-and-etl-patterns.md) - Idempotent Alternate Key Upsert pipelines, Dapr Workflow + Dataverse activity patterns, and pytest mocking
+- [../dataverse-sdk/references/sdk-v0-to-v1-migration-and-troubleshooting.md](../dataverse-sdk/references/sdk-v0-to-v1-migration-and-troubleshooting.md) - `PowerPlatform-Dataverse-Client` `v0.x -> v1.2+` migration matrix, Forbidden APIs, and `429` throttling runbooks

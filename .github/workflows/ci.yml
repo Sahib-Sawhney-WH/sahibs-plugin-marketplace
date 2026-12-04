@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   validate:
-    name: Validate 9-Plugin Marketplace v2.11 (${{ matrix.os }})
+    name: Validate 9-Plugin Marketplace v2.12 (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -47,20 +47,22 @@ jobs:
           node plugins/auth-zerotrust/scripts/validate-plugin.mjs
           node plugins/graphql-bridge/scripts/validate-plugin.mjs
 
-      - name: Run Apex CLI validator, decision logger & model-router self-tests
+      - name: Run Apex CLI validator, task brief, decision logger & model-router self-tests
         run: |
           python plugins/apex/scripts/configure_models.py --self-test
+          python plugins/apex/skills/apex-execute-and-tdd/scripts/task_brief.py --self-test
           python plugins/apex/skills/apex-execute-and-tdd/scripts/log_decision.py --self-test
           python plugins/apex/skills/apex-lean-and-unslop/scripts/lean_diff_check.py --self-test
           python plugins/apex/skills/apex-verify-and-prove/scripts/verify_evidence.py --self-test
           python plugins/apex/skills/apex-spec-and-plan/scripts/validate_plan.py --self-test
 
-      - name: Run Dapr YAML, AST code, Solution Planner & 1.19 Upgrade validator self-tests
+      - name: Run Dapr YAML, AST code, Solution Planner, Dependency & 1.19 Upgrade validator self-tests
         run: |
           python plugins/dapr/skills/dapr-review-and-validate/scripts/validate_dapr.py --self-test
           python plugins/dapr/skills/dapr-review-and-validate/scripts/validate_dapr_code.py --self-test
           python plugins/dapr/skills/dapr-solution-planner/scripts/plan_dapr_solution.py --self-test
           python plugins/dapr/scripts/check_upgrade_readiness.py --self-test
+          python plugins/dapr/scripts/dependency-analyzer.py --self-test
 
       - name: Run Dataverse MCP server, launcher, code & XML validator self-tests
         run: |

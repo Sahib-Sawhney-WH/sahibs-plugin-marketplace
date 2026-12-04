@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Multi-Window, Multi-Burn-Rate SLO Alert & Collector Health Generator (v1.0.1)
+Multi-Window, Multi-Burn-Rate SLO Alert & Collector Health Generator (v1.1.0)
 Generates Kubernetes `PrometheusRule` YAML (fast 14.4x page, sustained 6x page, slow 1x ticket,
 plus OpenTelemetry Collector self-health rules) and validates cleanly with `validate_otel_config.py`.
 """

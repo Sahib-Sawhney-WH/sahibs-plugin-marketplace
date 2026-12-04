@@ -10,13 +10,24 @@
 
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const pluginRoot = process.env.CLAUDE_PLUGIN_ROOT || resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const codeValidator = join(pluginRoot, 'skills', 'dataverse-review-and-validate', 'scripts', 'validate_dataverse_code.py');
 const xmlValidator = join(pluginRoot, 'skills', 'dataverse-review-and-validate', 'scripts', 'validate_dataverse_xml.py');
-const pyCandidates = process.platform === 'win32' ? ['python', 'python3'] : ['python3', 'python'];
+const isWin = process.platform === 'win32';
+const pyCandidates = [];
+for (const venvRoot of [
+  process.env.CLAUDE_PLUGIN_DATA ? join(resolve(process.env.CLAUDE_PLUGIN_DATA), '.venv') : '',
+  join(homedir(), '.dataverse-mcp-venv'),
+]) {
+  if (!venvRoot) continue;
+  const bin = isWin ? join(venvRoot, 'Scripts', 'python.exe') : join(venvRoot, 'bin', 'python');
+  if (existsSync(bin)) pyCandidates.push(bin);
+}
+pyCandidates.push(...(isWin ? ['python', 'python3'] : ['python3', 'python']));
 
 let rawStdin = '';
 try {

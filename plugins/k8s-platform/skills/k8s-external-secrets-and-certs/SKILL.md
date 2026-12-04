@@ -9,6 +9,9 @@ Keep Kubernetes Git repositories 100% free of base64 `Secret` manifests while ro
 
 > **ESO `v0.17+` API Note**: External Secrets Operator `v0.17.0+` removed `external-secrets.io/v1beta1` in favor of **`external-secrets.io/v1`** for `ExternalSecret`, `SecretStore`, and `ClusterSecretStore` (`PushSecret` remains `external-secrets.io/v1alpha1`).
 
+## References
+- **Version matrix & `KPLAT-ESO-001`**: [version-matrix-and-forbidden-apis.md](../k8s-platform-shared/references/version-matrix-and-forbidden-apis.md)
+
 ---
 
 ## 1. Production `ExternalSecret` Blueprint (`KPLAT-ESO-001`)

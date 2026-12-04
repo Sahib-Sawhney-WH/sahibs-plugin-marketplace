@@ -7,7 +7,7 @@ description: Connects AI coding agents and applications to the official 28-tool 
 
 Covers both sides of open-source Dapr MCP integration:
 1. **Connecting Your Coding Agent / IDE / Remote Client to Live Dapr Infrastructure** via the official CNCF [`dapr/dapr-mcp-server`](https://github.com/dapr/dapr-mcp-server) (`ghcr.io/dapr/dapr-mcp-server`, **28 dynamic gRPC-backed tools** including 10 Workflow lifecycle tools).
-2. **Connecting Your Dapr Applications & `DurableAgent`s to External MCP Servers** via the Dapr 1.19+ `kind: MCPServer` CRD (durable workflow-backed tool execution + middleware hooks, auto-discovered in `dapr-agents>=1.0.4`) or `dapr_agents.tool.mcp.MCPClient`.
+2. **Connecting Your Dapr Applications & `DurableAgent`s to External MCP Servers** via the Dapr 1.18+ `kind: MCPServer` CRD (durable workflow-backed tool execution + middleware hooks, auto-discovered in `dapr-agents>=1.0.4`) or `dapr_agents.tool.mcp.MCPClient`.
 
 ## Workflow
 

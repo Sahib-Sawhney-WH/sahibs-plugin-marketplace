@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
-GraphQL Translation, Anti-Corruption Layer & Dapr BFF Planner (v1.0)
+GraphQL Translation, Anti-Corruption Layer & Dapr BFF Planner (v1.1.0)
 Maps heterogeneous downstream systems (`rest`, `grpc`, `odata`, `legacy`, `dapr`),
-target runtimes (`python-strawberry`, `dotnet-hotchocolate`, `apollo-connectors`, `cosmo-grpc`, `go-gqlgen`),
+target runtimes (`python-strawberry`, `dotnet-hotchocolate`, `apollo-connectors`, `cosmo-grpc`, `go-gqlgen`, `typescript-pothos`),
 Dapr integration, and `i18n` localization into a concrete architecture plan and validated starter `.graphql` SDL.
 """
 
@@ -18,17 +18,19 @@ from typing import Dict, List, Sequence, Tuple
 VALID_RUNTIMES = (
     "python-strawberry",
     "dotnet-hotchocolate",
+    "typescript-pothos",
     "apollo-connectors",
     "cosmo-grpc",
     "go-gqlgen",
 )
 
 RUNTIME_SUMMARY: Dict[str, str] = {
-    "python-strawberry": "FastAPI + Strawberry GraphQL (`DataLoader` in `context_getter`, `QueryDepthLimiter`, `MaxAliasesLimiter`, `MaxTokensLimiter`).",
-    "dotnet-hotchocolate": "ASP.NET Core + HotChocolate 15 / Fusion + source-generated GreenDonut `[DataLoader]` (`AddMaxExecutionDepthRule` + `ModifyCostOptions`).",
+    "python-strawberry": "FastAPI + Strawberry GraphQL (lifespan-shared `DaprClient`, `DataLoader(..., max_batch_size=100)` in `GraphQLContext`, `QueryDepthLimiter`, `MaxAliasesLimiter`, `MaxTokensLimiter`).",
+    "dotnet-hotchocolate": "ASP.NET Core + HotChocolate 16 / Fusion 16 (`.far` Fusion Archive + `schema-settings.json`) + source-generated GreenDonut `[DataLoader]` (`AddMaxExecutionDepthRule` + `ModifyCostOptions`).",
+    "typescript-pothos": "TypeScript Pothos (`@pothos/core` + `dataloader` `maxBatchSize: 100` + `@dapr/dapr` + `ApolloServer` / `GraphQL Yoga` with `depthLimit(8)` and `NODE_ENV`-guarded introspection).",
     "apollo-connectors": "Zero-server declarative Apollo Router (`v2.15.0+`) + Federation `v2.14+` (`federation_version >= 2.14.1`) + Connectors `connect/v0.4` `@source` & `@connect` mapping (`$.\"@odata.nextLink\"` for `@`-prefixed OData keys).",
     "cosmo-grpc": "WunderGraph Cosmo Router at edge translating GraphQL operations directly to `.proto` gRPC microservices.",
-    "go-gqlgen": "Go `gqlgen` schema-first BFF + `dataloadgen` request-scoped batching + `errgroup` fan-out.",
+    "go-gqlgen": "Go `gqlgen` schema-first BFF + `dataloadgen` (`WithBatchCapacity(100)`) request-scoped batching + `FixedComplexityLimit(1000)`.",
 }
 
 
@@ -263,7 +265,7 @@ def run_self_test() -> int:
             assert v.validate_paths([out]), f"Emitted SDL for {rt} failed validation: {v.findings}"
             assert v.findings == [], f"Expected 0 findings on emitted SDL for {rt}, got {v.findings}"
 
-    print("PASS  plan_graphql_translation.py self-test (all 5 runtimes, Dapr ACL, i18n & emitted SDL verified)")
+    print("PASS  plan_graphql_translation.py self-test (all 6 runtimes, Dapr ACL, i18n & emitted SDL verified)")
     return 0
 
 

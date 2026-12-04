@@ -8,15 +8,15 @@ description: "Runs two-stage independent code review (spec-auditor + adversarial
 ## 1. Two-Stage Independent Review
 
 Never collapse spec checking and code-quality critique into one rubber-stamp pass:
-- **Stage 1 - `spec-auditor`**: Compares `BASE..HEAD` diff against the Spec/Contract line-by-line. Flags missing requirements, unrequested YAGNI scope creep, AND zero-value test bloat (`return X -> assert X` mocks, type/schema-guaranteed tests, `2^N` boolean flag grids, or session-scoped repo-walk AST memory hogs).
-- **Stage 2 - `adversarial-judge`** (`judge` high-reasoning tier): Probes concurrency races, partial-failure corruption, security trust boundaries, entry-point reachability, and `Subtract-Before-Add` deletions.
+- **Stage 1 - `apex:spec-auditor`** (`subagent_type: "apex:spec-auditor"`, `judge` role model): Compares `BASE..HEAD` diff against the Spec, Short Contract, or `.apex/briefs/task-<N>.md` line-by-line. Flags missing requirements, unrequested YAGNI scope creep, AND zero-value test bloat (`return X -> assert X` mocks, type/schema-guaranteed tests, `2^N` boolean flag grids, or session-scoped repo-walk AST memory hogs).
+- **Stage 2 - `apex:adversarial-judge`** (`subagent_type: "apex:adversarial-judge"`, `judge` high-reasoning tier): Probes concurrency races, partial-failure corruption, security trust boundaries, entry-point reachability, and `Subtract-Before-Add` deletions.
 
 ---
 
 ## 2. Proof-Only & Reachability-Classified Adversarial Review (`/apex:interrogate`)
 
 When stress-testing a critical diff or contested design:
-1. Spawn 1-3 fresh `adversarial-judge` workers (across diverse model families when available) with a strict mandate:
+1. Spawn 1-3 fresh `apex:adversarial-judge` workers (`subagent_type: "apex:adversarial-judge"`, across diverse model families when available) with a strict mandate:
    > **"Try to break this change. A finding survives ONLY when you prove it with a real run (a failing test, repro script, or command output). Classify reachability honestly: (a) Blocking = reachable via a public entry point / boundary parser, on an exported public helper, OR any security, authz, injection, secret-leak, or data-loss defect (exempt for defense-in-depth); (b) Latent (Not Reachable Today) = non-security internal-helper issues currently blocked by upstream boundary parsing (downgrade rather than silently deleting OR demanding synthetic unit tests). Omit style opinions, naming nits, and unexecuted hypotheticals. 'Zero verified findings' is a valid result."**
 2. Re-run every reported repro command yourself; keep blocking breaks + concise `Latent (Not Reachable Today)` notes, merge duplicates sharing a root cause, delete ephemeral repro scripts unless a fix merits a committed test under the Test Admission Gate, and report dropped unproven claims count.
 
@@ -26,8 +26,8 @@ When stress-testing a critical diff or contested design:
 
 When a non-trivial design or implementation admits multiple valid shapes and picking one upfront risks local-optimum lock-in ([references/interrogate-and-arena-protocol.md](./references/interrogate-and-arena-protocol.md)):
 1. **Frame**: Write one identical task prompt + a hidden 3–6 criterion grading rubric.
-2. **Fan Out**: Spawn 2-3 parallel `slice-builder` candidates in isolated output dirs or opt-in git worktrees (`.apex/worktrees/arena-1`, `.apex/worktrees/arena-2`).
-3. **Cross-Judge**: Have an independent `adversarial-judge` score each candidate criterion-by-criterion (never holistic vibes!).
+2. **Fan Out**: Spawn 2-3 parallel `apex:slice-builder` candidates (`subagent_type: "apex:slice-builder"`) in isolated output dirs or opt-in git worktrees (`.apex/worktrees/arena-1`, `.apex/worktrees/arena-2`).
+3. **Cross-Judge**: Have an independent `apex:adversarial-judge` (`subagent_type: "apex:adversarial-judge"`) score each candidate criterion-by-criterion (never holistic vibes!).
 4. **Pick & Graft**: Select the cleanest extensible base (smallest API / clearest ownership wins ties), then **manually graft** the 1–2 best ideas/tests from the losing candidates so the result reads as one coherent mental model.
 5. **Verify**: Prove the grafted artifact via `verify_evidence.py` and clean up scratch worktrees.
 

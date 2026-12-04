@@ -1,4 +1,4 @@
-# Dapr & Dapr Agents Master Plugin (`v3.4.1`)
+# Dapr & Dapr Agents Master Plugin (`v3.4.2`)
 
 [![Validate Plugins](https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace/actions/workflows/ci.yml/badge.svg)](https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace/actions/workflows/ci.yml)
 
@@ -27,7 +27,7 @@ npx skills add Sahib-Sawhney-WH/sahibs-plugin-marketplace/plugins/dapr
 
 ---
 
-## What's Inside (`v3.4.1`)
+## What's Inside (`v3.4.2`)
 
 ### 1. 11 Modular Skills (`skills/`)
 
@@ -35,13 +35,13 @@ npx skills add Sahib-Sawhney-WH/sahibs-plugin-marketplace/plugins/dapr
 | :--- | :--- |
 | `dapr-cli-and-local-dev` | Dapr CLI setup, `dapr init` vs `--slim`, `dapr.yaml` Multi-App Run, Docker Compose sidecars, .NET Aspire, `dapr dashboard`, and `scripts/check_dapr_env.py` |
 | `dapr-building-blocks` | State, Pub/Sub (`Subscription` v2alpha1 + Outbox), Service Invocation, `HTTPEndpoint`, Jobs (`/v1.0/jobs`), Virtual Actors (`.NET Dapr.Actors.Next`), Secrets, Configuration, Lock, Crypto, Conversation AI (`v1alpha2`), **Dapr 1.19 `BinaryStore` (`.WithBinaryStorePayloads`), `Vector`, `Search`, `dapr[rag]` `DurableRAGPipeline`, `dapr[databricks]`**, HTTP Middleware, Bindings, Pluggable gRPC Components, and **offline replay + Testcontainers harnesses (`DaprHarnessBuilder`, `dapr-spring-boot-starter-test`)** across Python, .NET, TS, Go, and Java |
-| `dapr-workflows` | Task chaining, fan-out/fan-in, Saga compensation, HITL external events (`timeout=timedelta`), replay determinism, `is_patched`/`IsPatched` zero-downtime versioning, `dispatchMode: pull`, **Multi-Application Polyglot Workflows** (`app_id` / `TargetAppId` + `WorkflowAccessPolicy`), and diagram/BPMN-to-workflow conversion |
+| `dapr-workflows` | Task chaining, fan-out/fan-in, Saga compensation, HITL external events (`timeout=timedelta`), replay determinism, `is_patched`/`IsPatched` zero-downtime versioning, `dispatchMode: pull`, **Multi-Application Polyglot Workflows** (`app_id` / `TargetAppId` + Dapr `1.18+` `WorkflowAccessPolicy`), and diagram/BPMN-to-workflow conversion |
 | `dapr-agents` | Open-source `dapr-agents` (`>=1.0.0`, `>=1.1.0` on Dapr 1.19+): `DurableAgent`, `AgentRunner().serve(...)` **9-endpoint HTTP + `/hitl/approvals` APIs**, **5 Durable Workflows + Agents patterns (`call_agent`, `agent_to_tool`, `@message_router`, `drasi_trigger`)**, **`ClaudeAgentExecutor` (`dapr-agents[claude]`)**, **Durable Deep Agents**, **`dapr[langgraph]` (`DaprCheckpointer`) & `dapr[strands]` (`DaprSessionManager`)**, `@tool(args_model=...)`, subagents (`sub.register(runtime)`), deterministic `Hooks` (`>=1.0.3`) + `RequireApproval`, `MCPServer`, `OrchestrationMode`, `agent-registry` (`keyPrefix: none`), OTel/Zipkin, plus `.NET Dapr.AI` & `Dapr.AI.A2A` |
 | `dapr-solution-planner` | **Multi-Cloud Solution & Integration Planner**: maps workload requirements to compute targets (`ACA` vs `AKS`, `EKS` vs `ECS Fargate`, `GKE` vs `Cloud Run`, OpenShift, Multi-Cloud), managed cloud backing services, state-store feature trade-offs, keyless IAM roles, enterprise SaaS/webhook/CDC/Drasi integrations, and starter manifests via `scripts/plan_dapr_solution.py` |
 | `dapr-cloud-and-kubernetes` | Production Kubernetes (Helm HA, 65 pod annotations, Helm `values.yaml` wiring, graceful shutdown, KEDA, Dapr Shared), Azure Container Apps (`daprComponents` schema + Managed Identity), AKS, AWS EKS (Pod Identity/IRSA), AWS ECS Fargate sidecars, GCP GKE, Google Cloud Run multi-container sidecars, and **OpenTelemetry Collector + Dapr 1.19 workflow latency buckets + Prometheus `PodMonitor` + `PrometheusRule` SRE Alerts** |
 | `dapr-migrate` | Phased read-only legacy codebase discovery, Migration Assessment Report approval gate, and incremental per-site migration |
 | `dapr-review-and-validate` | Static code & CRD audit (`DCRD`, `DK8S`, `DHELM`, `DACA`, `DSEC`, `DMW`, `DWF`, `DPS`, `DAG`, `DPKG`, `DPY`) + automated YAML/Helm validator (`scripts/validate_dapr.py`), cross-file AST/polyglot code validator (`scripts/validate_dapr_code.py`), & 18-template manifest generator (`scripts/generate_resource.py`) |
-| `dapr-mcp` | Official `ghcr.io/dapr/dapr-mcp-server` live cluster/sidecar MCP setup (`stdio` + Streamable HTTP `--http=`) + sidecar `kind: MCPServer` (`dapr.io/v1alpha1`) |
+| `dapr-mcp` | Official `ghcr.io/dapr/dapr-mcp-server` live cluster/sidecar MCP setup (`stdio` + Streamable HTTP `--http=`) + sidecar `kind: MCPServer` (`dapr.io/v1alpha1`, Dapr `1.18+`) |
 | `dapr-diagrams` | Bundled Apache-2.0 `docs.dapr.io` Node SVG/PNG diagram engine (light + dark themes, 95+ brand/API icons) + Mermaid fallback |
 | `dapr-shared` | Go-source-verified schemas for all 7 Dapr CRDs, version pins, 7 component-template catalogs, 85+ `daprd` error codes, and audit report formatting |
 
@@ -53,7 +53,7 @@ npx skills add Sahib-Sawhney-WH/sahibs-plugin-marketplace/plugins/dapr
 | `/dapr:init` | Scaffold a Dapr 1.19+ microservice, workflow, actor, or agent across Python, .NET, TS, Go, or Java |
 | `/dapr:project` | Scaffold a multi-service monorepo with collision-free `dapr.yaml` and shared resources |
 | `/dapr:run` | Validate local setup and run `dapr run` or `dapr run -f .` |
-| `/dapr:component` | Generate & validate Dapr CRDs (incl. `BinaryStore`, `Vector`, `Search`, `MCPServer`) or Azure Container Apps `daprComponents` |
+| `/dapr:component` | Generate & validate Dapr CRDs (incl. `1.18+` `MCPServer`/`WorkflowAccessPolicy` & `1.19+` `BinaryStore`/`Vector`/`Search`) or Azure Container Apps `daprComponents` |
 | `/dapr:workflow` | Scaffold deterministic or Multi-App Dapr Workflows (Saga, fan-out, HITL, `is_patched`, or from diagram/BPMN) |
 | `/dapr:agent` | Build `dapr-agents` v1.x `DurableAgent` + `AgentRunner` HTTP/HITL APIs, `call_agent` workflows, `ClaudeAgentExecutor`, Deep Agents, MCP, or swarms |
 | `/dapr:mcp` | Configure `ghcr.io/dapr/dapr-mcp-server` (`stdio` or `--http=`) or scaffold `kind: MCPServer` with durable workflow middleware |
@@ -100,11 +100,12 @@ python skills/dapr-review-and-validate/scripts/validate_dapr.py --self-test
 # 3. Run built-in AST & polyglot application-code determinism / SDK validator self-test
 python skills/dapr-review-and-validate/scripts/validate_dapr_code.py --self-test
 
-# 4. Run multi-cloud solution planner & Dapr 1.19 upgrade readiness self-tests
+# 4. Run multi-cloud solution planner, Dapr 1.19 upgrade readiness & cross-file dependency analyzer self-tests
 python skills/dapr-solution-planner/scripts/plan_dapr_solution.py --self-test
 python scripts/check_upgrade_readiness.py --self-test
+python scripts/dependency-analyzer.py --self-test
 
-# 5. Run full 77-test Pytest suite (YAML, Helm, cross-file AST, Planner, Upgrade Scanner, Agents & PostToolUse Hook)
+# 5. Run full 85-test Pytest suite (YAML, Helm, cross-file AST, Planner, Upgrade Scanner, Dependency Analyzer, Agents & PostToolUse Hook)
 python -m pytest tests
 ```
 

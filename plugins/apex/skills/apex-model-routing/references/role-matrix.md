@@ -2,17 +2,18 @@
 
 ## 1. Granular Task Routing
 
-| Engineering Subtask | Recommended Role | Reasoning Effort | Why |
+| Engineering Subtask | `subagent_type` & Role | Reasoning Effort | Why |
 | :--- | :--- | :--- | :--- |
-| Unfamiliar repo map, call-graph trace (`/apex:how`), git blame archaeology (`/apex:why`) | `scout` | `low` | Read-only `<400`-word distillation quoting verbatim `file:line` signatures; keeps 50K tokens of raw reads out of main context. |
-| Noisy failure logs, `git bisect`, multi-hypothesis repro, CPU/heap/SQLite profile queries (`/apex:debug`) | `builder` (`investigator`) | `medium` | Read+Bash forensics without production writes; keeps 500-line stack traces and dead ends out of main context (`<250` words). |
-| Multi-file feature slice, Red-Green-Refactor TDD, hillclimb iterations | `builder` (`slice-builder`) | `medium`-`high` | Absorbs compiler/test churn in a disposable window (target tests only in `parallel-wave`) and returns a `<200`-word receipt. |
-| Anti-slop pass, diff test-bloat pruning & `MUST KILL` cleanup (`>=80` LOC, `/apex:unslop`) | `builder` (`deslopper`) | `medium` | Scoped subtraction via `lean_diff_check.py` against pinned suite gates. |
-| Spec gap & Lean Test Admission audit (`spec-auditor`) | `judge` (or `builder` on routine Tactical diffs) | `high` | Checks 1:1 requirement coverage and blocks zero-value test bloat (`SPEC_FAIL`). |
-| High-risk surfaces (concurrency, auth/security, statecharts, migrations, public APIs), `/apex:interrogate`, `/apex:arena` | `judge` (`adversarial-judge`) | `high` / `xhigh` | Demands deep multi-hop state, security defense-in-depth, and reachability reasoning without wasting Opus cold starts on trivial edits. |
+| Unfamiliar repo map, call-graph trace (`/apex:how`), git blame archaeology (`/apex:why`), plan-time signature pinning | `apex:scout` (`scout`) | `low` | Read-only `<400`-word distillation quoting verbatim `file:line` signatures; keeps 50K tokens of raw reads out of main context. |
+| Noisy failure logs, `git bisect`, multi-hypothesis repro, CPU/heap/SQLite profile queries (`/apex:debug`) | `apex:investigator` (`builder`) | `medium` | Read+Bash forensics without production writes; keeps 500-line stack traces and dead ends out of main context (`<250` words). |
+| Every plan task (`task_brief.py`), Tactical 1-worker floor (`>=3` files or `>=30 LOC`), Red-Green-Refactor TDD, hillclimb iterations | `apex:slice-builder` (`builder`) | `medium`-`high` | Absorbs file edits and compiler/test churn in a fresh window (target tests only in `parallel-wave`) and returns a `<200`-word receipt. |
+| Anti-slop pass, diff test-bloat pruning & `MUST KILL` cleanup (`>=80` LOC, `/apex:unslop`) | `apex:deslopper` (`builder`) | `medium` | Scoped subtraction via `lean_diff_check.py` against pinned suite gates. |
+| Per-task Stage-1 Spec & Lean Test Admission audit (runs after **every** plan task / Tactical slice) | `apex:spec-auditor` (`judge`) | `high` | Checks 1:1 requirement coverage against `.apex/briefs/task-<N>.md` and blocks zero-value test bloat (`SPEC_FAIL`) before drift compounds. |
+| Cold spec stress-test (`/apex:spec`, `autopilot` Step 2) | `apex:spec-challenger` (`judge`) | `high` | Surfaces missing boundary invariants and failure inputs before implementation starts. |
+| High-risk surfaces (concurrency, auth/security, statecharts, migrations, public APIs), final `Architectural` gates, `/apex:interrogate`, `/apex:arena` | `apex:adversarial-judge` (`judge`) | `high` / `xhigh` | Deep multi-hop state, security defense-in-depth, and reachability-classified safety review. |
 
 ---
 
 ## 2. Fix-Loop Escalation & Anti-Test-Compounding Rule
-- **Rounds 1-2**: Dispatch `builder` with the verified, entry-point-reachable finding. Fix at the highest structural level (`type/boundary > 1 row in existing parametrized table > narrow new test`) rather than adding a standalone test function per review round.
-- **Round 3 (Breaker)**: Escalate one full model tier to `judge` (`opus` / `pro` / `xhigh`). If Round 3 still fails to converge, **stop looping** - the plan/interface boundary is structurally flawed; adjudicate from first principles!
+- **Rounds 1-2**: Dispatch `apex:slice-builder` with the verified, entry-point-reachable finding, then re-run `apex:spec-auditor` on the new diff. Fix at the highest structural level (`type/boundary > 1 row in existing parametrized table > narrow new test`) rather than adding a standalone test function per review round.
+- **Round 3 (Breaker)**: Escalate `apex:slice-builder` one full model tier to `judge` (`opus` / `pro` / `xhigh`). If Round 3 still fails to converge, **stop looping** - the plan/interface boundary is structurally flawed; adjudicate from first principles!

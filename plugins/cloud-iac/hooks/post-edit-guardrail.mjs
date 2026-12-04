@@ -1,6 +1,9 @@
 #!/usr/bin/env node
 /**
- * Real-Time Cloud IaC PostToolUse Guardrail (`hooks/post-edit-guardrail.mjs`)
+ * Real-Time Cloud IaC PostToolUse Guardrail (`hooks/post-edit-guardrail.mjs`) - v1.1.0
+ * Invokes `validate_iac.py --json` on edited `.bicep`, `.bicepparam`, `.tf`, `.tfvars`,
+ * and `.github/workflows/*.yml` files with sibling-module awareness and zero false positives
+ * on principal/metadata/policy parameter names.
  */
 
 import { spawnSync } from 'node:child_process';
@@ -34,7 +37,7 @@ if (!filePath || !existsSync(filePath)) process.exit(0);
 const ext = extname(filePath).toLowerCase();
 const norm = filePath.replace(/\\/g, '/');
 const isGithubWorkflow = (ext === '.yml' || ext === '.yaml') && norm.includes('/.github/workflows/');
-if (!['.bicep', '.bicepparam', '.tf'].includes(ext) && !isGithubWorkflow) process.exit(0);
+if (!['.bicep', '.bicepparam', '.tf', '.tfvars'].includes(ext) && !isGithubWorkflow) process.exit(0);
 
 let report = null;
 for (const pyCmd of pyCandidates) {
@@ -56,7 +59,7 @@ for (const pyCmd of pyCandidates) {
 const findings = (report?.findings || []).filter((f) => f.severity === 'CRITICAL' || f.severity === 'WARNING');
 if (findings.length === 0) process.exit(0);
 
-const summaryLines = findings.slice(0, 6).map(
+const summaryLines = findings.slice(0, 10).map(
   (f) => `- [${f.code}] (${f.severity}) ${f.location}: ${f.message} -> Fix: ${f.fix}`,
 );
 const msg = `Cloud IaC Guardrail detected ${findings.length} issue(s) in ${basename(filePath)}:\n${summaryLines.join('\n')}`;

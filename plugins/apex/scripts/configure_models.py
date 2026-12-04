@@ -14,6 +14,7 @@ _SPEC.loader.exec_module(_MOD)
 
 ACTIVATION_MODES = _MOD.ACTIVATION_MODES
 AUTONOMY_MODES = _MOD.AUTONOMY_MODES
+DELEGATION_MODES = _MOD.DELEGATION_MODES
 PRESETS = _MOD.PRESETS
 render_markdown_rule = _MOD.render_markdown_rule
 write_routing_config = _MOD.write_routing_config

@@ -5,7 +5,7 @@ description: "Package Agent Skills (agentskills.io) alongside MCP servers using 
 
 # Packaging Agent Skills, Prompts & Resources Over MCP
 
-Tools alone tell an agent *what* endpoints exist, while **Agent Skills (`SKILL.md`), MCP Prompts, and MCP Resources** teach the agent *how and in what sequence* to combine those tools safely without bloating `tools/list`.
+Tools alone tell an agent *what* endpoints exist, while **Agent Skills (`SKILL.md`), MCP Prompts, and MCP Resources** teach the agent *how and in what sequence* to combine those tools safely without bloating `tools/list`. Under MCP `2026-07-28`, `tools/list`, `resources/list`, and `prompts/list` are also deterministically cacheable across stateless HTTP edges, and interactive UI/background capabilities use the formal **Extensions Framework** (MCP Apps & Tasks).
 
 ---
 
@@ -17,15 +17,15 @@ Tools alone tell an agent *what* endpoints exist, while **Agent Skills (`SKILL.m
 | **Resources (`resources/read`)** | `@mcp.resource("skill://{topic}")` | **Zero** until read on demand | Domain query syntax, schema catalogs, runbooks, and `SKILL.md` playbooks |
 | **Prompts (`prompts/list`)** | `@mcp.prompt()` | **Zero** until user invokes `/mcp:<server>:<prompt>` | Guided multi-step workflows (e.g., `incident-triage`, `schema-migration`) |
 
-## 2. Serving Progressive-Disclosure Skills Directly From an MCP Server
+## 2. Serving Progressive-Disclosure Skills Directly From an MCP Server (`mcp` SDK v2)
 
-Expose your bundled `skills/*/SKILL.md` files as `skill://{name}` MCP resources so **any** MCP client (even clients without local filesystem skill loaders) can pull domain workflows on demand:
+Expose your bundled `skills/*/SKILL.md` files as `skill://{name}` MCP resources using official `mcp` SDK v2 `from mcp.server import MCPServer` (or standalone `from fastmcp import FastMCP`) so **any** MCP client can pull domain workflows on demand:
 
 ```python
 from pathlib import Path
-from mcp.server.fastmcp import FastMCP
+from mcp.server import MCPServer
 
-mcp = FastMCP("platform-mcp")
+mcp = MCPServer("platform-mcp")
 SKILLS_DIR = Path(__file__).resolve().parent / "skills"
 
 
@@ -72,12 +72,12 @@ Publishable **Official MCP Registry `server.json`** (`isSecret: true`, never com
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.example/orders-mcp",
   "description": "Order fulfillment and read-only audit MCP server.",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "packages": [
     {
       "registryType": "pypi",
       "identifier": "orders-mcp-server",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "transport": { "type": "stdio" },
       "environmentVariables": [
         { "name": "ORDERS_API_URL", "description": "Orders API base URL", "isRequired": true, "isSecret": false },

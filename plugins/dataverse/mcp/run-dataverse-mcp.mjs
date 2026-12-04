@@ -2,11 +2,15 @@
 /**
  * Hardened Cross-Platform Python Bootstrapper for the Dataverse MCP Server (`mcp/run-dataverse-mcp.mjs`)
  *
- * Security invariants:
+ * Security & Persistence invariants:
  *   1. NEVER executes `.venv` or binaries from the open user project (`process.cwd()`), preventing
  *      a malicious cloned repository from running arbitrary code or exfiltrating `AZURE_*` secrets.
- *   2. Only considers `DATAVERSE_PYTHON` (explicit user override), a `.venv` inside the trusted
- *      plugin directory (`<plugin>/mcp/.venv` or `<plugin>/.venv`), or system Python (`python3`/`python`/`py`).
+ *   2. Probes trusted interpreters in strict priority order:
+ *        a) `DATAVERSE_PYTHON` (explicit user override)
+ *        b) `${CLAUDE_PLUGIN_DATA}/.venv` (persistent plugin data directory preserved across plugin updates)
+ *        c) `~/.dataverse-mcp-venv` (persistent user-home fallback outside Claude Code)
+ *        d) `<plugin>/mcp/.venv` or `<plugin>/.venv` (legacy plugin-local fallback)
+ *        e) System Python (`python3` / `python` / `py -3`)
  *   3. Verifies `mcp`, `requests`, and `azure.identity` imports in live mode before selecting an interpreter.
  *   4. Strips `PYTHONPATH` / `PYTHONSTARTUP` / `PYTHONHOME`, sets `PYTHONSAFEPATH=1` and
  *      `NoDefaultCurrentDirectoryInExePath=1`, and runs Python with `cwd: mcpDir` while passing the
@@ -15,6 +19,7 @@
 
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -32,6 +37,10 @@ function cleanEnvPlaceholder(val) {
   return trimmed;
 }
 
+function venvPythonPath(venvDir) {
+  return isWin ? join(venvDir, 'Scripts', 'python.exe') : join(venvDir, 'bin', 'python');
+}
+
 const safeEnv = { ...process.env };
 delete safeEnv.PYTHONPATH;
 delete safeEnv.PYTHONSTARTUP;
@@ -42,6 +51,9 @@ if (!cleanEnvPlaceholder(safeEnv.DATAVERSE_WORKSPACE_ROOT)) {
   safeEnv.DATAVERSE_WORKSPACE_ROOT = process.cwd();
 }
 
+const pluginDataDir = cleanEnvPlaceholder(process.env.CLAUDE_PLUGIN_DATA);
+const homeFallbackVenv = join(homedir(), '.dataverse-mcp-venv');
+
 function candidateInterpreters() {
   const explicitPy = cleanEnvPlaceholder(process.env.DATAVERSE_PYTHON);
   if (explicitPy) {
@@ -49,14 +61,21 @@ function candidateInterpreters() {
   }
 
   const list = [];
-  for (const trustedBase of [mcpDir, pluginRoot]) {
-    const venvPy = isWin
-      ? join(trustedBase, '.venv', 'Scripts', 'python.exe')
-      : join(trustedBase, '.venv', 'bin', 'python');
+  const trustedVenvDirs = [];
+  if (pluginDataDir) {
+    trustedVenvDirs.push(join(resolve(pluginDataDir), '.venv'));
+  }
+  trustedVenvDirs.push(homeFallbackVenv);
+  trustedVenvDirs.push(join(mcpDir, '.venv'));
+  trustedVenvDirs.push(join(pluginRoot, '.venv'));
+
+  for (const venvDir of trustedVenvDirs) {
+    const venvPy = venvPythonPath(venvDir);
     if (existsSync(venvPy)) {
       list.push({ cmd: venvPy, prefixArgs: [], explicit: false });
     }
   }
+
   if (isWin) {
     list.push({ cmd: 'python3', prefixArgs: [], explicit: false });
     list.push({ cmd: 'python', prefixArgs: [], explicit: false });
@@ -106,12 +125,13 @@ for (const cand of candidateInterpreters()) {
 
 if (!chosen) {
   const reqPath = join(mcpDir, 'requirements.txt');
+  const preferredVenv = pluginDataDir ? join(resolve(pluginDataDir), '.venv') : homeFallbackVenv;
   const venvHint = isWin
-    ? `python -m venv "${join(mcpDir, '.venv')}" && "${join(mcpDir, '.venv', 'Scripts', 'pip.exe')}" install -r "${reqPath}"`
-    : `python3 -m venv "${join(mcpDir, '.venv')}" && "${join(mcpDir, '.venv', 'bin', 'pip')}" install -r "${reqPath}"`;
+    ? `python -m venv "${preferredVenv}" && "${join(preferredVenv, 'Scripts', 'pip.exe')}" install -r "${reqPath}"`
+    : `python3 -m venv "${preferredVenv}" && "${join(preferredVenv, 'bin', 'pip')}" install -r "${reqPath}"`;
   if (sawPythonWithoutDeps) {
     process.stderr.write(
-      `Dataverse MCP Error: Python 3.10+ found, but MCP dependencies (mcp, requests, azure-identity) are not installed.\nCreate an isolated plugin virtualenv with:\n  ${venvHint}\n`,
+      `Dataverse MCP Error: Python 3.10+ found, but MCP dependencies (mcp, requests, azure-identity) are not installed.\nCreate a persistent plugin virtualenv (preserved across plugin updates) with:\n  ${venvHint}\n`,
     );
   } else {
     process.stderr.write(

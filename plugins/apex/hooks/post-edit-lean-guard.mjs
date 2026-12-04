@@ -80,12 +80,37 @@ const INLINE_PY_EXCEPT_PASS_RE =
 const BLOCK_PY_EXCEPT_RE =
   /^(\s*)except(?:\s+(?:Exception|BaseException|\([^)]*\b(?:Exception|BaseException)\b[^)]*\))(?:\s+as\s+[A-Za-z_]\w*)?)?\s*:\s*(?:#.*)?$/;
 
-const TASK_HEADER_RE = /^#{2,4}\s+(?:Task|Step|Slice)\s+\d+/gim;
+const TASK_HEADER_RE = /^(#{2,4})\s+(Task|Step|Slice)\s+\d+/gim;
 const CHECKBOX_RE = /^\s*-\s*\[[ xX]\]\s+/m;
-const FILE_PATH_RE = /(?:\bFiles?\s*:|`[A-Za-z0-9_./\\-]+\.[a-zA-Z0-9]{1,6}`)/i;
-const VERIFY_CMD_RE = /(?:\b(?:Verify|Verification|Proof|Test\s+Command)\s*:\s*\S+|```(?:bash|sh|powershell|cmd)\s*\r?\n\s*\S+)/i;
+const FILE_PATH_RE = /(?:\bFiles?\s*:|`[A-Za-z0-9_./\\[\]+@-]+\.[a-zA-Z0-9]{1,8}(?::\d+(?:-\d+)?)?`)/i;
+const VERIFY_CMD_RE = /(?:\b(?:Verify(?:\s+(?:RED|GREEN))?|Verification|Proof|Test\s+Command)\s*:\s*\S+|```(?:bash|sh|powershell|cmd)\s*\r?\n\s*\S+)/i;
 const VAGUE_PHRASE_RE =
   /\b(?:TBD|TODO:\s*fill\s+in|update\s+as\s+needed|handle\s+edge\s+cases\s+appropriately|adjust\s+accordingly|etc\.\s+as\s+necessary)\b/i;
+
+function maskFences(text) {
+  let fenceChar = '';
+  let fenceLen = 0;
+  return text
+    .split(/(\r?\n)/)
+    .map((part) => {
+      if (part === '\n' || part === '\r\n') return part;
+      const m = part.match(/^\s{0,3}(`{3,}|~{3,})/);
+      if (!fenceChar) {
+        if (m) {
+          fenceChar = m[1][0];
+          fenceLen = m[1].length;
+        }
+        return part;
+      }
+      const closeRe = new RegExp(`^\\s{0,3}${fenceChar === '`' ? '`' : '~'}{${fenceLen},}\\s*$`);
+      if (closeRe.test(part)) {
+        fenceChar = '';
+        fenceLen = 0;
+      }
+      return ' '.repeat(part.length);
+    })
+    .join('');
+}
 
 function scanPythonSwallowedExcept(lines, label, out) {
   for (let i = 0; i < lines.length; i += 1) {
@@ -172,9 +197,14 @@ function scanCodeText(text, label, extension) {
 
 function scanPlanText(text, label) {
   const out = [];
+  const masked = maskFences(text);
   TASK_HEADER_RE.lastIndex = 0;
-  const matches = [...text.matchAll(TASK_HEADER_RE)];
-  if (matches.length === 0 && !CHECKBOX_RE.test(text)) {
+  const rawMatches = [...masked.matchAll(TASK_HEADER_RE)];
+  const primary = rawMatches.filter((m) => m[2].toLowerCase() === 'task' || m[2].toLowerCase() === 'slice');
+  const chosen = primary.length > 0 ? primary : rawMatches;
+  const topLevel = chosen.length > 0 ? Math.min(...chosen.map((m) => m[1].length)) : 0;
+  const matches = chosen.filter((m) => m[1].length === topLevel);
+  if (matches.length === 0 && !CHECKBOX_RE.test(masked)) {
     out.push({
       code: 'PLAN-001',
       severity: 'CRITICAL',
@@ -217,7 +247,7 @@ function scanPlanText(text, label) {
       });
     }
   }
-  const lines = text.split(/\r?\n/);
+  const lines = masked.split(/\r?\n/);
   for (let i = 0; i < lines.length; i += 1) {
     const vm = lines[i].match(VAGUE_PHRASE_RE);
     if (vm) {

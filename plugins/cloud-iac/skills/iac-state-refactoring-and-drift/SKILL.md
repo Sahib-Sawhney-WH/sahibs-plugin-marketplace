@@ -7,6 +7,10 @@ description: "Refactor OpenTofu and Terraform modules without destroying statefu
 
 Rename resources, split monolith state files into modular stacks, and adopt brownfield cloud resources safely through Git-reviewed `.tf` code instead of risky manual CLI state surgery.
 
+## References
+- **Version matrix, OpenTofu `1.11+` state encryption & forbidden state patterns**: [version-matrix-and-forbidden-patterns.md](../cloud-iac-shared/references/version-matrix-and-forbidden-patterns.md)
+- **Conftest OPA plan guardrails blocking stateful deletes & `.tftest.hcl` verification**: [gcp-testing-scanners-and-finops.md](../iac-state-and-cicd-governance/references/gcp-testing-scanners-and-finops.md)
+
 ---
 
 ## Declarative Refactoring Primitives

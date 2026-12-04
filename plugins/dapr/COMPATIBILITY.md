@@ -1,4 +1,4 @@
-# Dapr & Dapr Agents Plugin Compatibility (`v3.4.1`)
+# Dapr & Dapr Agents Plugin Compatibility (`v3.4.2`)
 
 This plugin targets **100% open-source CNCF Dapr (`v1.19+`, compatible with `1.15+`)** and **CNCF Dapr Agents (`v1.0.0+`, `v1.1.0+` recommended on Dapr 1.19+)** with zero proprietary vendor lock-in.
 
@@ -26,10 +26,10 @@ This plugin targets **100% open-source CNCF Dapr (`v1.19+`, compatible with `1.1
 | Service Invocation, State, Pub/Sub, Secrets, Bindings, Actors | `1.12+` | Prefer `state.postgresql` `v2` & `Subscription` `dapr.io/v2alpha1` |
 | Distributed Lock, Configuration, Cryptography | `1.14+` | GA |
 | **Jobs / Scheduler** (`/v1.0/jobs/{name}` -> `POST /job/{name}`) | `1.15+` (`overwrite` in `1.16+`) | Raft-backed HA `dapr-scheduler`; prefer over `bindings.cron` |
-| **Multi-Application Workflows** (`app_id` / `TargetAppId`) | `1.16+` (`.NET SDK 1.17+`) | Cross-app activities & child workflows; lock down with `kind: WorkflowAccessPolicy` (`1.19+`) |
-| **Workflow Versioning & Scaling** (`is_patched` / `IsPatched`, `pull` dispatch, `stateRetentionPolicy`) | `1.17+` (`1.19+` for `pull` & `WorkflowAccessPolicy`) | Zero-downtime replay evolution + bounded activity concurrency |
+| **Multi-Application Workflows** (`app_id` / `TargetAppId`) | `1.16+` (`.NET SDK 1.17+`) | Cross-app activities & child workflows; lock down with `kind: WorkflowAccessPolicy` (`1.18+`) |
+| **Workflow Versioning & Scaling** (`is_patched` / `IsPatched`, `pull` dispatch, `stateRetentionPolicy`) | `1.17+` (`1.18+` for `WorkflowAccessPolicy`; `1.19+` for `pull` & `is_patched`) | Zero-downtime replay evolution + bounded activity concurrency |
 | **Conversation AI (`v1alpha2`)** | `1.16+` (`1.19+` tool calling & PII scrubbing) | Powers `DaprChatClient` and `.NET Dapr.AI` |
-| **Sidecar `kind: MCPServer`** | `1.19+` | Declarative `streamableHTTP` / `sse` / `stdio` MCP tool discovery |
+| **Sidecar `kind: MCPServer`** | `1.18+` | Declarative `streamableHTTP` / `sse` / `stdio` MCP tool discovery + durable workflow middleware |
 | **`BinaryStore`, `Vector`, `Search` & `DurableRAGPipeline`** | `1.19+` (Alpha) | `binarystore.*` (`.WithBinaryStorePayloads` + `PreferReference`), `vector.*`, `search.*`, `dapr[rag]` |
 | **HTTP Middleware & Pluggable gRPC Components** | `1.12+` | `middleware.http.*` & Unix socket `/tmp/dapr-components-sockets/*.sock` |
 

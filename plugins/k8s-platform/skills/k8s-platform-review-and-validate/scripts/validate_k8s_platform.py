@@ -1,19 +1,21 @@
 #!/usr/bin/env python3
 """
-Kubernetes Platform Engineering Multi-CRD Validator (v1.0.1)
-Validates Gateway API v1, Argo CD, KEDA, Karpenter v1, External Secrets v1, Cert-Manager v1,
-Restricted Pod Security Standards (across Pod, CronJob, Deployment, StatefulSet, DaemonSet, Job,
-ReplicaSet, initContainers, and ephemeralContainers), PodDisruptionBudgets, and Admission policies.
+Kubernetes Platform Engineering Multi-CRD Validator (v1.1.0)
+Validates Gateway API v1.5 (including v1 and v1beta1 ReferenceGrant), Argo CD, KEDA, Karpenter v1,
+External Secrets v1, Cert-Manager v1, Restricted Pod Security Standards (across Pod, CronJob,
+Deployment, StatefulSet, DaemonSet, Job, ReplicaSet, initContainers, and ephemeralContainers),
+PodDisruptionBudgets, and CEL/Kyverno admission policies.
 
 Enforces:
-  - KPLAT-API-001:  Retired/invalid `apiVersion` or removed `kind` (`karpenter.sh/v1alpha5` `Provisioner`, `EC2NodeClass` under `karpenter.sh/v1`, ESO `v1alpha1`/`v1beta1`, `networking.k8s.io/v1beta1` `Ingress`)
+  - KPLAT-API-001:  Retired/invalid `apiVersion` or removed `kind` (`karpenter.sh/v1alpha5` `Provisioner`, `EC2NodeClass` under `karpenter.sh/v1`, ESO `v1alpha1`/`v1beta1`, `networking.k8s.io/v1beta1` `Ingress`, `ReferencePolicy`)
   - KPLAT-SEC-001:  `privileged: true`, `hostNetwork`/`hostPID`/`hostIPC: true`, `:latest`/untagged image, or missing `runAsNonRoot` / `allowPrivilegeEscalation: false`
   - KPLAT-PDB-001:  Node-drain deadlock `PodDisruptionBudget` (`maxUnavailable: 0`/`"0%"`, `minAvailable: "100%"`, both fields set, or `minAvailable >= replicas`)
-  - KPLAT-GW-001:   Cross-namespace `HTTPRoute`/`GRPCRoute` `backendRefs` or `Gateway` `certificateRefs` without matching `ReferenceGrant` in target namespace
+  - KPLAT-GW-001:   Cross-namespace `HTTPRoute`/`GRPCRoute` `backendRefs` or `Gateway` `certificateRefs` without matching `ReferenceGrant` in target namespace, or unresolved `port: null` backendRef
   - KPLAT-KEDA-001: Both `HorizontalPodAutoscaler` and KEDA `ScaledObject` targeting the same workload
   - KPLAT-ARGO-001: Argo CD `Application` / `ApplicationSet` syncing CRD paths without `ServerSideApply=true`
   - KPLAT-ESO-001:  `ExternalSecret` missing `secretStoreRef.name` or setting `refreshInterval: "0"` without `CreatedOnce`/`OnChange`
-  - KPLAT-ADM-001:  `ValidatingWebhookConfiguration` / `MutatingWebhookConfiguration` / Kyverno `ClusterPolicy` with `failurePolicy: Fail` missing `kube-system` exclusion
+  - KPLAT-ADM-001:  `ValidatingWebhookConfiguration` / `MutatingWebhookConfiguration` / Kyverno policy with `failurePolicy: Fail` missing `kube-system` exclusion
+  - K8S-POL-001:    Legacy JMESPath `kyverno.io/v1` `ClusterPolicy` / `Policy` / `CleanupPolicy` (deprecated in Kyverno 1.17, removed in 1.20) instead of `policies.kyverno.io/v1` `ValidatingPolicy` or `admissionregistration.k8s.io/v1` `ValidatingAdmissionPolicy`
 """
 
 from __future__ import annotations
@@ -31,7 +33,7 @@ import yaml
 SKIP_DIRS = {".git", ".venv", "venv", "node_modules", "__pycache__", "dist", "build"}
 HELM_CONTROL_RE = re.compile(r"\{\{-?\s*(?:if|range|with|define|include|template)\b")
 RETIRED_API_VERSIONS: Dict[str, str] = {
-    "gateway.networking.k8s.io/v1alpha2": "gateway.networking.k8s.io/v1 (or v1beta1 for ReferenceGrant)",
+    "gateway.networking.k8s.io/v1alpha2": "gateway.networking.k8s.io/v1 (Gateway, HTTPRoute, GRPCRoute, ReferenceGrant)",
     "karpenter.sh/v1alpha5": "karpenter.sh/v1 (NodePool)",
     "karpenter.sh/v1beta1": "karpenter.sh/v1 (NodePool)",
     "karpenter.k8s.aws/v1alpha1": "karpenter.k8s.aws/v1 (EC2NodeClass)",
@@ -77,14 +79,22 @@ class K8sPlatformValidator:
 
     def validate_paths(self, paths: Iterable[Path]) -> bool:
         files: List[Path] = []
+        sibling_grant_files: List[Path] = []
+        seen_files: set[Path] = set()
         for p in paths:
             if p.is_file():
+                resolved = p.resolve()
                 files.append(p)
+                seen_files.add(resolved)
+                for sib in sorted(p.parent.iterdir()):
+                    if sib.is_file() and sib.suffix.lower() in {".yaml", ".yml"} and sib.resolve() not in seen_files:
+                        sibling_grant_files.append(sib)
             elif p.is_dir():
                 for item in sorted(p.rglob("*")):
                     if item.is_file() and not any(part in SKIP_DIRS for part in item.parts):
                         if item.suffix.lower() in {".yaml", ".yml"}:
                             files.append(item)
+                            seen_files.add(item.resolve())
             else:
                 self.add("PARSE-000", "CRITICAL", str(p), "Path does not exist", "Missing target.", "Pass a valid path.")
 
@@ -98,8 +108,25 @@ class K8sPlatformValidator:
         for f in files:
             self._validate_file(f)
 
+        for sib in sibling_grant_files:
+            if sib.resolve() not in seen_files:
+                self._collect_grants_only(sib)
+
         self._run_cross_resource_checks()
         return not any(x.severity == "CRITICAL" for x in self.findings)
+
+    def _collect_grants_only(self, filepath: Path) -> None:
+        try:
+            docs = list(yaml.safe_load_all(filepath.read_text(encoding="utf-8")))
+        except (OSError, yaml.YAMLError):
+            return
+        for doc in docs:
+            if not isinstance(doc, dict) or doc.get("kind") != "ReferenceGrant":
+                continue
+            meta = doc.get("metadata") if isinstance(doc.get("metadata"), dict) else {}
+            ns = str(meta.get("namespace", "default"))
+            spec = doc.get("spec") if isinstance(doc.get("spec"), dict) else {}
+            self._record_reference_grant(ns, spec)
 
     def _validate_file(self, filepath: Path) -> None:
         try:
@@ -172,14 +199,23 @@ class K8sPlatformValidator:
                 f"`{kind}` graduated to `gateway.networking.k8s.io/v1`.",
                 "Upgrade `apiVersion` to `gateway.networking.k8s.io/v1`.",
             )
-        elif kind == "ReferenceGrant" and api == "gateway.networking.k8s.io/v1":
+        elif kind == "ReferencePolicy":
             self.add(
                 "KPLAT-API-001",
                 "CRITICAL",
                 loc,
-                f"`ReferenceGrant` `{name}` uses non-existent `gateway.networking.k8s.io/v1`",
-                "`ReferenceGrant` is served under `gateway.networking.k8s.io/v1beta1` in Gateway API Standard.",
-                "Set `apiVersion: gateway.networking.k8s.io/v1beta1`.",
+                f"Removed Gateway API `ReferencePolicy` `{name}` used",
+                "`ReferencePolicy` (`v1alpha2`) was replaced by `ReferenceGrant` (`gateway.networking.k8s.io/v1` in Gateway API v1.5+, or `v1beta1` on older clusters).",
+                "Migrate to `apiVersion: gateway.networking.k8s.io/v1` `kind: ReferenceGrant`.",
+            )
+        elif kind == "ReferenceGrant" and api not in {"gateway.networking.k8s.io/v1", "gateway.networking.k8s.io/v1beta1"}:
+            self.add(
+                "KPLAT-API-001",
+                "CRITICAL",
+                loc,
+                f"`ReferenceGrant` `{name}` uses unsupported `apiVersion: {api}`",
+                "Gateway API v1.5+ serves `ReferenceGrant` under `gateway.networking.k8s.io/v1` (with `v1beta1` supported on older clusters).",
+                "Set `apiVersion: gateway.networking.k8s.io/v1` (or `gateway.networking.k8s.io/v1beta1` on pre-v1.5 clusters).",
             )
         elif kind in {"ExternalSecret", "SecretStore", "ClusterSecretStore"} and api == "external-secrets.io/v1alpha1":
             self.add(
@@ -208,7 +244,7 @@ class K8sPlatformValidator:
             self._check_gateway(name, ns, spec, loc)
         elif kind in {"HTTPRoute", "GRPCRoute"}:
             self._check_route(kind, name, ns, spec, loc)
-        elif kind == "ReferenceGrant":
+        elif kind == "ReferenceGrant" and api in {"gateway.networking.k8s.io/v1", "gateway.networking.k8s.io/v1beta1"}:
             self._record_reference_grant(ns, spec)
         elif kind == "HorizontalPodAutoscaler":
             ref = spec.get("scaleTargetRef") if isinstance(spec.get("scaleTargetRef"), dict) else {}
@@ -226,8 +262,18 @@ class K8sPlatformValidator:
             self._check_argo_app(kind, name, spec, loc)
         elif kind == "ExternalSecret":
             self._check_external_secret(name, spec, loc)
-        elif kind in {"ValidatingWebhookConfiguration", "MutatingWebhookConfiguration", "ClusterPolicy"}:
-            self._check_admission(kind, name, doc, spec, loc)
+        elif kind in {
+            "ValidatingWebhookConfiguration",
+            "MutatingWebhookConfiguration",
+            "ClusterPolicy",
+            "Policy",
+            "CleanupPolicy",
+            "ClusterCleanupPolicy",
+            "ValidatingPolicy",
+            "MutatingPolicy",
+            "ImageValidatingPolicy",
+        }:
+            self._check_admission(api, kind, name, doc, spec, loc)
 
     def _extract_pod_spec_and_labels(self, kind: str, spec: Dict[str, Any]) -> Tuple[Optional[Dict[str, Any]], Dict[str, str]]:
         if kind == "Pod":
@@ -354,9 +400,20 @@ class K8sPlatformValidator:
             if not isinstance(rule, dict):
                 continue
             for bref in rule.get("backendRefs") or []:
-                if isinstance(bref, dict) and bref.get("namespace") and str(bref["namespace"]) != ns:
-                    bkind = str(bref.get("kind", "Service"))
-                    bname = str(bref.get("name", ""))
+                if not isinstance(bref, dict):
+                    continue
+                bkind = str(bref.get("kind", "Service"))
+                bname = str(bref.get("name", ""))
+                if bkind == "Service" and "port" in bref and (bref["port"] is None or isinstance(bref["port"], bool) or not isinstance(bref["port"], int)):
+                    self.add(
+                        "KPLAT-GW-001",
+                        "CRITICAL",
+                        f"{loc}:{name}",
+                        f"`{kind}` `{name}` backendRef `{bname}` has unresolved non-numeric `port: {bref['port']}`",
+                        "Gateway API `Service` `backendRefs` require an explicit numeric `port` (1-65535), not a named Service port.",
+                        f"Look up the numeric port on `Service` `{bname}` `spec.ports[]` and set an integer `port`.",
+                    )
+                if bref.get("namespace") and str(bref["namespace"]) != ns:
                     self._cross_ns_refs.append((ns, kind, str(bref["namespace"]), bkind, bname, f"{loc}:{name}"))
             for flt in rule.get("filters") or []:
                 if isinstance(flt, dict) and isinstance(flt.get("requestMirror"), dict):
@@ -420,7 +477,17 @@ class K8sPlatformValidator:
         if str(spec.get("refreshInterval", "1h")).strip() in {"0", "0s"} and refresh_policy not in {"CreatedOnce", "OnChange"}:
             self.add("KPLAT-ESO-001", "WARNING", loc, f"`ExternalSecret` `{name}` disables rotation (`refreshInterval: 0`)", "Rotated cloud credentials will never propagate to the Kubernetes `Secret`.", "Set `refreshInterval: 1h` (or explicit `refreshPolicy: CreatedOnce` if intentionally immutable).")
 
-    def _check_admission(self, kind: str, name: str, doc: Dict[str, Any], spec: Dict[str, Any], loc: str) -> None:
+    def _check_admission(self, api: str, kind: str, name: str, doc: Dict[str, Any], spec: Dict[str, Any], loc: str) -> None:
+        if kind in {"ClusterPolicy", "Policy", "CleanupPolicy", "ClusterCleanupPolicy"} and api.startswith("kyverno.io/"):
+            self.add(
+                "K8S-POL-001",
+                "WARNING",
+                loc,
+                f"Legacy Kyverno `{api}` `{kind}` `{name}` is deprecated in Kyverno 1.17 and removed in Kyverno 1.20",
+                "Kyverno 1.17 deprecated JMESPath `kyverno.io/v1` policies (`ClusterPolicy`, `Policy`, `CleanupPolicy`) ahead of removal in Kyverno 1.20.",
+                "Migrate to CEL-based `policies.kyverno.io/v1` (`ValidatingPolicy`, `MutatingPolicy`, `GeneratingPolicy`, `ImageValidatingPolicy`, `DeletingPolicy`) or native Kubernetes `admissionregistration.k8s.io/v1` `ValidatingAdmissionPolicy`.",
+            )
+
         if kind in {"ValidatingWebhookConfiguration", "MutatingWebhookConfiguration"}:
             for wh in doc.get("webhooks") or []:
                 if isinstance(wh, dict) and wh.get("failurePolicy") == "Fail":
@@ -445,7 +512,24 @@ class K8sPlatformValidator:
                         loc,
                         f"Kyverno `ClusterPolicy` `{name}` sets `failurePolicy: Fail` without excluding `kube-system`",
                         "Risks blocking critical `kube-system` pods when Kyverno admission replicas restart.",
-                        "Exclude `kube-system` in `rules[].exclude.any[].resources.namespaces`.",
+                        "Exclude `kube-system` in `rules[].exclude.any[].resources.namespaces` (and migrate to `policies.kyverno.io/v1` `ValidatingPolicy`).",
+                    )
+        elif kind in {"ValidatingPolicy", "MutatingPolicy", "ImageValidatingPolicy"} and api.startswith("policies.kyverno.io/"):
+            if spec.get("failurePolicy") == "Fail":
+                constraints_blob = json.dumps(
+                    {
+                        "matchConstraints": spec.get("matchConstraints") or {},
+                        "matchConditions": spec.get("matchConditions") or [],
+                    }
+                )
+                if "kube-system" not in constraints_blob:
+                    self.add(
+                        "KPLAT-ADM-001",
+                        "WARNING",
+                        loc,
+                        f"Kyverno `{kind}` `{name}` sets `failurePolicy: Fail` without excluding `kube-system` in `matchConstraints`",
+                        "If Kyverno webhook replicas are unavailable during node recovery, `kube-system` pods can be blocked from scheduling.",
+                        "Exclude `kube-system` via `spec.matchConstraints.namespaceSelector.matchExpressions` (`kubernetes.io/metadata.name` `NotIn` `[\"kube-system\"]`).",
                     )
 
     def _run_cross_resource_checks(self) -> None:
@@ -469,7 +553,7 @@ class K8sPlatformValidator:
                     rloc,
                     f"`{from_kind}` in `{from_ns}` references `{to_kind}` `{to_name}` in `{to_ns}` without a matching `ReferenceGrant` in `{to_ns}`",
                     "Gateway API blocks cross-namespace backend and TLS Secret references unless explicitly permitted by a `ReferenceGrant`.",
-                    f"Add a `gateway.networking.k8s.io/v1beta1` `ReferenceGrant` in namespace `{to_ns}` allowing `from` `{from_ns}` `{from_kind}` `to` `{to_kind}`.",
+                    f"Add a `gateway.networking.k8s.io/v1` `ReferenceGrant` (or `v1beta1` on pre-v1.5 clusters) in namespace `{to_ns}` allowing `from` `{from_ns}` `{from_kind}` `to` `{to_kind}`.",
                 )
 
         for pdb_ns, match_labels, min_avail, pdb_name, pdb_loc in self._pdbs:
@@ -556,11 +640,14 @@ spec:
         - name: shared-auth
           namespace: auth
           port: 8080
+        - name: shared-audit
+          namespace: audit
+          port: 8443
 ---
-apiVersion: gateway.networking.k8s.io/v1beta1
+apiVersion: gateway.networking.k8s.io/v1
 kind: ReferenceGrant
 metadata:
-  name: allow-orders
+  name: allow-orders-v1
   namespace: auth
 spec:
   from:
@@ -570,6 +657,41 @@ spec:
   to:
     - group: ""
       kind: Service
+---
+apiVersion: gateway.networking.k8s.io/v1beta1
+kind: ReferenceGrant
+metadata:
+  name: allow-orders-v1beta1
+  namespace: audit
+spec:
+  from:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      namespace: orders
+  to:
+    - group: ""
+      kind: Service
+---
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: disallow-latest-tag
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    namespaceSelector:
+      matchExpressions:
+        - key: kubernetes.io/metadata.name
+          operator: NotIn
+          values: ["kube-system", "kyverno"]
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["pods"]
+  validations:
+    - expression: "object.spec.containers.all(c, !c.image.endsWith(':latest'))"
+      message: "Mutable :latest tags are prohibited."
 """,
             encoding="utf-8",
         )
@@ -692,13 +814,13 @@ spec:
             "KPLAT-ARGO-001",
             "KPLAT-ESO-001",
             "KPLAT-ADM-001",
+            "K8S-POL-001",
         ):
             assert expected in codes, f"Missing {expected} in {codes}"
-        # Confirm both CronJob and bare Pod triggered KPLAT-SEC-001
         sec_msgs = " ".join(f.message for f in v_bad.findings if f.code == "KPLAT-SEC-001")
         assert "CronJob" in sec_msgs and "Pod" in sec_msgs
 
-    print("PASS  validate_k8s_platform.py self-test (Pod/CronJob PSS, Gateway ReferenceGrant, PDB, KEDA, Argo, ESO v1 & Admission verified)")
+    print("PASS  validate_k8s_platform.py self-test (Gateway v1/v1beta1 ReferenceGrant, Kyverno K8S-POL-001, PSS, PDB, KEDA, Argo & ESO verified)")
     return 0
 
 

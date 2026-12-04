@@ -4,7 +4,7 @@ description: "Configure and validate Dapr HTTP middleware pipelines (OAuth2, OID
 
 # `/dapr:middleware` - HTTP Middleware & Pipeline Security
 
-Generate and audit Dapr `middleware.http.*` components and `Configuration` pipelines (`httpPipeline` & `appHttpPipeline`) using `skills/dapr-building-blocks/references/middleware-and-pluggable.md` and `skills/dapr-shared/component-templates/middleware-and-bindings.md`.
+Generate and audit Dapr `middleware.http.*` components and `Configuration` pipelines (`httpPipeline` & `appHttpPipeline`) using `${CLAUDE_PLUGIN_ROOT}/skills/dapr-building-blocks/references/middleware-and-pluggable.md` and `${CLAUDE_PLUGIN_ROOT}/skills/dapr-shared/component-templates/middleware-and-bindings.md`.
 
 ## Supported Middleware Types
 

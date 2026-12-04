@@ -6,7 +6,7 @@ Single source of truth for open-source CNCF Dapr runtime, CLI, SDK, Helm, MCP, a
 
 | Artifact | Recommended Version | Notes |
 | :--- | :--- | :--- |
-| **Dapr Runtime (`daprd`)** | `1.19.x` (`>=1.19.1`) | Jobs API is stable (`/v1.0/jobs`); Workflow delta history, patching/versioning, `MCPServer`, and `WorkflowAccessPolicy` included. |
+| **Dapr Runtime (`daprd`)** | `1.19.x` (`>=1.19.1`) | Jobs API (`/v1.0/jobs`), `MCPServer`, and `WorkflowAccessPolicy` (`1.18+`, expanded in `1.19`); Workflow delta history, `is_patched`/`IsPatched` versioning, and `BinaryStore`/`Vector`/`Search` (`1.19+`). |
 | **Dapr CLI (`dapr`)** | `1.19.x` (`>=1.18.0`) | Installs `dapr_redis`, `dapr_placement`, `dapr_scheduler`, `dapr_zipkin` on `dapr init`. |
 | **Dapr Helm Chart (`dapr/dapr`)** | `1.19.x` | Repo `https://dapr.github.io/helm-charts/`. Supports `global.ha.enabled=true` and optional `global.scheduler.placement.enabled`. |
 | **Dapr Dashboard** | `dapr dashboard` / `0.15+` | Official open-source UI (`http://localhost:8080` locally or `dapr dashboard -k` in Kubernetes). |

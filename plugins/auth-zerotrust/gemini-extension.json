@@ -1,6 +1,6 @@
 {
   "name": "auth-zerotrust",
-  "version": "1.0.2",
+  "version": "1.1.0",
   "description": "Zero-Trust OAuth 2.1, Entra ID v2.0 & OBO, OpenFGA, OPA Rego v1, and Cedar authorization guardrails extension.",
   "contextFileName": "GEMINI.md"
 }

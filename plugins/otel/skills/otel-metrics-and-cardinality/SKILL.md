@@ -9,7 +9,8 @@ Prevent Prometheus/Mimir/CloudWatch series explosions while preserving instant d
 
 ## References
 - **Stable `SemConv v1.29+` attributes**: [semconv-v1-29-and-genai.md](../otel-shared/references/semconv-v1-29-and-genai.md)
-- **Cardinality rule `OTEL-003`**: [error-codes-and-anti-patterns.md](../otel-shared/references/error-codes-and-anti-patterns.md)
+- **SemConv version matrix & forbidden attributes**: [semconv-version-matrix-and-forbidden-attributes.md](../otel-shared/references/semconv-version-matrix-and-forbidden-attributes.md)
+- **Cardinality rules (`OTEL-003`, `OTEL-SPAN-001`)**: [error-codes-and-anti-patterns.md](../otel-shared/references/error-codes-and-anti-patterns.md)
 
 ---
 

@@ -4,7 +4,7 @@ description: "Configure 100% open-source OpenTelemetry tracing, Dapr 1.19 workfl
 
 # `/dapr:observability` - Open-Source Dapr & Agent Observability
 
-Scaffold production observability for Dapr 1.19+ and `dapr-agents` 1.x using `skills/dapr-cloud-and-kubernetes/references/observability-sre-and-alerts.md` and `skills/dapr-agents/references/observability-and-dotnet.md` (100% CNCF OpenTelemetry, Prometheus, Grafana, Zipkin/Tempo/Jaeger).
+Scaffold production observability for Dapr 1.19+ and `dapr-agents` 1.x using `${CLAUDE_PLUGIN_ROOT}/skills/dapr-cloud-and-kubernetes/references/observability-sre-and-alerts.md` and `${CLAUDE_PLUGIN_ROOT}/skills/dapr-agents/references/observability-and-dotnet.md` (100% CNCF OpenTelemetry, Prometheus, Grafana, Zipkin/Tempo/Jaeger).
 
 ## Workflow
 

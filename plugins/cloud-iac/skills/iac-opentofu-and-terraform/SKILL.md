@@ -7,7 +7,9 @@ description: "Author production OpenTofu (1.8+/1.11+) and Terraform (1.9+/1.11+)
 
 Build deterministic, state-locked `.tf` configurations across AWS, GCP, and Azure.
 
-## Reference
+## References
+- **OpenTofu `1.11+` / Terraform `1.11+` version matrix, `ephemeral` + `*_wo` secrets, state encryption & forbidden patterns**: [version-matrix-and-forbidden-patterns.md](../cloud-iac-shared/references/version-matrix-and-forbidden-patterns.md)
+- **GCP blueprint, native `.tftest.hcl` `mock_provider` unit tests & scanner pipeline**: [gcp-testing-scanners-and-finops.md](../iac-state-and-cicd-governance/references/gcp-testing-scanners-and-finops.md)
 - **Validator rules (`IAC-TF-001`, `IAC-SEC-*`, `IAC-DATA-001`)**: [private-dns-and-rule-catalog.md](../cloud-iac-shared/references/private-dns-and-rule-catalog.md)
 
 ---

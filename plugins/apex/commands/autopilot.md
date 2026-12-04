@@ -1,24 +1,30 @@
 ---
-description: "Opt-in 'Never Block on the Human' autonomous runner - self-grounds via scout + spec-challenger, defines a falsifiable Exit Predicate, logs decisions to .apex/decisions.tsv, proves runtime behavior, and pauses ONLY on the 4 Hard Gates"
-argument-hint: "<goal_or_task>"
+description: "Opt-in 'Never Block on the Human' autonomous runner - logs delegation ruling to .apex/decisions.tsv, runs plans or goals via per-task apex:slice-builder + apex:spec-auditor workers, proves runtime behavior, and pauses ONLY on the 4 Hard Gates"
+argument-hint: "[--inline] <goal_or_plan_path>"
 ---
 
 # `/apex:autopilot` - Never-Block Autonomous Execution
 
-Execute the target goal end-to-end under the **`autopilot`** gear (`skills/apex-router/references/playbooks.md`) without blocking on human Q&A for design forks or mid-run hurdles:
+> **Ownership**: You own the architecture, plan, `.apex/ledger/`, `.apex/decisions.tsv`, and verdicts - **NEVER write multi-task or above-`Surgical` implementation code in the main chat** (unless `--inline` is passed or `.apex/models.json` sets `"delegation": "inline"`).
 
-1. **Self-Ground & Define Falsifiable Exit Predicate**:
-   - Dispatch `scout` to inspect referenced files, existing patterns, types, and `git log` (`Look Before You Ask`).
-   - Log a session `start` row in `.apex/decisions.tsv`:
+Execute the target goal or plan end-to-end under the **`autopilot`** gear (`${CLAUDE_PLUGIN_ROOT}/skills/apex-router/references/playbooks.md`) without blocking on human Q&A:
+
+1. **Log Exit Predicate & Delegation Ruling First**:
+   - Resolve `delegation` (`"subagent"` default from `.apex/models.json`, or `"inline"` if `--inline` is passed) and log both `start` and `ruling` rows immediately:
      ```bash
      python "${CLAUDE_PLUGIN_ROOT}/skills/apex-execute-and-tdd/scripts/log_decision.py" --start "Exit Predicate: <exact checks>"
+     python "${CLAUDE_PLUGIN_ROOT}/skills/apex-execute-and-tdd/scripts/log_decision.py" --phase ruling --decision "Delegation: subagent (1-worker floor & per-task apex:slice-builder + apex:spec-auditor)" --why "Autopilot default delegation from .apex/models.json" --result kept
      ```
-2. **Prevent Dumb Shapes Internally (`spec-challenger`)**:
-   - Sketch a **Minimal Baseline** vs **Clean Domain Shape**. On multi-file or architectural scope, run `spec-challenger` cold against your draft plan to catch uncovered failure inputs, then record explicit rulings in `.apex/decisions.tsv` instead of waiting on `AskUserQuestion`.
-3. **Thin-Orchestrator Execution & Prototype Over Asking**:
-   - Maintain `.apex/ledger/` + `.apex/decisions.tsv`, read exact `file:line` signature spans before locking `Consumes` / `Produces`, and dispatch `slice-builder` (target tests only during `parallel-wave`; integrated gate at join), `investigator` (noisy bug traces), and `deslopper` (`>=80`-LOC diffs) so verbose logs stay out of main context.
-   - Settle empirical trade-offs (performance, compatibility, ergonomics) by running bounded spikes/benchmarks rather than guessing or stalling, and fix broken local fixtures or missing imports yourself (`log_decision.py`).
+   - **If given an existing plan path (`docs/apex/plans/...`)**: Initialize `.apex/ledger/<plan-slug>.md` (`Execution Mode: subagent (source: autopilot)`), extract briefs via `task_brief.py <plan_path> --emit-all .apex/briefs`, and jump directly to Step 3!
+2. **Self-Ground & Prevent Dumb Shapes (`apex:scout` + `apex:spec-challenger`)**:
+   - Resolve role models from `.apex/models.json` (`roles.scout.claude`, `roles.builder.claude`, `roles.judge.claude`; omit `model` when `"inherit"`, `balanced` defaults `"haiku"` / `"sonnet"` / `"opus"`).
+   - Dispatch `apex:scout` (`subagent_type: "apex:scout"`) to inspect referenced files, verbatim `file:line` boundary signatures, conventions, and `git log` (`Look Before You Ask`).
+   - Sketch a **Minimal Baseline** vs **Clean Domain Shape**. Above `Surgical`, run `apex:spec-challenger` (`subagent_type: "apex:spec-challenger"`) cold against your draft plan/contract, record rulings in `.apex/decisions.tsv`, and save a verifiable plan (`docs/apex/plans/YYYY-MM-DD-<slug>.md`) when multi-task (`validate_plan.py`).
+3. **Execute Every Task via `apex:slice-builder` + `apex:spec-auditor`**:
+   - Extract task briefs mechanically (`python "${CLAUDE_PLUGIN_ROOT}/skills/apex-execute-and-tdd/scripts/task_brief.py" <plan> --emit-all .apex/briefs`).
+   - Above `Surgical` (`1-2` known files, `<30 LOC`), dispatch **every** plan task (and >=1 worker on `Tactical` goals) via `Agent` (`subagent_type: "apex:slice-builder"`, `builder` role model) (`serial` when sharing files or `Produces -> Consumes` contracts; `parallel-wave` running target tests only when disjoint, with orchestrator running the suite gate at wave join), followed by `Agent` (`subagent_type: "apex:spec-auditor"`, `judge` role model) after **each** task (or joined parallel wave).
+   - Settle empirical forks via bounded spikes/benchmarks and fix mid-run fixture/import hurdles via `apex:slice-builder`, logging every ruling in `.apex/decisions.tsv`.
 4. **Pause ONLY on the 4 Hard Gates**:
    - (1) Destructive/irreversible data, schema, or git-history operations, (2) credential/auth/security exposure, (3) unapproved shared `git push`, deploy, or PR merge, or (4) genuine dead-end after 3 distinct approach pivots.
 5. **Prove, Unslop & Present Catch-Up Receipt**:
-   - Run `verify_evidence.py --ship` and `lean_diff_check.py`, run `spec-auditor` (+ `adversarial-judge` on high-risk or architectural diffs), and conclude with a **Verification Proof** block plus `log_decision.py --summary` so the human can audit every assumption on return.
+   - Dispatch `apex:deslopper` on diffs `>=80` LOC (or run `lean_diff_check.py --git` directly on smaller diffs), invoke `apex:adversarial-judge` on high-risk or `Architectural` diffs, run `verify_evidence.py --ship`, and conclude with a **Verification Proof** block plus `log_decision.py --summary`.

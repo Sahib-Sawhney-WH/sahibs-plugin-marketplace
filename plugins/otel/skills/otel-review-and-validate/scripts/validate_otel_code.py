@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""
-OpenTelemetry & Polyglot Structured Logging Code Validator (v1.0.1)
-Zero-dependency static analyzer (Python AST + C#, TypeScript/JS, Go, Java).
+r"""
+OpenTelemetry & Polyglot Structured Logging Code Validator (v1.1.0)
+Zero-dependency static analyzer (Python AST + C#/.NET, TypeScript/Node.js, Go, Java).
 
 Enforces:
   - OLOG-001: Unstructured `print(...)` / `Console.WriteLine(...)` in service modules
-  - OLOG-002: Dynamic f-string / `+` / `$"..."` / template literal inside log message template
+  - OLOG-002: Dynamic f-string / `+` / template literal inside Python/TS log message template
   - OLOG-003: Handled broad/unexpected exception logged via `logger.error(...)` without `exc_info=True`
   - OLOG-004: Duplicate `logger.exception(...)` + immediate `raise` log-and-rethrow amplification
   - OLOG-005: Silent `except Exception: pass` / bare `except: pass`
@@ -13,11 +13,16 @@ Enforces:
   - OLOG-007: `INFO` log inside unthrottled `for`/`while` hot loop or `/healthz`/`/readyz` probe endpoint
   - OLOG-008: Module-level `logging.basicConfig(...)` outside `if __name__ == "__main__":`
   - OLOG-009: Unguarded `logger.*` inside replayable workflow orchestrator (`is_replaying` omitted)
-  - OTEL-001: `SimpleSpanProcessor` paired with network `OTLPSpanExporter`
+  - OTEL-001: `SimpleSpanProcessor` paired with network `OTLPSpanExporter` / `OTLPTraceExporter`
   - OTEL-002: `TracerProvider()` / `MeterProvider()` / `LoggerProvider()` created inside per-request/task handler
   - OTEL-003: High-cardinality attribute (`user_id`, `request_id`, `trace_id`, `email`, `url.full`) on Metric `.add()`/`.record()`
   - OTEL-004: Retired/deprecated OpenTelemetry SemConv attributes (`http.method`, `http.status_code`, `net.peer.name`, `deployment.environment`, `gen_ai.system`)
   - OTEL-005: `TracerProvider` / `MeterProvider` / `LoggerProvider` configured with OTLP exporter but missing `shutdown()` / `force_flush()`
+  - OTEL-SDK-002: TS/Node.js `new NodeSDK` / `new BasicTracerProvider` inside request handlers or `SimpleSpanProcessor` in production code
+  - OTEL-LOG-001: C# `ILogger` string interpolation (`_logger.LogInformation($"Order {orderId}")`) instead of structured templates / `[LoggerMessage]`
+  - OTEL-LOG-002: TS/Node.js string-interpolated log messages (`console.*` / `logger.*`) leaking PII, secrets, or auth headers
+  - OTEL-SPAN-001: High-cardinality dynamic span/activity names (`tracer.startSpan(\`GET /users/${userId}\`)`, `ActivitySource.StartActivity($"User {userId}")`)
+  - OTEL-SPAN-002: C# recording exceptions on `Activity` without `ActivityStatusCode.Error` or swallowing exceptions silently
 """
 
 from __future__ import annotations
@@ -220,6 +225,150 @@ def _is_main_guard(stmt: ast.AST) -> bool:
         return False
     src = ast.unparse(stmt.test) if hasattr(ast, "unparse") else ""
     return "__name__" in src and "__main__" in src
+
+
+EXTENDED_SAFE_SUFFIXES = SAFE_METADATA_SUFFIXES + (
+    "_tokens",
+    "_verified",
+    "_domain",
+    "_hash",
+    "_digest",
+    "cancel_token",
+    "cancellation_token",
+    "csrf_token",
+    "page_token",
+    "next_token",
+    "continuation_token",
+    "sync_token",
+)
+JS_CS_SECRET_TOKENS = SENSITIVE_TOKENS + ("token", "cookie", "set_cookie", "bearer")
+JS_CS_PII_TOKENS = ("ssn", "social_security", "credit_card", "card_number", "email", "phone_number")
+
+
+def _strip_c_comments(text: str) -> str:
+    """Replace // and /* ... */ comments with spaces while preserving line numbers and string literals."""
+    out: List[str] = []
+    i = 0
+    n = len(text)
+    while i < n:
+        ch = text[i]
+        nxt = text[i + 1] if i + 1 < n else ""
+        if ch == "@" and nxt == '"':
+            out.append('@"')
+            i += 2
+            while i < n:
+                if text[i] == '"' and i + 1 < n and text[i + 1] == '"':
+                    out.append('""')
+                    i += 2
+                elif text[i] == '"':
+                    out.append('"')
+                    i += 1
+                    break
+                else:
+                    out.append(text[i])
+                    i += 1
+        elif ch in ('"', "'", "`"):
+            quote = ch
+            out.append(ch)
+            i += 1
+            while i < n:
+                c = text[i]
+                out.append(c)
+                if c == "\\" and i + 1 < n:
+                    out.append(text[i + 1])
+                    i += 2
+                    continue
+                i += 1
+                if c == quote:
+                    break
+        elif ch == "/" and nxt == "/":
+            out.append("  ")
+            i += 2
+            while i < n and text[i] != "\n":
+                out.append(" ")
+                i += 1
+        elif ch == "/" and nxt == "*":
+            out.append("  ")
+            i += 2
+            while i < n:
+                if text[i] == "*" and i + 1 < n and text[i + 1] == "/":
+                    out.append("  ")
+                    i += 2
+                    break
+                out.append("\n" if text[i] == "\n" else " ")
+                i += 1
+        else:
+            out.append(ch)
+            i += 1
+    return "".join(out)
+
+
+def _extract_balanced(text: str, open_idx: int, open_ch: str, close_ch: str, max_len: int = 6000) -> Optional[str]:
+    """Return substring inside balanced (open_ch..close_ch) starting at text[open_idx] == open_ch."""
+    if open_idx >= len(text) or text[open_idx] != open_ch:
+        return None
+    depth = 1
+    i = open_idx + 1
+    limit = min(len(text), open_idx + max_len)
+    while i < limit and depth > 0:
+        c = text[i]
+        if c == "@" and i + 1 < limit and text[i + 1] == '"':
+            i += 2
+            while i < limit:
+                if text[i] == '"' and i + 1 < limit and text[i + 1] == '"':
+                    i += 2
+                elif text[i] == '"':
+                    i += 1
+                    break
+                else:
+                    i += 1
+            continue
+        if c in ('"', "'"):
+            q = c
+            i += 1
+            while i < limit:
+                if text[i] == "\\":
+                    i += 2
+                    continue
+                if text[i] == q:
+                    i += 1
+                    break
+                i += 1
+            continue
+        if c == open_ch:
+            depth += 1
+        elif c == close_ch:
+            depth -= 1
+            if depth == 0:
+                return text[open_idx + 1 : i]
+        i += 1
+    return None
+
+
+def _line_of_offset(text: str, offset: int) -> int:
+    return text.count("\n", 0, offset) + 1
+
+
+def _find_sensitive_in_js_cs_expr(expr_text: str, include_pii: bool = False) -> Optional[str]:
+    if "REDACTED" in expr_text.upper():
+        return None
+    if re.search(r"\.(?:length|Length)\b", expr_text):
+        return None
+    if re.match(r"^\s*(?:Boolean|redact|mask|scrub|len)\s*\(", expr_text):
+        return None
+    low_expr = expr_text.lower()
+    if "bearer sk-" in low_expr or "sk-ant-" in low_expr:
+        return "api_key"
+    token_pool = JS_CS_SECRET_TOKENS + (JS_CS_PII_TOKENS if include_pii else ())
+    for raw_tok in re.findall(r"[A-Za-z_][A-Za-z0-9_-]*", expr_text):
+        if raw_tok.lower() in {"req", "request", "res", "headers", "header", "body", "user", "ctx", "env", "process", "config"}:
+            continue
+        norm = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", raw_tok.replace("-", "_")).lower()
+        if norm.startswith(SAFE_METADATA_PREFIXES) or norm.endswith(EXTENDED_SAFE_SUFFIXES):
+            continue
+        if any(st == norm or f"_{st}" in f"_{norm}_" or st in norm for st in token_pool):
+            return raw_tok
+    return None
 
 
 class OTelCodeValidator:
@@ -603,9 +752,10 @@ class OTelCodeValidator:
                         break
 
     def _check_csharp(self, filepath: Path, text: str) -> None:
-        is_service = any(tok in text for tok in ("ILogger", "WebApplication", "ControllerBase", "BackgroundService"))
-        for idx, raw in enumerate(text.splitlines(), start=1):
-            line = re.sub(r"(?<!:)//.*", "", raw)
+        clean = _strip_c_comments(text)
+        is_service = any(tok in clean for tok in ("ILogger", "WebApplication", "ControllerBase", "BackgroundService"))
+
+        for idx, line in enumerate(clean.splitlines(), start=1):
             if is_service and "Console.WriteLine(" in line:
                 self.add(
                     "OLOG-001",
@@ -615,30 +765,160 @@ class OTelCodeValidator:
                     "Bypasses `ILogger<T>` JSON formatting, scopes, and OpenTelemetry `TraceId`/`SpanId` correlation.",
                     "Inject `ILogger<T>` or use `[LoggerMessage]` source-generated methods.",
                 )
-            if re.search(r"\bLog(?:Information|Warning|Error|Critical|Debug|Trace)\s*\(\s*(?:[A-Za-z0-9_]+\s*,\s*)?\$\"", line):
+
+        # C# ILogger string interpolation / concatenation (OTEL-LOG-001) & secret leak (OLOG-006)
+        for m in re.finditer(r"\b(Log(?:Information|Warning|Error|Critical|Debug|Trace)|Log)\s*\(", clean):
+            method_name = m.group(1)
+            open_paren = m.end() - 1
+            call_args = _extract_balanced(clean, open_paren, "(", ")", max_len=2000)
+            if call_args is None:
+                continue
+            if method_name == "Log" and "LogLevel." not in call_args:
+                continue
+            lineno = _line_of_offset(clean, m.start())
+
+            has_interp = False
+            for im in re.finditer(r"(?:\$@|@\$|\$)\"((?:[^\"\\]|\\.|\"\")*)\"", call_args):
+                if re.search(r"(?<!\{)\{[^{}]+\}", im.group(1)):
+                    has_interp = True
+                    break
+            has_concat = bool(
+                re.search(r"\"[^\"]*\"\s*\+\s*[A-Za-z_]", call_args)
+                or re.search(r"\bstring\.Format\s*\(", call_args)
+            )
+            if has_interp or has_concat:
                 self.add(
-                    "OLOG-002",
+                    "OTEL-LOG-001",
                     "WARNING",
-                    f"{filepath}:{idx}",
-                    "C# string interpolation `$\"...\"` passed to `ILogger.Log*` (`CA2254`)",
-                    "Destroys structured property capture (`{OrderId}`) and message-template grouping in Application Insights / OTel.",
-                    "Use structured templates (`_logger.LogInformation(\"Order {OrderId}\", orderId)`) or `[LoggerMessage]`.",
+                    f"{filepath}:{lineno}",
+                    f"C# string interpolation/concatenation inside `{method_name}(...)` instead of structured message template (`CA2254`)",
+                    "Destroys structured `{PropertyName}` capture, allocates strings when disabled, and breaks log-template grouping in OTel / App Insights.",
+                    "Use structured message templates (`_logger.LogInformation(\"Order {OrderId}\", orderId)`) or compile-time `[LoggerMessage]`.",
                 )
-            if re.search(r"\bLog(?:Information|Warning|Error|Debug)\b[^;]*\b(?:password|apiKey|clientSecret|connectionString)\b", line, re.I):
-                if "REDACTED" not in line.upper():
+
+            if "REDACTED" not in call_args.upper():
+                non_template = re.sub(r"(?<!\$)\"(?:[^\"\\]|\\.)*\"", '""', call_args)
+                leaked = _find_sensitive_in_js_cs_expr(non_template, include_pii=False)
+                if leaked:
                     self.add(
                         "OLOG-006",
                         "CRITICAL",
-                        f"{filepath}:{idx}",
-                        "Potential credential/secret logged in C# `ILogger` call",
+                        f"{filepath}:{lineno}",
+                        f"Potential credential/secret `{leaked}` logged in C# `{method_name}(...)` call",
                         "Leaks sensitive material into telemetry storage.",
-                        "Remove secret arguments from log calls.",
+                        f"Remove `{leaked}` from log arguments and rely on redaction middleware.",
                     )
 
+        # C# High-cardinality ActivitySource.StartActivity($"User {userId}") (OTEL-SPAN-001)
+        for m in re.finditer(r"\bStartActivity\s*\(", clean):
+            open_paren = m.end() - 1
+            call_args = _extract_balanced(clean, open_paren, "(", ")", max_len=1500)
+            if call_args is None:
+                continue
+            lineno = _line_of_offset(clean, m.start())
+            first_arg = call_args.split(",", 1)[0].strip()
+            first_arg_unlabeled = re.sub(r"^name\s*:\s*", "", first_arg).strip()
+            im = re.match(r"^(?:\$@|@\$|\$)\"((?:[^\"\\]|\\.|\"\")*)\"$", first_arg_unlabeled)
+            is_high_card = False
+            if im and re.search(r"(?<!\{)\{[^{}]+\}", im.group(1)):
+                body = im.group(1).strip()
+                if not re.match(
+                    r"^(?:chat|embeddings|execute_tool|invoke_agent)\s+\{[A-Za-z0-9_.]*(?:model|agent|tool)[A-Za-z0-9_.]*\}$",
+                    body,
+                    re.I,
+                ):
+                    is_high_card = True
+            elif re.search(r"\"[^\"]*\"\s*\+\s*[A-Za-z0-9_.]", first_arg_unlabeled) or "string.Format(" in first_arg_unlabeled:
+                is_high_card = True
+
+            if is_high_card:
+                self.add(
+                    "OTEL-SPAN-001",
+                    "CRITICAL",
+                    f"{filepath}:{lineno}",
+                    "High-cardinality dynamic activity name passed to `StartActivity(...)`",
+                    "Interpolating IDs or request parameters into `Activity` names fragments trace grouping and explodes `spanmetrics` series.",
+                    "Pass a static low-cardinality operation name (`activitySource.StartActivity(\"Users.Get\")`) and attach IDs via `activity?.SetTag(\"user.id\", userId)`.",
+                )
+
+        # C# Activity exception status & silent catch swallowing (OTEL-SPAN-002)
+        covered_exc_offsets: Set[int] = set()
+        for m in re.finditer(r"\bcatch\b\s*(?:\(\s*([^)]*)\))?\s*(?:when\s*\([^)]*\)\s*)?\{", clean):
+            catch_param = (m.group(1) or "").strip()
+            open_brace = m.end() - 1
+            catch_body = _extract_balanced(clean, open_brace, "{", "}", max_len=6000)
+            if catch_body is None:
+                continue
+            catch_line = _line_of_offset(clean, m.start())
+            body_start_offset = open_brace + 1
+
+            exc_calls = list(
+                re.finditer(
+                    r"\.(?:RecordException|AddException)\s*\(|new\s+ActivityEvent\s*\(\s*\"exception\"",
+                    catch_body,
+                )
+            )
+            has_err_status = bool(
+                re.search(r"ActivityStatusCode\.Error|\"otel\.status_code\"\s*,\s*\"ERROR\"", catch_body)
+            )
+            if exc_calls:
+                for ec in exc_calls:
+                    covered_exc_offsets.add(body_start_offset + ec.start())
+                if not has_err_status:
+                    err_line = _line_of_offset(clean, body_start_offset + exc_calls[0].start())
+                    self.add(
+                        "OTEL-SPAN-002",
+                        "WARNING",
+                        f"{filepath}:{err_line}",
+                        "Exception recorded on `Activity` without setting `ActivityStatusCode.Error`",
+                        "In .NET OpenTelemetry, `AddException`/`RecordException` records an exception event but leaves `Activity.Status` as `Unset`, reporting failed traces as healthy.",
+                        "Call `activity?.SetStatus(ActivityStatusCode.Error, ex.Message)` alongside `activity?.AddException(ex)`.",
+                    )
+                continue
+
+            stripped_body = catch_body.strip()
+            is_broad = (not catch_param) or bool(
+                re.match(r"^(?:global::)?(?:System\.)?Exception(?:\s+[A-Za-z_][A-Za-z0-9_]*)?$", catch_param)
+            )
+            has_visibility = bool(
+                re.search(
+                    r"\bthrow\b|\bLog(?:Information|Warning|Error|Critical|Debug|Trace)\b|\.(?:Log|SetStatus)\s*\(|\b(?:_?logger|Console)\b",
+                    catch_body,
+                )
+            )
+            if stripped_body == "" or (is_broad and not has_visibility):
+                self.add(
+                    "OTEL-SPAN-002",
+                    "CRITICAL",
+                    f"{filepath}:{catch_line}",
+                    "Exception swallowed silently in C# `catch` block without setting `ActivityStatusCode.Error`, logging, or rethrowing",
+                    "Hides production failures with zero trace error status, log record, or caller notification.",
+                    "Record error status (`activity?.AddException(ex); activity?.SetStatus(ActivityStatusCode.Error, ex.Message);`), log with `ILogger`, or `throw;`.",
+                )
+
+        for em in re.finditer(r"\.(?:RecordException|AddException)\s*\(", clean):
+            if em.start() in covered_exc_offsets:
+                continue
+            if not re.search(r"ActivityStatusCode\.Error|\"otel\.status_code\"\s*,\s*\"ERROR\"", clean):
+                err_line = _line_of_offset(clean, em.start())
+                self.add(
+                    "OTEL-SPAN-002",
+                    "WARNING",
+                    f"{filepath}:{err_line}",
+                    "Exception recorded on `Activity` without setting `ActivityStatusCode.Error`",
+                    "Leaves `Activity.Status` as `Unset` on failed spans.",
+                    "Call `activity?.SetStatus(ActivityStatusCode.Error, ex.Message)` alongside `AddException`/`RecordException`.",
+                )
+
     def _check_ts_js(self, filepath: Path, text: str) -> None:
-        for idx, raw in enumerate(text.splitlines(), start=1):
-            line = re.sub(r"(?<!:)//.*", "", raw)
-            if re.search(r"\b(?:logger|log)\.(?:info|warn|error|debug|fatal)\s*\(\s*`[^`]*\$\{", line):
+        clean = _strip_c_comments(text)
+        low_name = filepath.name.lower()
+        is_test_file = low_name.endswith(
+            (".test.ts", ".spec.ts", ".test.tsx", ".spec.tsx", ".test.js", ".spec.js", ".test.jsx", ".spec.jsx")
+        ) or any(p in {"__tests__", "tests", "test"} for p in filepath.parts)
+
+        for idx, line in enumerate(clean.splitlines(), start=1):
+            if re.search(r"\b(?:logger|log|_logger)\.(?:info|warn|warning|error|debug|fatal)\s*\(\s*`[^`]*\$\{", line):
                 self.add(
                     "OLOG-002",
                     "WARNING",
@@ -656,6 +936,126 @@ class OTelCodeValidator:
                     "Performs blocking export on every span completion.",
                     "Use `BatchSpanProcessor`.",
                 )
+            if not is_test_file and re.search(r"\bnew\s+SimpleSpanProcessor\s*\(", line) and "InMemorySpanExporter" not in clean:
+                self.add(
+                    "OTEL-SDK-002",
+                    "WARNING",
+                    f"{filepath}:{idx}",
+                    "`SimpleSpanProcessor` used in production TypeScript/Node.js code",
+                    "Exports spans synchronously on every `span.end()`, blocking the Node.js event loop under production load.",
+                    "Replace `SimpleSpanProcessor` with `BatchSpanProcessor` (reserve `SimpleSpanProcessor` for unit tests with `InMemorySpanExporter`).",
+                )
+
+        # TS/Node.js SDK / Provider instantiated inside request handlers (OTEL-SDK-002)
+        reported_sdk_lines: Set[int] = set()
+        handler_scopes: List[tuple[int, str]] = []
+        for hm in re.finditer(
+            r"\b(?:(?:app|router|server|fastify|hono)\s*\.\s*(?:get|post|put|delete|patch|all|use|route)|createServer)\s*\(",
+            clean,
+        ):
+            open_p = hm.end() - 1
+            body = _extract_balanced(clean, open_p, "(", ")", max_len=8000)
+            if body is not None:
+                handler_scopes.append((open_p + 1, body))
+
+        for fm in re.finditer(
+            r"(?:@(?:Get|Post|Put|Delete|Patch|All)\s*\([^)]*\)\s*(?:public\s+|private\s+)?(?:async\s+)?[A-Za-z0-9_]+\s*\([^)]*\)\s*(?::[^{]+)?\{|"
+            r"(?:export\s+)?(?:default\s+)?(?:async\s+)?function\s+(?:GET|POST|PUT|DELETE|PATCH|handler|handleRequest)\s*\([^)]*\)\s*(?::[^{]+)?\{|"
+            r"\(\s*(?:req|request|ctx)\s*(?::[^,)]+)?,\s*(?:res|reply|response|next)\b[^)]*\)\s*(?::[^{=]+)?=>\s*\{)",
+            clean,
+        ):
+            open_b = fm.end() - 1
+            body = _extract_balanced(clean, open_b, "{", "}", max_len=8000)
+            if body is not None:
+                handler_scopes.append((open_b + 1, body))
+
+        for scope_offset, scope_body in handler_scopes:
+            for pm in re.finditer(
+                r"\bnew\s+(NodeSDK|BasicTracerProvider|NodeTracerProvider|MeterProvider|LoggerProvider)\s*\(",
+                scope_body,
+            ):
+                sdk_line = _line_of_offset(clean, scope_offset + pm.start())
+                if sdk_line not in reported_sdk_lines:
+                    reported_sdk_lines.add(sdk_line)
+                    cls_name = pm.group(1)
+                    self.add(
+                        "OTEL-SDK-002",
+                        "WARNING",
+                        f"{filepath}:{sdk_line}",
+                        f"`new {cls_name}(...)` instantiated inside request handler instead of once at startup",
+                        "Creating OpenTelemetry SDK/Provider instances per request leaks background batch timers, sockets, and memory.",
+                        f"Initialize `{cls_name}` once in an instrumentation entrypoint (`--import ./instrumentation.mjs`) before starting the HTTP server.",
+                    )
+
+        # TS/Node.js string-interpolated log messages with PII/secrets (OTEL-LOG-002)
+        for lm in re.finditer(
+            r"\b(?:console\.(?:log|info|warn|error|debug)|(?:logger|log|_logger)\.(?:info|warn|warning|error|debug|fatal|trace))\s*\(",
+            clean,
+        ):
+            open_p = lm.end() - 1
+            call_args = _extract_balanced(clean, open_p, "(", ")", max_len=2500)
+            if call_args is None or "REDACTED" in call_args.upper():
+                continue
+            lineno = _line_of_offset(clean, lm.start())
+            leaked_tok: Optional[str] = None
+
+            for tm in re.finditer(r"`((?:[^`\\]|\\.)*)`", call_args):
+                tpl_body = tm.group(1)
+                if "bearer sk-" in tpl_body.lower() or "sk-ant-" in tpl_body.lower():
+                    leaked_tok = "api_key"
+                    break
+                for expr_m in re.finditer(r"\$\{([^}]+)\}", tpl_body):
+                    cand = _find_sensitive_in_js_cs_expr(expr_m.group(1), include_pii=True)
+                    if cand:
+                        leaked_tok = cand
+                        break
+                if leaked_tok:
+                    break
+
+            if not leaked_tok and "+" in call_args and re.search(r"[\"'][^\"']*[\"']\s*\+|\+\s*[\"'][^\"']*[\"']", call_args):
+                non_str = re.sub(r"[\"'](?:[^\"'\\]|\\.)*[\"']", '""', call_args)
+                leaked_tok = _find_sensitive_in_js_cs_expr(non_str, include_pii=True)
+
+            if leaked_tok:
+                self.add(
+                    "OTEL-LOG-002",
+                    "CRITICAL",
+                    f"{filepath}:{lineno}",
+                    f"String-interpolated TypeScript/Node.js log leaks sensitive/PII value `{leaked_tok}`",
+                    "Interpolating auth headers, tokens, secrets, or PII into `console.*` / `logger.*` ships raw sensitive data to log storage and bypasses key-based redaction.",
+                    f"Remove `{leaked_tok}` from interpolated log strings and configure `pino` `redact.paths` + Collector OTTL scrubbing.",
+                )
+
+        # TS/Node.js high-cardinality span names (OTEL-SPAN-001)
+        for sm in re.finditer(r"\b(?:startSpan|startActiveSpan)\s*\(", clean):
+            open_p = sm.end() - 1
+            call_args = _extract_balanced(clean, open_p, "(", ")", max_len=2000)
+            if call_args is None:
+                continue
+            lineno = _line_of_offset(clean, sm.start())
+            stripped_args = call_args.lstrip()
+            is_high_card_span = False
+            tm = re.match(r"^`((?:[^`\\]|\\.)*)`", stripped_args)
+            if tm and "${" in tm.group(1):
+                tpl_body = tm.group(1).strip()
+                if not re.match(
+                    r"^(?:chat|embeddings|execute_tool|invoke_agent)\s+\$\{[A-Za-z0-9_.]*(?:model|agent|tool)[A-Za-z0-9_.]*\}$",
+                    tpl_body,
+                    re.I,
+                ):
+                    is_high_card_span = True
+            elif re.match(r"^(?:\"[^\"]*\"|'[^']*')\s*\+\s*[A-Za-z0-9_.$]", stripped_args):
+                is_high_card_span = True
+
+            if is_high_card_span:
+                self.add(
+                    "OTEL-SPAN-001",
+                    "CRITICAL",
+                    f"{filepath}:{lineno}",
+                    "High-cardinality dynamic span name passed to `startSpan` / `startActiveSpan`",
+                    "Embedding user IDs, order IDs, or raw URLs in span names breaks trace grouping and causes `spanmetrics` cardinality explosions.",
+                    "Use a static low-cardinality span name (`tracer.startActiveSpan(\"GET /users/{id}\", ...)`) and pass dynamic IDs via `span.setAttribute(\"user.id\", userId)`.",
+                )
 
     def _check_go_java(self, filepath: Path, text: str, ext: str) -> None:
         for idx, raw in enumerate(text.splitlines(), start=1):
@@ -669,7 +1069,18 @@ class OTelCodeValidator:
         low_text = text.lower()
         if not any(
             tok in low_text
-            for tok in ("opentelemetry", "set_attribute(", "setattribute(", "settag(", "gen_ai.", "activitysource")
+            for tok in (
+                "opentelemetry",
+                "set_attribute(",
+                "setattribute(",
+                "settag(",
+                "gen_ai.",
+                "activitysource",
+                "startspan(",
+                "startactivespan(",
+                "nodesdk",
+                "tracerprovider",
+            )
         ):
             return
         for idx, raw in enumerate(text.splitlines(), start=1):
@@ -725,9 +1136,59 @@ def process_order(order_id: str, secret_name: str, api_key_id: str) -> bool:
 """,
             encoding="utf-8",
         )
+        good_ts = root / "clean_server.ts"
+        good_ts.write_text(
+            """
+import { NodeSDK } from "@opentelemetry/sdk-node";
+import { BatchSpanProcessor } from "@opentelemetry/sdk-trace-base";
+import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-grpc";
+import { trace } from "@opentelemetry/api";
+import pino from "pino";
+
+const sdk = new NodeSDK({ spanProcessors: [new BatchSpanProcessor(new OTLPTraceExporter())] });
+sdk.start();
+const logger = pino();
+const tracer = trace.getTracer("orders");
+
+export async function handleOrder(orderId: string, inputTokens: number, hasToken: boolean) {
+  return tracer.startActiveSpan("POST /orders/{id}", async (span) => {
+    span.setAttribute("order.id", orderId);
+    logger.info({ orderId, inputTokens, hasToken }, "order.accepted");
+    span.end();
+  });
+}
+""",
+            encoding="utf-8",
+        )
+        good_cs = root / "CleanOrdersService.cs"
+        good_cs.write_text(
+            """
+using System.Diagnostics;
+using Microsoft.Extensions.Logging;
+
+public class CleanOrdersService {
+    private static readonly ActivitySource Source = new("Orders.Api");
+    private readonly ILogger<CleanOrdersService> _logger;
+
+    public void Execute(string orderId, string apiKeyId) {
+        using var activity = Source.StartActivity("Orders.Execute", ActivityKind.Internal);
+        activity?.SetTag("order.id", orderId);
+        try {
+            _logger.LogInformation("Processing order {OrderId} with key {ApiKeyId}", orderId, apiKeyId);
+        } catch (Exception ex) {
+            activity?.AddException(ex);
+            activity?.SetStatus(ActivityStatusCode.Error, ex.Message);
+            _logger.LogError(ex, "Order {OrderId} failed", orderId);
+            throw;
+        }
+    }
+}
+""",
+            encoding="utf-8",
+        )
         v_good = OTelCodeValidator()
-        assert v_good.validate_paths([good_py]), f"Expected good_py to pass: {v_good.findings}"
-        assert v_good.findings == [], f"Expected 0 findings on good_py, got {v_good.findings}"
+        assert v_good.validate_paths([good_py, good_ts, good_cs]), f"Expected good files to pass: {v_good.findings}"
+        assert v_good.findings == [], f"Expected 0 findings on good files, got {v_good.findings}"
 
         bad_py = root / "bad_service.py"
         bad_py.write_text(
@@ -779,18 +1240,43 @@ if __name__ == "__main__":
         bad_cs = root / "BadController.cs"
         bad_cs.write_text(
             """
+using System.Diagnostics;
 public class BadController {
+    private static readonly ActivitySource ActivitySource = new("Users");
     private readonly ILogger<BadController> _logger;
-    public void Run(string orderId, string password) {
+    public void Run(string userId, string orderId, string password) {
+        using var activity = ActivitySource.StartActivity($"User {userId}");
         Console.WriteLine(orderId);
         _logger.LogInformation($"Order {orderId} with {password}");
+        try {
+            DoWork();
+        } catch (Exception ex) {
+            activity?.RecordException(ex);
+        }
     }
 }
 """,
             encoding="utf-8",
         )
+        bad_ts = root / "bad_handler.ts"
+        bad_ts.write_text(
+            """
+import { NodeSDK } from "@opentelemetry/sdk-node";
+import { trace } from "@opentelemetry/api";
+
+const tracer = trace.getTracer("users");
+app.get("/users/:id", (req, res) => {
+  const sdk = new NodeSDK({});
+  sdk.start();
+  console.log(`Auth header: ${req.headers.authorization}`);
+  const span = tracer.startSpan(`GET /users/${req.params.id}`);
+  span.end();
+});
+""",
+            encoding="utf-8",
+        )
         v_bad = OTelCodeValidator()
-        assert not v_bad.validate_paths([bad_py, bad_cs])
+        assert not v_bad.validate_paths([bad_py, bad_cs, bad_ts])
         codes = {f.code for f in v_bad.findings}
         for expected in (
             "OLOG-001",
@@ -807,10 +1293,15 @@ public class BadController {
             "OTEL-003",
             "OTEL-004",
             "OTEL-005",
+            "OTEL-SDK-002",
+            "OTEL-LOG-001",
+            "OTEL-LOG-002",
+            "OTEL-SPAN-001",
+            "OTEL-SPAN-002",
         ):
             assert expected in codes, f"Missing expected code {expected} in {codes}"
 
-    print("PASS  validate_otel_code.py self-test (OLOG-001..009 & OTEL-001..005 verified with zero false positives)")
+    print("PASS  validate_otel_code.py self-test (OLOG-001..009, OTEL-001..005, OTEL-SDK-002, OTEL-LOG-001..002 & OTEL-SPAN-001..002 verified)")
     return 0
 
 

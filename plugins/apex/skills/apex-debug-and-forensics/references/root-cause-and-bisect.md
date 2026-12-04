@@ -27,14 +27,14 @@ Finds the exact offending commit in `O(log N)` steps with zero guesswork.
 ## 4. Live Runtime Forensics (`runtime-forensics`)
 When diagnosing a live symptom (idle CPU spin, memory growth, event-loop stall, UI glitch), instrument the running process rather than guessing from source:
 1. **Capture on the Matching Surface**: Collect a real CPU profile, heap snapshot, flamegraph, or Chrome DevTools Protocol (CDP) trace from the live target.
-2. **Parse Large Captures in a Subagent**: Never dump multi-megabyte profiles into the main thread (`P-08 Guard the Context Window`); have a subagent reduce the capture to the hot function, GC retainer chain, or runaway timer.
+2. **Parse Large Captures in `apex:investigator`**: Never dump multi-megabyte profiles into the main thread (`P-08 Binary Subagent Delegation & Plan-Time Signature Pinning`); dispatch `apex:investigator` (`subagent_type: "apex:investigator"`) to reduce the capture to the hot function, GC retainer chain, or runaway timer.
 3. **Confirm Mechanism Live**: Prove the hypothesis via targeted runtime instrumentation before writing a source patch, then map back to the exact `file:symbol:line` that allocates or schedules the work.
 
 ---
 
 ## 5. Captured Trace & Heap Dump Forensics (`trace-forensics`)
 When handed an existing profiling artifact (`.cpuprofile`, `.heapsnapshot`, `.json.gz` trace, `pprof`, spindump):
-1. **Load into a Queryable Shape First**: Inside a subagent, load raw JSON/profile rows into SQLite (one row per sample, frame, edge, or heap node) so you query exact aggregates instead of eyeballing raw JSON.
+1. **Load into a Queryable Shape First**: Inside `apex:investigator`, load raw JSON/profile rows into SQLite (one row per sample, frame, edge, or heap node) so you query exact aggregates instead of eyeballing raw JSON.
 2. **Walk to the Root**:
    - *CPU / Latency trace*: Query top self-time and total-time frames, then walk callers to the hot path.
    - *Memory leak*: Follow the retainer edge chain from leaked instances back to the GC root holding them alive.

@@ -5,7 +5,7 @@ argument-hint: "<table_name> [output_file]"
 
 # `/dataverse:export` - Paginated Dataverse Data Export
 
-Export filtered Dataverse data to CSV or JSON (`skills/dataverse-queries/SKILL.md`).
+Export filtered Dataverse data to CSV or JSON (load the `dataverse-queries` skill).
 
 ## Workflow
 1. **Inspect Columns**: Call `dataverse_get_table_info` and confirm explicit `$select` columns (always include the primary ID column; avoid `SELECT *`), `$filter`, and row cap.

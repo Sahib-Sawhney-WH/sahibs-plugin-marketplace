@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Fine-Grained Authorization Policy Verifier (`check_authz_model.py` v1.0.1)
+Fine-Grained Authorization Policy Verifier (`check_authz_model.py` v1.1.0)
 Inspects OpenFGA (`.fga`), OPA Rego (`.rego`), and Cedar (`.cedar`) files exclusively for
 type/relation graph completeness, Rego v1 readiness, and fail-closed defaults.
 """

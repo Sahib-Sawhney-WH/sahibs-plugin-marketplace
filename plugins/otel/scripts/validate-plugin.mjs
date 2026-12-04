@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Cross-Agent Master OpenTelemetry & Logging Plugin Validator (v1.0.0)
+ * Cross-Agent Master OpenTelemetry & Logging Plugin Validator (v1.1.0)
  */
 
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
@@ -175,26 +175,52 @@ check(`skills frontmatter valid across ${skillFolders.length} skills`, fmErrors)
 check(`skill description budget (${totalDescChars} / 4500 chars; Codex cap is 8000)`, budgetErrors);
 
 const cmdAgentErrors = [];
+const VALID_EFFORTS = new Set(['low', 'medium', 'high', 'max']);
 const commandsDir = join(root, 'commands');
 if (existsSync(commandsDir)) {
   for (const f of readdirSync(commandsDir).filter((x) => x.endsWith('.md'))) {
-    const fm = parseFrontmatter(readFileSync(join(commandsDir, f), 'utf8'));
+    const rawCmd = readFileSync(join(commandsDir, f), 'utf8');
+    const fm = parseFrontmatter(rawCmd);
     if (!fm || !fm.description) {
       cmdAgentErrors.push(`commands/${f}: missing YAML frontmatter description`);
+    }
+    const lineCount = rawCmd.trimEnd().split(/\r?\n/).length;
+    if (lineCount < 18) {
+      cmdAgentErrors.push(`commands/${f}: expected >= 18 lines procedural checklist, got ${lineCount}`);
     }
   }
 }
 const agentsDir = join(root, 'agents');
 if (existsSync(agentsDir)) {
   for (const f of readdirSync(agentsDir).filter((x) => x.endsWith('.md'))) {
-    const fm = parseFrontmatter(readFileSync(join(agentsDir, f), 'utf8'));
+    const rawAgent = readFileSync(join(agentsDir, f), 'utf8');
+    const fm = parseFrontmatter(rawAgent);
     const expectedAgent = f.replace(/\.md$/, '');
     if (!fm || fm.name !== expectedAgent || !fm.description || !fm.tools) {
       cmdAgentErrors.push(`agents/${f}: must have YAML frontmatter name="${expectedAgent}", description, and tools`);
+      continue;
+    }
+    const toolsList = fm.tools
+      .replace(/^\[|\]$/g, '')
+      .split(',')
+      .map((t) => t.trim())
+      .filter(Boolean);
+    if (!toolsList.includes('Skill')) {
+      cmdAgentErrors.push(`agents/${f}: tools must include "Skill"`);
+    }
+    if (toolsList.includes('Agent') || toolsList.includes('Task')) {
+      cmdAgentErrors.push(`agents/${f}: tools must NOT include "Agent" or "Task" (nested subagent spawning is forbidden)`);
+    }
+    if (!fm.effort || !VALID_EFFORTS.has(fm.effort)) {
+      cmdAgentErrors.push(`agents/${f}: must specify valid effort (low|medium|high|max), got "${fm.effort || ''}"`);
+    }
+    const lineCount = rawAgent.trimEnd().split(/\r?\n/).length;
+    if (lineCount < 25) {
+      cmdAgentErrors.push(`agents/${f}: expected >= 25 lines step-by-step procedure, got ${lineCount}`);
     }
   }
 }
-check('commands/*.md and agents/*.md frontmatter valid', cmdAgentErrors);
+check('commands/*.md and agents/*.md frontmatter, Skill/no-Agent tools, effort & depth valid', cmdAgentErrors);
 
 const hookErrors = [];
 const hooksJson = join(root, 'hooks', 'hooks.json');

@@ -7,7 +7,7 @@ Verified against upstream `github.com/dapr/dapr-agents` (`1.0.0` through `1.1.1+
 > - **Exact `dapr-agents` Feature Version Floors** (verified from `github.com/dapr/dapr-agents` releases):
 >   - `>=1.0.0`: `DurableAgent`, `AgentRunner`, `Agents-as-Tools` (`sub.register(runtime)`), `ToolExecutionMode`
 >   - `>=1.0.3`: `Hooks` (`before_tool_call`, `before_llm_call`, `after_llm_call`), `RequireApproval` (HITL), `AnthropicChatClient`, `ContextAwareLogger`, `DAPR_GRPC_MAX_INBOUND_MESSAGE_SIZE_BYTES`
->   - `>=1.0.4`: Sidecar `MCPServer` auto-discovery via metadata API + workflow MCP execution (requires Dapr `1.19+` for `kind: MCPServer` CRD)
+>   - `>=1.0.4`: Sidecar `MCPServer` auto-discovery via metadata API + workflow MCP execution (requires Dapr `1.18+` for `kind: MCPServer` CRD)
 >   - `>=1.0.6`: Streaming agents, `dapr-agents[drasi]`, `LiteLLM`, `Deny(code, details)`
 >   - `>=1.0.7` (`>=1.0.9` for local session resume fix): `ClaudeAgentExecutor` (`dapr-agents[claude]`)
 >   - `>=1.1.0`: `AgentMemoryConfig.summarize_on_completion`, named workflow versions, native Dapr `1.19` `dapr[fastapi,workflow]` packaging

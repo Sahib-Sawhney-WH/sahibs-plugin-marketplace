@@ -1,4 +1,4 @@
-# Contributing to GraphQL Bridge (`v1.0.3`)
+# Contributing to GraphQL Bridge (`v1.1.0`)
 
 ## Required Pre-PR Checks
 

@@ -10,6 +10,8 @@ Wire deterministic, low-overhead OpenTelemetry tracing, metrics, and logs withou
 ## References
 - **Async `contextvars`, thread pools & queue header propagation**: [propagation-and-context.md](./references/propagation-and-context.md)
 - **Stable `SemConv v1.29+` attribute names**: [semconv-v1-29-and-genai.md](../otel-shared/references/semconv-v1-29-and-genai.md)
+- **SDK v1/v2 stability matrix & forbidden APIs/attributes**: [semconv-version-matrix-and-forbidden-attributes.md](../otel-shared/references/semconv-version-matrix-and-forbidden-attributes.md)
+- **Zero-code K8s Operator `Instrumentation` & Declarative SDK YAML**: [operator-autoinstrumentation-logs-sampling-and-ebpf.md](../otel-collector-and-pipelines/references/operator-autoinstrumentation-logs-sampling-and-ebpf.md)
 
 ---
 

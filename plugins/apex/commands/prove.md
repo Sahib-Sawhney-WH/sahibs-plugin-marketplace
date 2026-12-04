@@ -5,7 +5,7 @@ argument-hint: "[command_or_feature]"
 
 # `/apex:prove` - Hard Runtime Verification Gate
 
-Prove work is genuinely complete (`skills/apex-verify-and-prove/SKILL.md`):
+Prove work is genuinely complete (`${CLAUDE_PLUGIN_ROOT}/skills/apex-verify-and-prove/SKILL.md`):
 
 1. Identify the real user-facing surface (CLI, HTTP endpoint, DB state, UI, test suite) and the **one blast-radius safety fact** the change relies on.
 2. Run `python "${CLAUDE_PLUGIN_ROOT}/skills/apex-verify-and-prove/scripts/verify_evidence.py" --cmd "..."` (passing `--ship` when finishing a branch/PR so `EVD-001` blocks `0 tests` runs and `EVD-002` blocks `--tier affected` without a verified CI full-suite workflow).

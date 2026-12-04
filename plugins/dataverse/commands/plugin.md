@@ -5,7 +5,7 @@ argument-hint: "[entity_and_stage_or_custom_api]"
 
 # `/dataverse:plugin` - Server-Side C# `IPlugin` & Custom API Builder
 
-Build or refactor server-side Dataverse plug-ins and Custom APIs (`skills/dataverse-plugins-and-custom-apis/SKILL.md`).
+Build or refactor server-side Dataverse plug-ins and Custom APIs (load the `dataverse-plugins-and-custom-apis` skill).
 
 ## Guardrails Enforced
 1. **Stateless Singleton (`DDV-PLG-001`)**: `private readonly` constructor config fields only - zero mutable instance fields!

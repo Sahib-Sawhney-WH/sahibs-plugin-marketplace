@@ -191,7 +191,7 @@ class DaprUpgradeScanner:
 
 CLUSTER_RUNBOOK = """## Zero-Downtime Dapr 1.19 Kubernetes Upgrade & Rollback Runbook
 
-1. **Apply Updated CRDs BEFORE `helm upgrade`** (`helm upgrade` skips CRDs; omitting this strips `WorkflowAccessPolicy.requires` and `Configuration` workflow latency buckets):
+1. **Apply Updated CRDs BEFORE `helm upgrade`** (`helm upgrade` skips CRDs; `MCPServer` and `WorkflowAccessPolicy` arrived in Dapr `1.18+` and expanded in `1.19`, so omitting this strips `1.19` schema additions such as `Configuration` workflow latency buckets and updated `WorkflowAccessPolicy.requires` / `MCPServer` fields):
    ```bash
    kubectl apply -f https://raw.githubusercontent.com/dapr/dapr/v1.19.0/charts/dapr/crds/configuration.yaml
    kubectl apply -f https://raw.githubusercontent.com/dapr/dapr/v1.19.0/charts/dapr/crds/workflowaccesspolicy.yaml

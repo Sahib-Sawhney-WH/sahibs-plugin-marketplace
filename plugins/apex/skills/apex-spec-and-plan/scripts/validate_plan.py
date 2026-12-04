@@ -25,14 +25,37 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import List
 
-TASK_HEADER_RE = re.compile(r"^#{2,4}\s+(?:Task|Step|Slice)\s+\d+", re.IGNORECASE | re.MULTILINE)
+TASK_HEADER_RE = re.compile(r"^(#{2,4})\s+(Task|Step|Slice)\s+\d+", re.IGNORECASE | re.MULTILINE)
+FENCE_OPEN_RE = re.compile(r"^\s{0,3}(`{3,}|~{3,})")
 CHECKBOX_RE = re.compile(r"^\s*-\s*\[[ xX]\]\s+", re.MULTILINE)
-FILE_PATH_RE = re.compile(r"(?:\bFiles?\s*:|`[A-Za-z0-9_./\\-]+\.[a-zA-Z0-9]{1,6}`)", re.IGNORECASE)
-VERIFY_CMD_RE = re.compile(r"(?:\b(?:Verify|Verification|Proof|Test\s+Command)\s*:\s*\S+|```(?:bash|sh|powershell|cmd)\s*\r?\n\s*\S+)", re.IGNORECASE)
+FILE_PATH_RE = re.compile(r"(?:\bFiles?\s*:|`[A-Za-z0-9_./\\\[\]+@-]+\.[a-zA-Z0-9]{1,8}(?::\d+(?:-\d+)?)?`)", re.IGNORECASE)
+VERIFY_CMD_RE = re.compile(r"(?:\b(?:Verify(?:\s+(?:RED|GREEN))?|Verification|Proof|Test\s+Command)\s*:\s*\S+|```(?:bash|sh|powershell|cmd)\s*\r?\n\s*\S+)", re.IGNORECASE)
 VAGUE_PHRASE_RE = re.compile(
     r"\b(?:TBD|TODO:\s*fill\s+in|update\s+as\s+needed|handle\s+edge\s+cases\s+appropriately|adjust\s+accordingly|etc\.\s+as\s+necessary)\b",
     re.IGNORECASE,
 )
+
+
+def _mask_fences(text: str) -> str:
+    out: List[str] = []
+    fence_char = ""
+    fence_len = 0
+    for line in text.splitlines(keepends=True):
+        nl = "\r\n" if line.endswith("\r\n") else ("\n" if line.endswith("\n") else "")
+        body = line[: len(line) - len(nl)]
+        m = FENCE_OPEN_RE.match(body)
+        if not fence_char:
+            if m:
+                fence_char = m.group(1)[0]
+                fence_len = len(m.group(1))
+            out.append(line)
+        else:
+            close_m = re.match(rf"^\s{{0,3}}{re.escape(fence_char)}{{{fence_len},}}\s*$", body)
+            out.append((" " * len(body)) + nl)
+            if close_m:
+                fence_char = ""
+                fence_len = 0
+    return "".join(out)
 
 
 @dataclass
@@ -46,8 +69,13 @@ class PlanFinding:
 
 def validate_plan_text(text: str, label: str = "<plan>") -> List[PlanFinding]:
     findings: List[PlanFinding] = []
-    task_matches = list(TASK_HEADER_RE.finditer(text))
-    has_checkboxes = bool(CHECKBOX_RE.search(text))
+    masked = _mask_fences(text)
+    raw_matches = list(TASK_HEADER_RE.finditer(masked))
+    primary = [m for m in raw_matches if m.group(2).lower() in ("task", "slice")]
+    chosen = primary if primary else raw_matches
+    top_level = min((len(m.group(1)) for m in chosen), default=0)
+    task_matches = [m for m in chosen if len(m.group(1)) == top_level]
+    has_checkboxes = bool(CHECKBOX_RE.search(masked))
 
     if not task_matches and not has_checkboxes:
         findings.append(
@@ -98,7 +126,7 @@ def validate_plan_text(text: str, label: str = "<plan>") -> List[PlanFinding]:
                 )
             )
 
-    for lineno, line in enumerate(text.splitlines(), start=1):
+    for lineno, line in enumerate(masked.splitlines(), start=1):
         vm = VAGUE_PHRASE_RE.search(line)
         if vm:
             findings.append(

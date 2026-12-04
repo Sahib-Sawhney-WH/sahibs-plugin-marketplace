@@ -20,6 +20,6 @@ Performs read-only static reviews across Microsoft Dataverse & Dynamics 365 proj
    python "${CLAUDE_SKILL_DIR}/scripts/validate_dataverse_xml.py" .
    ```
 2. **Load Targeted Audit Rules & Error Catalog**:
-   - Consult [references/audit-rules.md](./references/audit-rules.md) (`DDV-AUTH-*`, `DDV-PY-*`, `DDV-ODATA-*`, `DDV-PLG-*`, `DDV-JS-*`, `DSOL-*`, `DPCF-*`) and [../dataverse-shared/error-codes.md](../dataverse-shared/error-codes.md).
+   - Consult [references/audit-rules.md](./references/audit-rules.md) (`DDV-AUTH-*`, `DDV-PY-*`, `DDV-ODATA-*`, `DDV-PLG-*`, `DDV-JS-*`, `DSOL-*`, `DPCF-*`), [../dataverse-sdk/references/sdk-v0-to-v1-migration-and-troubleshooting.md](../dataverse-sdk/references/sdk-v0-to-v1-migration-and-troubleshooting.md), and [../dataverse-shared/error-codes.md](../dataverse-shared/error-codes.md).
 3. **Emit Canonical Report**:
    - Format findings strictly per [../dataverse-shared/review-report-format.md](../dataverse-shared/review-report-format.md). Never output secret values, and never modify files unless explicitly asked to fix findings.

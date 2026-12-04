@@ -5,14 +5,14 @@
 | Ecosystem | Package / Tool | Version | Notes |
 | :--- | :--- | :--- | :--- |
 | **Dataverse Web API** | OData v4 REST endpoint | `v9.2` | Root path `/api/data/v9.2/`; OAuth scope is **root** `https://<org>.crm.dynamics.com/.default`. |
-| **Python (`>=3.10`)** | `PowerPlatform-Dataverse-Client` | `>=1.0.0` GA | Explicit namespaces (`client.records`, `client.query`, `client.tables`, `client.files`, `client.batch`, `client.dataframe`). Add `[async]` for `AsyncDataverseClient`. |
+| **Python (`>=3.10`)** | `PowerPlatform-Dataverse-Client` | `v1.2.0` (`>=1.2.0,<2.0.0` GA `1.x` line) | Explicit namespaces (`client.records`, `client.query`, `client.tables`, `client.files`, `client.batch`, `client.dataframe`). Add `[async]` for `AsyncDataverseClient`. |
 | **Python Auth** | `azure-identity` | `>=1.19.0` | Prefer `DefaultAzureCredential` / `ManagedIdentityCredential` / `ClientCertificateCredential`. |
 | **.NET (`net8.0+` / `net462`)** | `Microsoft.PowerPlatform.Dataverse.Client` | `>=1.2.x` | Thread-safe `ServiceClient` + `IOrganizationServiceAsync2` + `Clone()` pool. |
 | **.NET Keyless Auth** | `Microsoft.PowerPlatform.Dataverse.Client.AzAuth` | `>=1.1.35` | Bridges `DefaultAzureCredential` & Managed Identity into `ServiceClient`. |
 | **C# Server Plug-ins** | `Microsoft.CrmSdk.CoreAssemblies` + NuGet Plug-in Package | `>=9.0.2.56` (`net462` assembly inside `.nupkg`) | Sandbox runs .NET Framework 4.6.2 runtime; package dependencies via **Dependent Assembly NuGet `.nupkg`** (`pac plugin init`). |
 | **Power Platform CLI** | `pac` (`Microsoft.PowerApps.CLI.Tool`) | Latest (`1.38+`) | `pac auth`, `pac solution`, `pac modelbuilder`, `pac plugin`, `pac pcf`, `pac managed-identity`. |
 | **PCF Controls** | `pcf-scripts` / `pcf-start` + Host `React` `16.14.0` & `Fluent` `9.46.2` | Virtual Control | Prefer `control-type="virtual"` to share host React & Fluent UI v9 without bundle bloat. |
-| **Dataverse MCP** | Managed `/api/mcp` OR local `mcp/dataverse_server.py` | `v2.0.0` | Remote `https://<org>.crm.dynamics.com/api/mcp` for Copilot Studio/governed clients; local 22-tool Python MCP server for dev, `$batch`, FetchXML, and offline/custom scripts. |
+| **Dataverse MCP** | Managed `/api/mcp` OR local `mcp/dataverse_server.py` | `v2.2.0` (`mcp>=1.8.0,<3.0.0`) | Remote `https://<org>.crm.dynamics.com/api/mcp` for Copilot Studio/governed clients; local 22-tool Python MCP server (MCP SDK v1 & v2 compatible, safe `DATAVERSE_READ_ONLY=true` default) for dev, `$batch`, FetchXML, and custom scripts. |
 
 ---
 

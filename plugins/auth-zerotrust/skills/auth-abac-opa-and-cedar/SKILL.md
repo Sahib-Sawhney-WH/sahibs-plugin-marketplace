@@ -5,7 +5,11 @@ description: "Author fail-closed OPA Rego v1 (import rego.v1, default allow := f
 
 # Policy-as-Code ABAC (`OPA Rego v1` & `Cedar`)
 
-Write deterministic, fail-closed authorization policies with unit tests and static model verification.
+Write deterministic, fail-closed authorization policies with explicit tenant isolation, unit tests, and static model verification.
+
+## References
+- **Multi-tenant PostgreSQL `FORCE ROW LEVEL SECURITY` companion blueprint**: [obo-passkeys-and-postgres-rls-blueprints.md](../auth-entra-id-and-obo/references/obo-passkeys-and-postgres-rls-blueprints.md)
+- **`AUTH-POL-001` & forbidden policy patterns**: [version-matrix-idp-comparison-and-forbidden-patterns.md](../auth-zerotrust-shared/references/version-matrix-idp-comparison-and-forbidden-patterns.md)
 
 ---
 
@@ -21,12 +25,14 @@ import rego.v1
 default allow := false
 
 allow if {
+    not input.subject.suspended
     input.subject.tenant_id == input.resource.tenant_id
     "orders:read" in input.subject.scopes
 }
 
 allow if {
     "platform:admin" in input.subject.roles
+    input.subject.mfa_verified == true
     not input.resource.legal_hold
 }
 ```
@@ -49,7 +55,7 @@ forbid (
     resource
 )
 when {
-    principal.isSuspended == true
+    principal.isSuspended == true || resource.hasLegalHold == true
 };
 ```
 

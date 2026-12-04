@@ -6,10 +6,10 @@
 | :--- | :--- | :--- | :--- |
 | **Typical Size** | `<30 LOC`, `1-2` known files | `30-250 LOC`, `3-5` files | `>250 LOC`, `6+` files, or cross-service |
 | **Ambiguity** | Clear, single interpretation | Minor implementation choices | Product/UX trade-offs, new API/schema/state machine |
-| **Upfront Gate (`adaptive`)** | None - execute inline | 3-bullet **Inline Contract** + task list | **Socratic Spec + Bite-Sized Plan + User Sign-Off** |
-| **Upfront Gate (`autopilot`)** | None - execute inline | Falsifiable Exit Predicate + `.apex/decisions.tsv` | `scout` + internal `spec-challenger` + `.apex/decisions.tsv` (zero human block unless Hard Gate) |
-| **Upfront Gate (`collaborative`)** | None - execute inline | Concise Spec + User Sign-Off | Full Spec + Plan + User Sign-Off |
-| **Subagents** | Direct inline | Output-volume triggered (`scout`, `investigator`, `slice-builder`, `deslopper`) + `spec-auditor` (Opus `judge` if high-risk) | `scout` -> `slice-builder`(s) -> `spec-auditor` + `adversarial-judge` + `deslopper` |
+| **Upfront Gate (`adaptive`)** | None - execute inline | 3-bullet **Short Contract** + checklist | **Socratic Spec + Plan + Execution Choice (`Subagent-driven` default vs `Inline`)** |
+| **Upfront Gate (`autopilot`)** | None - execute inline | Falsifiable Exit Predicate + delegation ruling in `.apex/decisions.tsv` | `apex:scout` + `apex:spec-challenger` + Plan + delegation ruling in `.apex/decisions.tsv` |
+| **Upfront Gate (`collaborative`)** | None - execute inline | **Short Contract** + Execution Choice + Sign-Off | Full Spec + Plan + Execution Choice + Sign-Off |
+| **Subagents (`delegation="subagent"`)** | `0` `Agent` calls (inline) | **1-Worker Floor**: `>=1` `apex:slice-builder` + `apex:spec-auditor` (+ `apex:scout` / `apex:investigator` as needed) | **Every Plan Task**: `task_brief.py` -> `apex:slice-builder` + `apex:spec-auditor` (+ `apex:adversarial-judge` + `apex:deslopper`) |
 | **Worktree** | Current checkout | Current checkout | Current checkout (or opt-in `.apex/worktrees/<branch>` anchored to `HEAD` - never built-in `isolation: worktree`) |
 | **Exit Gate** | Proof command + zero-slop diff | Safe suite gate + `lean_diff_check.py` | `verify_evidence.py --ship` + `lean_diff_check.py` + 2-stage review |
 
@@ -38,12 +38,12 @@
 
 ## 4. Two-Stage Independent Review Rubric
 
-### Stage A - `spec-auditor` (Did We Build the Right Thing Without Bloat?)
+### Stage A - `apex:spec-auditor` (Did We Build the Right Thing Without Bloat?)
 1. Every explicit requirement and acceptance criterion from the prompt/spec is implemented and tested.
 2. Zero unrequested features, config knobs, or speculative abstractions crept into the diff.
 3. **Lean Test Admission**: Every newly committed test pins a real recorded runtime/wire shape or a reachable safety invariant (1 parametrized test per behavior; zero mock `return X -> assert X` tautologies, type/schema-guaranteed tests, boundary-refused interior tests, `2^N` boolean flag grids, or session-scoped repo-walk AST memory hogs).
 
-### Stage B - `adversarial-judge` (Is It Sound, Safe, and Lean? - Risk-Gated on Tactical, Mandatory on Architectural)
+### Stage B - `apex:adversarial-judge` (Is It Sound, Safe, and Lean? - Risk-Gated on Tactical, Mandatory on Architectural)
 1. **State Invariants & Reachability Classification**: Timeouts, retries, empty inputs, concurrent races, partial failures, and rollback paths behave deterministically. Security and data-loss defects remain blocking everywhere; non-security internal-helper issues blocked by upstream boundary parsing are downgraded to `Latent (Not Reachable Today)` rather than turned into synthetic tests.
 2. **Security Boundaries**: Authz, path containment, secret handling, injection/SSRF surfaces checked.
 3. **Subtract-Before-Add (Code & Tests)**: Can any new helper, class, flag, zero-value test, or 30% of added lines be deleted or folded into types/boundaries while preserving clarity and behavior?

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Cross-Agent Master K8s Platform Plugin Validator (v1.0.0)
+ * Cross-Agent Master K8s Platform Plugin Validator (v1.1.0)
  */
 
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
@@ -178,23 +178,44 @@ const cmdAgentErrors = [];
 const commandsDir = join(root, 'commands');
 if (existsSync(commandsDir)) {
   for (const f of readdirSync(commandsDir).filter((x) => x.endsWith('.md'))) {
-    const fm = parseFrontmatter(readFileSync(join(commandsDir, f), 'utf8'));
+    const raw = readFileSync(join(commandsDir, f), 'utf8');
+    const fm = parseFrontmatter(raw);
     if (!fm || !fm.description) {
       cmdAgentErrors.push(`commands/${f}: missing YAML frontmatter description`);
+    }
+    const lineCount = raw.trimEnd().split(/\r?\n/).length;
+    if (lineCount < 20) {
+      cmdAgentErrors.push(`commands/${f}: procedural checklist too thin (${lineCount} lines, expected >= 20)`);
     }
   }
 }
 const agentsDir = join(root, 'agents');
 if (existsSync(agentsDir)) {
   for (const f of readdirSync(agentsDir).filter((x) => x.endsWith('.md'))) {
-    const fm = parseFrontmatter(readFileSync(join(agentsDir, f), 'utf8'));
+    const raw = readFileSync(join(agentsDir, f), 'utf8');
+    const fm = parseFrontmatter(raw);
     const expectedAgent = f.replace(/\.md$/, '');
     if (!fm || fm.name !== expectedAgent || !fm.description || !fm.tools) {
       cmdAgentErrors.push(`agents/${f}: must have YAML frontmatter name="${expectedAgent}", description, and tools`);
+    } else {
+      const tools = fm.tools.split(',').map((t) => t.trim()).filter(Boolean);
+      if (!tools.includes('Skill')) {
+        cmdAgentErrors.push(`agents/${f}: tools must include "Skill"`);
+      }
+      if (tools.includes('Agent') || tools.includes('Task')) {
+        cmdAgentErrors.push(`agents/${f}: tools must not include "Agent" or "Task"`);
+      }
+      if (!['low', 'medium', 'high'].includes(fm.effort)) {
+        cmdAgentErrors.push(`agents/${f}: must declare effort: low | medium | high (got "${fm.effort || ''}")`);
+      }
+    }
+    const lineCount = raw.trimEnd().split(/\r?\n/).length;
+    if (lineCount < 25) {
+      cmdAgentErrors.push(`agents/${f}: step-by-step procedure too thin (${lineCount} lines, expected >= 25)`);
     }
   }
 }
-check('commands/*.md and agents/*.md frontmatter valid', cmdAgentErrors);
+check('commands/*.md and agents/*.md frontmatter, Skill/effort & no-Agent valid', cmdAgentErrors);
 
 const hookErrors = [];
 const hooksJson = join(root, 'hooks', 'hooks.json');

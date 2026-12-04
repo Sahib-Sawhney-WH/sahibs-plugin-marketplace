@@ -1,6 +1,6 @@
 {
   "name": "k8s-platform",
-  "version": "1.0.1",
-  "description": "Kubernetes Gateway API v1, Argo CD, KEDA, Karpenter, External Secrets, and Kyverno platform guardrails extension.",
+  "version": "1.1.0",
+  "description": "Kubernetes Gateway API v1.5, GAMMA mesh, Argo CD, KEDA, Karpenter v1, External Secrets v1, and CEL/Kyverno policies.kyverno.io/v1 platform guardrails extension.",
   "contextFileName": "GEMINI.md"
 }

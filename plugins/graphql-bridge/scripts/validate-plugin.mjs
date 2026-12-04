@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Cross-Agent Master GraphQL Bridge Plugin Validator (v1.0.0)
+ * Cross-Agent Master GraphQL Bridge Plugin Validator (v1.1.0)
  */
 
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
@@ -184,6 +184,7 @@ if (existsSync(commandsDir)) {
     }
   }
 }
+const validEfforts = new Set(['low', 'medium', 'high', 'max']);
 const agentsDir = join(root, 'agents');
 if (existsSync(agentsDir)) {
   for (const f of readdirSync(agentsDir).filter((x) => x.endsWith('.md'))) {
@@ -191,10 +192,21 @@ if (existsSync(agentsDir)) {
     const expectedAgent = f.replace(/\.md$/, '');
     if (!fm || fm.name !== expectedAgent || !fm.description || !fm.tools) {
       cmdAgentErrors.push(`agents/${f}: must have YAML frontmatter name="${expectedAgent}", description, and tools`);
+      continue;
+    }
+    if (!fm.effort || !validEfforts.has(fm.effort)) {
+      cmdAgentErrors.push(`agents/${f}: must declare valid YAML frontmatter effort (medium/high), got "${fm.effort || ''}"`);
+    }
+    const toolsList = fm.tools.split(',').map((t) => t.trim()).filter(Boolean);
+    if (!toolsList.includes('Skill')) {
+      cmdAgentErrors.push(`agents/${f}: tools must include "Skill"`);
+    }
+    if (toolsList.includes('Agent') || toolsList.includes('Task')) {
+      cmdAgentErrors.push(`agents/${f}: subagent tools must not include "Agent" or "Task"`);
     }
   }
 }
-check('commands/*.md and agents/*.md frontmatter valid', cmdAgentErrors);
+check('commands/*.md and agents/*.md frontmatter valid (Skill + effort + no Agent/Task)', cmdAgentErrors);
 
 const hookErrors = [];
 const hooksJson = join(root, 'hooks', 'hooks.json');

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Cross-Agent Master Auth Zero-Trust Plugin Validator (v1.0.0)
+ * Cross-Agent Master Auth Zero-Trust Plugin Validator (v1.1.0)
  */
 
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
@@ -191,6 +191,17 @@ if (existsSync(agentsDir)) {
     const expectedAgent = f.replace(/\.md$/, '');
     if (!fm || fm.name !== expectedAgent || !fm.description || !fm.tools) {
       cmdAgentErrors.push(`agents/${f}: must have YAML frontmatter name="${expectedAgent}", description, and tools`);
+    } else {
+      const toolList = fm.tools.split(',').map((t) => t.trim()).filter(Boolean);
+      if (!toolList.includes('Skill')) {
+        cmdAgentErrors.push(`agents/${f}: tools must include "Skill"`);
+      }
+      if (toolList.includes('Agent') || toolList.includes('Task')) {
+        cmdAgentErrors.push(`agents/${f}: tools must not include "Agent" or "Task" (no nested subagent spawning)`);
+      }
+      if (!fm.effort || !['low', 'medium', 'high', 'max'].includes(fm.effort)) {
+        cmdAgentErrors.push(`agents/${f}: must set effort: low|medium|high|max`);
+      }
     }
   }
 }

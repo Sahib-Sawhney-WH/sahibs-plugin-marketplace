@@ -53,7 +53,7 @@ HARDCODED_KEY_RE = re.compile(
 PRE_V1_AGENT_SYMBOLS = {
     "AssistantAgent": "Use `DurableAgent` + `AgentRunner` in `dapr-agents` v1.x.",
     "AgentService": "Use `AgentRunner().serve(agent, port=...)` in `dapr-agents` v1.x.",
-    "MCPToolProvider": "Use declarative `kind: MCPServer` (`dapr-agents>=1.0.4`, Dapr 1.19+) or `MCPClient` (`dapr_agents.tool.mcp`).",
+    "MCPToolProvider": "Use declarative `kind: MCPServer` (`dapr-agents>=1.0.4`, Dapr 1.18+) or `MCPClient` (`dapr_agents.tool.mcp`).",
     "VectorMemory": "Use `ConversationDaprStateMemory` (`dapr_agents.memory`) or a Dapr tool.",
     "ElevenLabsClient": "Use `ElevenLabsSpeechClient` (`from dapr_agents.llm.elevenlabs import ElevenLabsSpeechClient`) in `dapr-agents` v1.x.",
 }

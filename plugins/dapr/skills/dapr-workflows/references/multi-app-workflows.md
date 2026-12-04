@@ -125,7 +125,7 @@ public sealed class CrossAppOrderWorkflow : Workflow<OrderInput, ReservationResu
 
 ---
 
-## 4. Locking Down Multi-App Workflows with `WorkflowAccessPolicy` (Dapr 1.19+)
+## 4. Locking Down Multi-App Workflows with `WorkflowAccessPolicy` (Dapr 1.18+)
 
 By default, any app sharing the namespace and workflow state store could attempt to schedule activities on `inventory-service`. Lock down cross-app execution with `kind: WorkflowAccessPolicy` (`dapr.io/v1alpha1` - deny-by-default once scoped to a target app):
 

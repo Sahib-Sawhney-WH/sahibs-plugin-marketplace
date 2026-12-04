@@ -4,7 +4,7 @@ description: "Assess and incrementally migrate existing microservices, message c
 
 # `/dapr:migrate` - Incremental Dapr Migration
 
-Perform a read-only codebase discovery, present a **Migration Assessment Report** for approval, and migrate integration sites incrementally to Dapr 1.19+ using `skills/dapr-migrate/SKILL.md`.
+Perform a read-only codebase discovery, present a **Migration Assessment Report** for approval, and migrate integration sites incrementally to Dapr 1.19+ using `${CLAUDE_PLUGIN_ROOT}/skills/dapr-migrate/SKILL.md`.
 
 ## Phased Workflow
 

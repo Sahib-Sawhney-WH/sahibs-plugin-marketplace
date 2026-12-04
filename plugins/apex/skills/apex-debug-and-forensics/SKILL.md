@@ -11,11 +11,11 @@ NO PRODUCTION FIXES WITHOUT PROVEN ROOT CAUSE FIRST.
 ```
 Belt-and-suspenders guards that *"might help"* are unverified hypotheses; they do **not** ship.
 
-## Subagent Context Firewall (`investigator`) & Parallel Domain Triage
-- **Noisy-Log Context Firewall (`investigator` agent)**: Whenever a bug emits verbose stack traces/test logs, spans unfamiliar modules, requires `git bisect`, or inspects CPU/heap/SQLite profiles, dispatch **`investigator`** (`Read`/`Glob`/`Grep`/`Bash`, zero production writes) to run Phases 1-3 inside its own disposable context window and return a `<250`-word brief (`Root Cause file:line`, `Deterministic Repro`, `Refuted Hypotheses`, `Minimal Source Fix Shape`). Keep quick 1-2 file bugs with short error output inline.
+## Subagent Context Firewall (`apex:investigator`) & Binary Fix Delegation
+- **Noisy-Log Context Firewall (`apex:investigator`)**: Whenever a bug emits verbose stack traces/test logs, spans unfamiliar modules, requires `git bisect`, or inspects CPU/heap/SQLite profiles, dispatch `Agent` (`subagent_type: "apex:investigator"`, `builder` role model from `.apex/models.json`; omit `model` if `"inherit"`) (`Read`/`Glob`/`Grep`/`Bash`, zero production writes) to run Phases 1-3 inside its own disposable context window and return a `<250`-word brief (`Root Cause file:line`, `Deterministic Repro`, `Refuted Hypotheses`, `Minimal Source Fix Shape`). Keep only `Surgical` bugs (`1-2` already-known files, `<30 LOC`, short error output) inline; once root cause is proven, any fix touching `>=3` files or `>=30 LOC` dispatches `apex:slice-builder` + `apex:spec-auditor`.
 - **Parallel Triage When 3+ Unrelated Domains Fail**: When a test run exposes **3 or more independent failures** across unrelated subsystems/files (with no shared state or common root exception):
   1. Group failures by independent subsystem/file ownership in the orchestrator's task list.
-  2. Dispatch one `investigator` (to isolate root causes) or `slice-builder` (`Execution Mode: parallel-wave`, running only its own target test) per independent domain concurrently.
+  2. Dispatch one `apex:investigator` (to isolate root causes) or `apex:slice-builder` (`Execution Mode: parallel-wave`, running only its own target test) per independent domain concurrently.
   3. Once all domain workers return, verify zero file overlap and run the integrated suite gate in the orchestrator.
 
 ## The 4 Mandatory Phases

@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "mcp-forge",
-  "version": "1.0.2",
-  "description": "Production MCP server builder (Streamable HTTP 2025-11-25 & stdio), OAuth 2.1 security, token-budget optimizer, Skills-over-MCP packaging, conformance probe CLI, and live guardrails.",
+  "version": "1.1.0",
+  "description": "Production MCP server builder (MCP 2026-07-28 stateless core & 2025-11-25 Streamable HTTP / stdio), Python SDK v2 guardrails, OAuth 2.1 security, token-budget optimizer, Skills-over-MCP packaging, and live stdio + HTTP conformance probe CLI.",
   "author": {
     "name": "Sahib Sawhney",
     "url": "https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace"
@@ -12,6 +12,7 @@
   "license": "MIT",
   "keywords": [
     "mcp",
+    "mcpserver",
     "fastmcp",
     "streamable-http",
     "oauth2",

@@ -71,9 +71,9 @@ go install github.com/dapr/dapr-mcp-server/cmd/dapr-mcp-server@latest
 
 ## 2. Sidecar `kind: MCPServer` Resource (Durable Tool Execution + Workflow Middleware)
 
-Introduced in Dapr 1.19+ (`pkg/apis/mcpserver/v1alpha1/types.go`), `kind: MCPServer` registers an external or subprocess MCP server directly in `daprd`:
+Introduced in Dapr 1.18+ (`pkg/apis/mcpserver/v1alpha1/types.go`, expanded in 1.19+), `kind: MCPServer` registers an external or subprocess MCP server directly in `daprd`:
 - `daprd` creates built-in durable workflows `dapr.internal.mcp.<server>.ListTools` and `dapr.internal.mcp.<server>.CallTool.<tool>`.
-- `DurableAgent` in `dapr-agents>=1.0.4` **auto-discovers** every loaded `MCPServer` (and `from dapr.ext.workflow.aio import DaprMCPClient` calls them directly in async Python).
+- `DurableAgent` in `dapr-agents>=1.0.4` **auto-discovers** every loaded `MCPServer` (and `from dapr.ext.workflow import DaprMCPClient` or Dapr `1.19+` async `from dapr.ext.workflow.aio import DaprMCPClient` calls them directly in Python).
 - Supports **OAuth2 client credentials** (`spec.endpoint.streamableHTTP.auth.oauth2`), **SPIFFE SVID JWT** injection (`auth.spiffe.jwt` via `dapr-sentry`), and **durable workflow middleware** (`beforeCallTool`, `afterCallTool`, `beforeListTools`, `afterListTools` with `mutate: true` for PII redaction, RBAC gates, and audit logging).
 
 ### Complete `MCPServer` + Python Middleware Workflow Example

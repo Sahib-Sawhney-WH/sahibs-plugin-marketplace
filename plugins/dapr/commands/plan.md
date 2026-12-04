@@ -4,7 +4,7 @@ description: "Plan a cloud-specific or multi-cloud Dapr 1.19+ architecture acros
 
 # `/dapr:plan` - Multi-Cloud Solution & Integration Planner
 
-Generate a tailored Dapr 1.19+ and `dapr-agents` 1.x solution architecture using `skills/dapr-solution-planner/SKILL.md` and `scripts/plan_dapr_solution.py`.
+Generate a tailored Dapr 1.19+ and `dapr-agents` 1.x solution architecture using `${CLAUDE_PLUGIN_ROOT}/skills/dapr-solution-planner/SKILL.md` and `${CLAUDE_PLUGIN_ROOT}/skills/dapr-solution-planner/scripts/plan_dapr_solution.py`.
 
 ## Workflow
 
@@ -20,9 +20,9 @@ Generate a tailored Dapr 1.19+ and `dapr-agents` 1.x solution architecture using
    ```
    Pass `--emit-dir ./resources` when the user wants starter Dapr component & `Configuration` YAMLs generated and validated via `validate_dapr.py`.
 3. **Deliver Actionable Architecture**:
-   - Present the **Component & Managed Cloud Resource Matrix** + **Keyless IAM Roles** (`references/cloud-resource-matrix.md`).
+   - Present the **Component & Managed Cloud Resource Matrix** + **Keyless IAM Roles** (`${CLAUDE_PLUGIN_ROOT}/skills/dapr-solution-planner/references/cloud-resource-matrix.md`).
    - Highlight any **Compute / State Compatibility Guardrails** (e.g., `minReplicas >= 1` for Workflows/Actors on ACA, GKE + Cloud SQL/AlloyDB instead of Firestore for Workflows on GCP, `binarystore.*` for >1 MiB blobs).
-   - Map external SaaS (`HTTPEndpoint`), inbound webhooks, CDC (`Debezium` / `Drasi`), and ingress gateway patterns (`references/enterprise-integrations-and-topologies.md`).
+   - Map external SaaS (`HTTPEndpoint`), inbound webhooks, CDC (`Debezium` / `Drasi`), and ingress gateway patterns (`${CLAUDE_PLUGIN_ROOT}/skills/dapr-solution-planner/references/enterprise-integrations-and-topologies.md`).
 
 ## Examples
 

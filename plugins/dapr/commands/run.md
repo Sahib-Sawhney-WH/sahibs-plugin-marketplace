@@ -4,7 +4,7 @@ description: "Run single or multi-app Dapr applications locally with sidecar val
 
 # `/dapr:run` - Local Dapr Runner
 
-Validate local setup and run single-service (`dapr run`) or multi-app (`dapr run -f .`) topologies using `skills/dapr-cli-and-local-dev/SKILL.md`.
+Validate local setup and run single-service (`dapr run`) or multi-app (`dapr run -f .`) topologies using `${CLAUDE_PLUGIN_ROOT}/skills/dapr-cli-and-local-dev/SKILL.md`.
 
 ## Workflow
 

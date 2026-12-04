@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Cross-Agent Master Cloud IaC Plugin Validator (v1.0.0)
+ * Cross-Agent Master Cloud IaC Plugin Validator (v1.1.0)
  */
 
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
@@ -178,23 +178,37 @@ const cmdAgentErrors = [];
 const commandsDir = join(root, 'commands');
 if (existsSync(commandsDir)) {
   for (const f of readdirSync(commandsDir).filter((x) => x.endsWith('.md'))) {
-    const fm = parseFrontmatter(readFileSync(join(commandsDir, f), 'utf8'));
+    const rawCmd = readFileSync(join(commandsDir, f), 'utf8');
+    const fm = parseFrontmatter(rawCmd);
     if (!fm || !fm.description) {
       cmdAgentErrors.push(`commands/${f}: missing YAML frontmatter description`);
     }
   }
 }
 const agentsDir = join(root, 'agents');
+const VALID_EFFORTS = new Set(['low', 'medium', 'high', 'max']);
 if (existsSync(agentsDir)) {
   for (const f of readdirSync(agentsDir).filter((x) => x.endsWith('.md'))) {
-    const fm = parseFrontmatter(readFileSync(join(agentsDir, f), 'utf8'));
+    const rawAgent = readFileSync(join(agentsDir, f), 'utf8');
+    const fm = parseFrontmatter(rawAgent);
     const expectedAgent = f.replace(/\.md$/, '');
     if (!fm || fm.name !== expectedAgent || !fm.description || !fm.tools) {
       cmdAgentErrors.push(`agents/${f}: must have YAML frontmatter name="${expectedAgent}", description, and tools`);
+      continue;
+    }
+    const toolList = fm.tools.split(',').map((t) => t.trim()).filter(Boolean);
+    if (!toolList.includes('Skill')) {
+      cmdAgentErrors.push(`agents/${f}: tools must include "Skill"`);
+    }
+    if (toolList.includes('Agent') || toolList.includes('Task')) {
+      cmdAgentErrors.push(`agents/${f}: tools must not include "Agent" or "Task" (nested subagent spawning forbidden)`);
+    }
+    if (!fm.effort || !VALID_EFFORTS.has(fm.effort)) {
+      cmdAgentErrors.push(`agents/${f}: must declare valid effort: (low|medium|high|max), got "${fm.effort || ''}"`);
     }
   }
 }
-check('commands/*.md and agents/*.md frontmatter valid', cmdAgentErrors);
+check('commands/*.md and agents/*.md frontmatter valid (Skill + effort + no-Agent)', cmdAgentErrors);
 
 const hookErrors = [];
 const hooksJson = join(root, 'hooks', 'hooks.json');
@@ -257,7 +271,7 @@ for (const file of skillMdFiles) {
 check(`all relative & reference links resolve inside skills/ (${skillMdFiles.length} markdown files scanned)`, linkErrors);
 
 const EM_DASH = String.fromCharCode(0x2014);
-const TEXT_EXTS = new Set(['.md', '.json', '.py', '.mjs', '.js', '.ts', '.yml', '.yaml', '.mdc']);
+const TEXT_EXTS = new Set(['.md', '.json', '.py', '.mjs', '.js', '.ts', '.yml', '.yaml', '.mdc', '.tf', '.tfvars', '.hcl', '.bicep', '.bicepparam']);
 function walkTextFiles(dir, out = []) {
   if (!existsSync(dir)) return out;
   for (const entry of readdirSync(dir)) {

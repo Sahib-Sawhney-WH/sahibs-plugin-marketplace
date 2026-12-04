@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 /**
- * Real-Time K8s Platform PostToolUse Guardrail (`hooks/post-edit-guardrail.mjs`)
+ * Real-Time K8s Platform PostToolUse Guardrail (`hooks/post-edit-guardrail.mjs`, v1.1.0)
+ * Delegates YAML validation to `validate_k8s_platform.py` (Gateway API v1.5 ReferenceGrant v1/v1beta1,
+ * Kyverno CEL policies.kyverno.io/v1 & K8S-POL-001, PSS, PDB, KEDA, Karpenter v1, Argo CD, and ESO v1).
  */
 
 import { spawnSync } from 'node:child_process';

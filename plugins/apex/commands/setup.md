@@ -1,19 +1,23 @@
 ---
-description: "Configure cognitive multi-model routing (Scout, Builder, Judge & Arena), session activation (always vs on-demand), and default autonomy gear (adaptive, autopilot, collaborative) in .apex/models.json"
-argument-hint: "[--preset balanced|max-rigor|fast|inherit] [--activation always|on-demand] [--autonomy adaptive|autopilot|collaborative]"
+description: "Configure cognitive multi-model routing (Scout, Builder, Judge & Arena), session activation (always vs on-demand), default autonomy gear (adaptive, autopilot, collaborative), and binary delegation (subagent vs inline) in .apex/models.json"
+argument-hint: "[--preset balanced|max-rigor|fast|inherit] [--activation always|on-demand] [--autonomy adaptive|autopilot|collaborative] [--delegation subagent|inline]"
 ---
 
-# `/apex:setup` - Configure Multi-Model Routing, Activation & Autonomy
+# `/apex:setup` - Configure Multi-Model Routing, Activation, Autonomy & Delegation
 
-Configure role-based model assignments, session activation, and workspace alignment defaults (`skills/apex-model-routing/SKILL.md`):
+Configure role-based model assignments, session activation, workspace alignment gear, and binary delegation mode (`${CLAUDE_PLUGIN_ROOT}/skills/apex-model-routing/SKILL.md`):
 
 ```bash
-python "${CLAUDE_PLUGIN_ROOT}/scripts/configure_models.py" --preset balanced --activation always --autonomy adaptive --emit-rules
+python "${CLAUDE_PLUGIN_ROOT}/scripts/configure_models.py" --preset balanced --activation always --autonomy adaptive --delegation subagent --emit-rules
 ```
 
+### Delegation Modes (`--delegation`)
+- `subagent` (Default): `Surgical` (`1-2` known files, `<30 LOC`) runs inline (`0` `Agent` calls); **everything above `Surgical` has a 1-worker floor** (`Tactical` dispatches `>=1` `apex:slice-builder` + `apex:spec-auditor`; saved plans dispatch **every** task via `task_brief.py` to `apex:slice-builder` + `apex:spec-auditor`; `--inline` opts out per run). Also overridable per shell via `APEX_DELEGATION=subagent|inline`.
+- `inline`: Executes tasks inline in the main conversation unless `--subagents`, `/apex:execute`, or `/apex:arena` is explicitly requested.
+
 ### Activation Modes (`--activation`)
-- `always` (Default): Lightweight `SessionStart` adaptive triage and `PostToolUse` anti-slop guardrails run automatically.
-- `on-demand`: `poteto-mode`-style explicit activation per repo; hooks stay completely dormant until you invoke `/apex:go`, `/apex:autopilot`, or another `/apex:*` command (also configurable per shell via `APEX_ACTIVATION=on-demand`).
+- `always` (Default): Lightweight `SessionStart` router bootstrap and `PostToolUse` anti-slop guardrails run automatically.
+- `on-demand`: `poteto-mode`-style explicit activation per repo; hooks stay dormant until you invoke `/apex:go`, `/apex:autopilot`, or another `/apex:*` command (also configurable via `APEX_ACTIVATION=on-demand`).
 
 ### Model Presets (`--preset`)
 - `balanced` (Default): Fast `scout` (`haiku`/`flash`), balanced `builder` (`sonnet`/`inherit`), high-reasoning `judge` (`opus`/`pro`).
@@ -22,6 +26,6 @@ python "${CLAUDE_PLUGIN_ROOT}/scripts/configure_models.py" --preset balanced --a
 - `inherit`: All subagents inherit the active session model.
 
 ### Autonomy Gears (`--autonomy`)
-- `adaptive` (Default): Surgical (`1-2` known files, `<30 LOC`) runs inline; Tactical (`3-5` files or `30-250 LOC`) posts a 3-line contract + task list and delegates high-output phases (`scout`, `investigator`, `slice-builder`, `deslopper`); Architectural (`6+` files / `>250 LOC` / boundary) runs Socratic spec + trade-offs before ledger-backed execution.
-- `autopilot`: Opt-in "Never Block on the Human" Thin Orchestrator (`scout` + internal `spec-challenger` + contract-pinned `slice-builder` workers + `.apex/decisions.tsv`, pausing only on the 4 Hard Gates).
-- `collaborative`: Presents a concise spec & verification contract and waits for approval on Tactical and Architectural tasks.
+- `adaptive` (Default): `Surgical` (`1-2` known files, `<30 LOC`) runs inline; `Tactical` (`3-5` files or `30-250 LOC`) posts a 3-line **Short Contract** + dispatches `>=1` `apex:slice-builder` worker; `Architectural` (`6+` files / `>250 LOC` / boundary) runs Socratic spec + plan approval (asking *Subagent-driven [Recommended] vs Inline*, defaulting to Subagent-driven on plain approval).
+- `autopilot`: Opt-in "Never Block on the Human" orchestrator (logs Exit Predicate + delegation ruling in `.apex/decisions.tsv`, runs `apex:scout` + `apex:spec-challenger` + per-task `apex:slice-builder` + `apex:spec-auditor`, pausing only on the 4 Hard Gates).
+- `collaborative`: Presents a Short Contract or Spec/Plan + execution choice and waits for explicit approval on Tactical and Architectural tasks.

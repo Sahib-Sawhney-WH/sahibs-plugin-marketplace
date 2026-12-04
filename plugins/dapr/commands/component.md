@@ -4,7 +4,7 @@ description: "Generate and validate Dapr CRDs (Component, Subscription v2alpha1,
 
 # `/dapr:component` - Dapr Resource & Component Generator
 
-Generate schema-verified Dapr 1.19+ resources for Local, Kubernetes, Azure Container Apps, AWS, or GCP using `skills/dapr-shared/crd-schemas.md`, `skills/dapr-shared/component-templates/`, and `skills/dapr-review-and-validate/scripts/generate_resource.py`.
+Generate schema-verified Dapr 1.19+ resources for Local, Kubernetes, Azure Container Apps, AWS, or GCP using `${CLAUDE_PLUGIN_ROOT}/skills/dapr-shared/crd-schemas.md`, `${CLAUDE_PLUGIN_ROOT}/skills/dapr-shared/component-templates/`, and `${CLAUDE_PLUGIN_ROOT}/skills/dapr-review-and-validate/scripts/generate_resource.py`.
 
 ## Workflow
 
@@ -16,7 +16,7 @@ Generate schema-verified Dapr 1.19+ resources for Local, Kubernetes, Azure Conta
    - `Configuration` does NOT support `scopes:` (bind via `dapr.io/config`).
    - Prefer `state.postgresql` **`version: v2`**, `Subscription` **`dapr.io/v2alpha1`**, `rawPayload: "true"` (never `isRawPayload`), and `keyPrefix: none` on `agent-registry`.
 3. **Generate & Validate**:
-   - Use `python "${CLAUDE_PLUGIN_ROOT}/skills/dapr-review-and-validate/scripts/generate_resource.py" --list` when matching a built-in template, or author from `skills/dapr-shared/component-templates/*.md`.
+   - Use `python "${CLAUDE_PLUGIN_ROOT}/skills/dapr-review-and-validate/scripts/generate_resource.py" --list` when matching a built-in template, or author from `${CLAUDE_PLUGIN_ROOT}/skills/dapr-shared/component-templates/*.md`.
    - Always run `python "${CLAUDE_PLUGIN_ROOT}/skills/dapr-review-and-validate/scripts/validate_dapr.py" <generated-file>` before finishing.
 
 ## Examples

@@ -7,8 +7,9 @@ description: "Author zero-trust Azure Bicep and .bicepparam deployments using Az
 
 Write clean, idempotent Azure Bicep templates that pass `what-if` and zero-trust security gates on the first deployment.
 
-## Reference
+## References
 - **Exact Azure `privatelink.*` DNS zones & `IAC-*` rules**: [private-dns-and-rule-catalog.md](../cloud-iac-shared/references/private-dns-and-rule-catalog.md)
+- **Azure Bicep CLI & Azure Verified Modules (`br/public:avm/*`) version matrix + forbidden patterns**: [version-matrix-and-forbidden-patterns.md](../cloud-iac-shared/references/version-matrix-and-forbidden-patterns.md)
 
 ---
 

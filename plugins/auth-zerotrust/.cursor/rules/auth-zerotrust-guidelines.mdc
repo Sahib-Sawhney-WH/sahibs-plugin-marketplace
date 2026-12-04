@@ -1,11 +1,13 @@
 ---
-description: Zero-Trust guardrails for OAuth 2.1, JWT verification, Microsoft Entra ID & OBO, OpenFGA, OPA Rego, and Cedar policies.
+description: Zero-Trust guardrails for OAuth 2.1, JWT verification, Microsoft Entra ID & OBO, Passkeys, Postgres RLS, OpenFGA, OPA Rego, and Cedar policies.
 globs:
   - "**/*auth*.py"
   - "**/*auth*.ts"
+  - "**/*auth*.go"
   - "**/*auth*.cs"
   - "**/*jwt*.py"
   - "**/*jwt*.ts"
+  - "**/*jwt*.go"
   - "**/*.rego"
   - "**/*.cedar"
   - "**/*.fga"
@@ -14,6 +16,6 @@ alwaysApply: false
 
 # Auth Zero-Trust Guardrails
 
-1. **JWT & OAuth 2.1**: Always verify JWT signature, `iss`, `aud`, and `exp` with explicit asymmetric algorithms (`RS256`/`ES256`); never disable `verify_signature`/`verify_aud`, hardcode HMAC secrets, use `response_type=token` / `grant_type=password`, or store tokens in `localStorage`.
-2. **Entra ID & OBO**: Reuse singleton MSAL `ConfidentialClientApplication` instances with distributed token caching and validate tenant `tid` allowlists.
-3. **Fine-Grained AuthZ**: Declare `default allow := false` in OPA `.rego`, constrain Cedar `permit` statements, and validate all `.fga` relation targets.
+1. **JWT & OAuth 2.1**: Always verify JWT signature, `iss`, `aud`, and `exp` with explicit asymmetric algorithms (`RS256`/`ES256`, Go `jwt.WithValidMethods`); never disable `verify_signature`/`verify_aud`/`ignoreExpiration`, call `jwt.ParseUnverified`/`jwt.decode` without verification, hardcode HMAC secrets, use `response_type=token` / `grant_type=password`, or store tokens in `localStorage`.
+2. **Entra ID, OBO & Workload Identity**: Set Microsoft Graph manifest `api.requestedAccessTokenVersion: 2`, reuse singleton MSAL `ConfidentialClientApplication` instances with distributed token caching, validate tenant `tid` allowlists, and configure Kubernetes projected ServiceAccount tokens with `600 <= expirationSeconds <= 3600`.
+3. **Fine-Grained AuthZ & Multi-Tenant RLS**: Declare `default allow := false` in OPA `.rego`, constrain Cedar `permit` statements, validate all `.fga` relation targets, and combine PostgreSQL `FORCE ROW LEVEL SECURITY` with transaction-scoped `SET LOCAL app.current_tenant_id`.

@@ -4,7 +4,7 @@ description: "Stream, inspect, and diagnose Dapr application and daprd sidecar l
 
 # `/dapr:logs` - Dapr Sidecar & Application Log Diagnostics
 
-Inspect application and `daprd` sidecar logs across environments and cross-reference `ERR_*` / `DAPR_SCHEDULER_*` codes against `skills/dapr-shared/error-codes.md`.
+Inspect application and `daprd` sidecar logs across environments and cross-reference `ERR_*` / `DAPR_SCHEDULER_*` codes against `${CLAUDE_PLUGIN_ROOT}/skills/dapr-shared/error-codes.md`.
 
 ## Environment Commands
 
@@ -27,7 +27,7 @@ Inspect application and `daprd` sidecar logs across environments and cross-refer
 
 ## Automatic Diagnosis
 
-Match any `ERR_*` or `DAPR_SCHEDULER_*` error code in the output against `skills/dapr-shared/error-codes.md` and provide the exact root cause and fix.
+Match any `ERR_*` or `DAPR_SCHEDULER_*` error code in the output against `${CLAUDE_PLUGIN_ROOT}/skills/dapr-shared/error-codes.md` and provide the exact root cause and fix.
 
 ## Examples
 

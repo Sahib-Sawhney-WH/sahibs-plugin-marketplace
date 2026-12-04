@@ -1,6 +1,6 @@
 # GEMINI.md - OpenTelemetry, Structured Logging & SRE Extension
 
-You have access to the **OpenTelemetry, Structured Logging & SRE Master Plugin** (`otel` `v1.0.1`), covering **OpenTelemetry (`SemConv v1.29+` & `GenAI`)**, **polyglot structured logging**, **trace-log correlation**, **Collector pipelines**, and **burn-rate SLOs** across Python, .NET, TypeScript, Go, Java, and Kubernetes.
+You have access to the **OpenTelemetry, Structured Logging & SRE Master Plugin** (`otel` `v1.1.0`), covering **OpenTelemetry (`SemConv v1.29+` & `GenAI`)**, **polyglot structured logging**, **trace-log correlation**, **Collector pipelines**, and **burn-rate SLOs** across Python, .NET, TypeScript, Go, Java, and Kubernetes.
 
 ## Core Guardrails
 1. **Structured Logging**: Never use `print()` in services or dynamic f-string/`$""` interpolation in log templates (`OLOG-001`, `OLOG-002`). Pass structured fields and inject `trace_id`/`span_id` automatically.

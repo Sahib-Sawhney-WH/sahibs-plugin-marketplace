@@ -4,12 +4,12 @@ description: "Design, scaffold, version, or convert diagrams into deterministic 
 
 # `/dapr:workflow` - Durable Dapr Workflows
 
-Create or evolve deterministic Dapr Workflows using `skills/dapr-workflows/SKILL.md`.
+Create or evolve deterministic Dapr Workflows using `${CLAUDE_PLUGIN_ROOT}/skills/dapr-workflows/SKILL.md`.
 
 ## Supported Patterns & Capabilities
 
 - **Patterns**: Task chaining, fan-out/fan-in (`when_all` / `Task.WhenAll`), Saga with reverse compensation, Monitor (`continue_as_new`), Human-in-the-Loop (`wait_for_external_event` + durable timer race `when_any`), and Child Workflows (`call_child_workflow` with deterministic `instance_id`).
-- **Diagram-to-Workflow**: Pass an image, Mermaid flowchart, or BPMN 2.0 XML file to convert directly into runnable workflow + activity code (`skills/dapr-workflows/references/from-diagram.md`).
+- **Diagram-to-Workflow**: Pass an image, Mermaid flowchart, or BPMN 2.0 XML file to convert directly into runnable workflow + activity code (`${CLAUDE_PLUGIN_ROOT}/skills/dapr-workflows/references/from-diagram.md`).
 - **Safe Zero-Downtime Versioning (Dapr 1.19+)**: `ctx.is_patched("v2")` / `context.IsPatched("v2")` and side-by-side named workflow versions.
 - **Scale & Security**: Per-activity `activityConcurrencyLimits[].dispatchMode: pull` (with `maxConcurrentActivityInvocations > 0`) or app-wide `dispatchMode: pull` (with both `maxConcurrentWorkflowInvocations > 0` and `maxConcurrentActivityInvocations > 0`), `stateRetentionPolicy` (`1.17+`), and `kind: WorkflowAccessPolicy` (`dapr.io/v1alpha1`, with `WorkflowHistorySigning` enabled when using `requires:`).
 

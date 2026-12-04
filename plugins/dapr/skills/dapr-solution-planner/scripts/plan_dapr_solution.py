@@ -113,7 +113,7 @@ def build_solution_plan(
         )
         if "agents" in wset or "workflow" in wset:
             plan.guardrails.append(
-                "ACA VERSION NOTE: Verify the ACA managed Dapr runtime version before relying on Dapr 1.19-only CRDs (`MCPServer`, `WorkflowAccessPolicy`); choose AKS when full 1.19 CRD control is required."
+                "ACA VERSION NOTE: Verify the ACA managed Dapr runtime version before relying on Dapr 1.18+ CRDs (`MCPServer`, `WorkflowAccessPolicy`); choose AKS when full 1.18+/1.19+ CRD control is required."
             )
         if {"blobs", "rag"} & wset:
             plan.guardrails.append(
