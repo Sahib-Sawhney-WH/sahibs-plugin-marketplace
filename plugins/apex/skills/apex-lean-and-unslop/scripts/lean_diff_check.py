@@ -116,6 +116,23 @@ JS_MOCK_DECL_RE = re.compile(
     r"\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*(?::(?:[^=;\n]|=>)+)?=\s*(?:vi|jest)\s*\.\s*(?:fn|spyOn)\b([^;]*)",
     re.DOTALL,
 )
+JS_OBJ_MOCK_PROP_RE = re.compile(
+    r"\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*(?::[^=;\n]+)?=\s*\{([^{}]*)\}",
+    re.DOTALL,
+)
+JS_PROP_FN_ENTRY_RE = re.compile(
+    r"\b([A-Za-z_$][\w$]*)\s*:\s*(?:vi|jest)\s*\.\s*fn\b([^,}\n;]*)"
+)
+JS_DIRECT_MOCK_CFG_RE = re.compile(
+    r"""(?x)
+    (?:
+        (?:vi|jest)\s*\.\s*mocked\s*\(\s*([A-Za-z_$][\w$]*(?:\s*\.\s*[A-Za-z_$][\w$]*)*)\s*\)
+        |\(\s*([A-Za-z_$][\w$]*(?:\s*\.\s*[A-Za-z_$][\w$]*)*)\s+as\s+[^)]+\)
+        |([A-Za-z_$][\w$]*(?:\s*\.\s*[A-Za-z_$][\w$]*)*)
+    )
+    \s*\.\s*mock(?:ReturnValue|ResolvedValue|RejectedValue|Implementation)(?:Once)?\s*\(
+    """
+)
 JS_ROOT_CALL_RE = re.compile(r"(?<![.\w$])([A-Za-z_$][\w$]*(?:\s*\.\s*[A-Za-z_$][\w$]*)*)\s*(?:<[^()\n]*>)?\s*\(")
 JS_KEYWORDS_AND_TEST_GLOBALS = {
     "if",
@@ -504,6 +521,18 @@ def _call_root_name(func: ast.AST) -> Optional[str]:
         cur = cur.value
     if isinstance(cur, ast.Name):
         return cur.id
+    return None
+
+
+def _dotted_attr_chain(expr: ast.AST) -> Optional[str]:
+    parts: List[str] = []
+    cur = expr
+    while isinstance(cur, ast.Attribute):
+        parts.append(cur.attr)
+        cur = cur.value
+    if isinstance(cur, ast.Name):
+        parts.append(cur.id)
+        return ".".join(reversed(parts))
     return None
 
 
@@ -936,19 +965,26 @@ class LeanDiffScanner:
                         if any(kw.arg == "return_value" for kw in item.context_expr.keywords):
                             has_return_config = True
 
-        if not mock_roots:
-            return
-
+        configured_attr_targets: Set[str] = set()
         for n in body_nodes:
             if isinstance(n, ast.Assign):
                 for t in n.targets:
-                    if isinstance(t, ast.Attribute) and t.attr == "return_value" and _call_root_name(t) in mock_roots:
-                        has_return_config = True
+                    if isinstance(t, ast.Attribute) and t.attr == "return_value":
+                        chain = _dotted_attr_chain(t.value)
+                        if chain:
+                            configured_attr_targets.add(chain)
+                            has_return_config = True
+                        if _call_root_name(t) in mock_roots:
+                            has_return_config = True
             elif isinstance(n, ast.AnnAssign) and isinstance(n.target, ast.Attribute) and n.target.attr == "return_value":
+                chain = _dotted_attr_chain(n.target.value)
+                if chain:
+                    configured_attr_targets.add(chain)
+                    has_return_config = True
                 if _call_root_name(n.target) in mock_roots:
                     has_return_config = True
 
-        if not has_return_config:
+        if not (mock_roots or configured_attr_targets) or not has_return_config:
             return
 
         has_assert = any(
@@ -968,9 +1004,10 @@ class LeanDiffScanner:
             if isinstance(n.func, ast.Attribute) and n.func.attr.startswith("assert_"):
                 continue
             root = _call_root_name(n.func)
+            call_chain = _dotted_attr_chain(n.func)
             if root in SAFE_ASSERT_BUILTINS or root == "pytest":
                 continue
-            if root in mock_roots:
+            if root in mock_roots or (call_chain and call_chain in configured_attr_targets):
                 direct_mock_calls += 1
             else:
                 real_sut_calls += 1
@@ -990,19 +1027,32 @@ class LeanDiffScanner:
         for lineno, body in _iter_js_test_blocks(scrubbed):
             if not re.search(r"\b(?:expect|assert)\b", body):
                 continue
-            configured_mocks: Set[str] = set()
-            all_mocks: Set[str] = set()
+            configured_targets: Set[str] = set()
+            all_mock_targets: Set[str] = set()
+
             for dm in JS_MOCK_DECL_RE.finditer(body):
                 var_name, tail = dm.group(1), dm.group(2)
-                all_mocks.add(var_name)
+                all_mock_targets.add(var_name)
                 if re.search(r"\.\s*mock(?:ReturnValue|ResolvedValue|RejectedValue|Implementation)(?:Once)?\s*\(|=>", tail):
-                    configured_mocks.add(var_name)
-            if not all_mocks:
-                continue
-            for v in list(all_mocks):
-                if re.search(rf"\b{re.escape(v)}\s*\.\s*mock(?:ReturnValue|ResolvedValue|RejectedValue|Implementation)(?:Once)?\s*\(", body):
-                    configured_mocks.add(v)
-            if not configured_mocks:
+                    configured_targets.add(var_name)
+
+            for om in JS_OBJ_MOCK_PROP_RE.finditer(body):
+                obj_name, props_body = om.group(1), om.group(2)
+                for pm in JS_PROP_FN_ENTRY_RE.finditer(props_body):
+                    prop_target = f"{obj_name}.{pm.group(1)}"
+                    all_mock_targets.add(prop_target)
+                    if re.search(r"\.\s*mock(?:ReturnValue|ResolvedValue|RejectedValue|Implementation)(?:Once)?\s*\(|=>", pm.group(2)):
+                        configured_targets.add(prop_target)
+
+            for cfg_m in JS_DIRECT_MOCK_CFG_RE.finditer(body):
+                raw_target = cfg_m.group(1) or cfg_m.group(2) or cfg_m.group(3)
+                if raw_target:
+                    norm_target = re.sub(r"\s*\.\s*", ".", raw_target)
+                    if norm_target not in {"vi.fn", "jest.fn"} and not norm_target.startswith(("vi.", "jest.")):
+                        all_mock_targets.add(norm_target)
+                        configured_targets.add(norm_target)
+
+            if not configured_targets:
                 continue
 
             direct_mock_calls = 0
@@ -1012,11 +1062,13 @@ class LeanDiffScanner:
                 root_id = chain.split(".", 1)[0]
                 if root_id in JS_KEYWORDS_AND_TEST_GLOBALS:
                     continue
-                if root_id in all_mocks and "." in chain and chain.split(".", 1)[1].startswith("mock"):
+                if re.search(r"\.mock[A-Z]\w*$", chain):
                     continue
-                if root_id in configured_mocks and chain == root_id:
+                if chain in configured_targets:
                     direct_mock_calls += 1
-                elif root_id not in all_mocks:
+                elif chain in all_mock_targets:
+                    continue
+                else:
                     real_sut_calls += 1
 
             if direct_mock_calls >= 1 and real_sut_calls == 0:
@@ -1024,8 +1076,8 @@ class LeanDiffScanner:
                     "TEST-003",
                     "WARNING",
                     f"{filepath}:{lineno}",
-                    "Mock tautology in JS/TS test: configures `vi.fn()` / `jest.fn()` return value and asserts on calling the mock itself with no real SUT call",
-                    "Asserting that `vi.fn().mockReturnValue(X)` returns `X` proves nothing about production code.",
+                    "Mock tautology in JS/TS test: configures mock return value and asserts on calling the mock itself with no real SUT call",
+                    "Asserting that `mockReturnValue(X)` returns `X` proves nothing about production code.",
                     "Pass the mock into the real function/component under test, or delete this zero-value test.",
                 )
 

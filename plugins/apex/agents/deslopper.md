@@ -4,9 +4,6 @@ description: "Comment-hating lean-code and test-hygiene surgeon (/apex:unslop) t
 tools: Read, Write, Edit, Glob, Grep, Bash, Skill
 model: inherit
 effort: medium
-skills:
-  - "apex:apex-lean-and-unslop"
-  - "apex-lean-and-unslop"
 ---
 
 # Apex Deslopper (`Subtract Before You Add` + `Comment Sicko`)

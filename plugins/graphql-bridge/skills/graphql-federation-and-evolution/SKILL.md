@@ -75,8 +75,8 @@ type Client
 }
 ```
 
-> **Critical `connect/v0.4` OData & Quoted-Key Rule (`GQL-FED-002`)**:
-> 1. **Version Floor**: `connect/v0.4` requires `federation_version: =2.14.1` (or newer) in `supergraph.yaml` and **Apollo Router `v2.15.0+`**.
+> **Critical `connect/v0.4` Rollout, Version Floor & OData Rule (`GQL-FED-002`)**:
+> 1. **Version Floor & Experimental-to-GA Status**: `connect/v0.4` requires `federation_version: =2.14.1` (or newer) in `supergraph.yaml` and **Apollo Router `v2.15.0+`**. Note that `connect/v0.4` debuted as **experimental** in Router `v2.15.0` (and is still listed as experimental in some `v2.15` requirements tables before reaching GA in Router `v2.16+`); if your platform disallows experimental Router specs on `v2.15.x` or runs Router `v2.12`-`v2.14`, target stable **`connect/v0.3`** with `federation/v2.12` instead.
 > 2. **Quoted Keys Are String Literals in `v0.4`**: `connect/v0.4` unified `selection:` with JSON grammar, so a bare quoted string on the right-hand side (`nextLink: "@odata.nextLink"` or `currency: "USD"`) returns that **constant literal text**, NOT the upstream JSON property! To extract OData / special-character keys (`@odata.nextLink`, `@odata.count`, `statecode@OData.Community.Display.V1.FormattedValue`), always prefix with **`$.`** (`nextLink: $."@odata.nextLink"`), and run Apollo's `connect-migrate` tool when upgrading `v0.3 -> v0.4`.
 
 ## 3. WunderGraph Cosmo gRPC Subgraphs & HotChocolate Fusion

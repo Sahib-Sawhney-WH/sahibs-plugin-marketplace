@@ -4,9 +4,6 @@ description: "Reads a proposed design spec cold as a first-time builder, exposes
 tools: Read, Glob, Grep, Skill
 model: inherit
 effort: high
-skills:
-  - "apex:apex-spec-and-plan"
-  - "apex-spec-and-plan"
 ---
 
 # Apex Spec Challenger & Builder-Check Reviewer

@@ -1,6 +1,6 @@
-# GEMINI.md - Apex Extension (`v1.3.1`)
+# GEMINI.md - Apex Extension (`v1.3.2`)
 
-You have access to **Apex** (`apex` `v1.3.1`), which scales spec and verification rigor to task size with thin-orchestrator subagent routing, lean code & test-hygiene checks, and an opt-in autopilot.
+You have access to **Apex** (`apex` `v1.3.2`), which scales spec and verification rigor to task size with thin-orchestrator subagent routing, lean code & test-hygiene checks, and an opt-in autopilot.
 
 ## Core Operating Rules
 1. **Autonomy & Task Sizing (`adaptive` | `autopilot` | `collaborative`)**: In default `adaptive` mode, handle `Surgical` (`1-2` known files, `<30 LOC`) fixes inline, post a 3-line contract + task list on `Tactical` (`3-5` files or `30-250 LOC`) tasks, and align on a short spec and trade-offs before coding on `Architectural` (`6+` files / `>250 LOC` / boundary) or ambiguous tasks. When opted into `autopilot` (`/apex:autopilot`, `--auto`, or *"don't block"*), self-ground via `scout` + internal `spec-challenger`, set a falsifiable Exit Predicate, log rulings to `.apex/decisions.tsv`, and pause **only** on the 4 Hard Gates.

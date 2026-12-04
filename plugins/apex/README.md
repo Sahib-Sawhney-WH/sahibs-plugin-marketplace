@@ -1,4 +1,4 @@
-# Apex (`v1.3.1`)
+# Apex (`v1.3.2`)
 
 [![Validate Plugins](https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace/actions/workflows/ci.yml/badge.svg)](https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace/actions/workflows/ci.yml)
 
@@ -28,7 +28,7 @@ For Cursor marketplace installs, add `Sahib-Sawhney-WH/sahibs-plugin-marketplace
 
 ---
 
-## How It Works (`v1.3.1`)
+## How It Works (`v1.3.2`)
 
 Small changes should not get stuck in a 20-minute spec loop, and large changes should not drown the main context window in raw file reads, 500-line stack traces, or runaway test bloat. By default (`adaptive`), Apex sizes both planning ceremony and subagent delegation to the task:
 
@@ -76,7 +76,7 @@ Guardrails are active by default (`--activation always`), and the edit hook runs
 ## Components
 
 - **10 skills (`skills/`)**: `apex-router`, `apex-spec-and-plan`, `apex-model-routing`, `apex-execute-and-tdd`, `apex-debug-and-forensics`, `apex-verify-and-prove`, `apex-lean-and-unslop`, `apex-review-and-arena`, `apex-understand-and-codify`, `apex-shared`.
-- **7 subagents (`agents/`)**: `scout`, `investigator`, `spec-challenger`, `slice-builder`, `spec-auditor`, `adversarial-judge`, `deslopper` (with preloaded domain `skills:` and tuned `effort:`).
+- **7 subagents (`agents/`)**: `scout`, `investigator`, `spec-challenger`, `slice-builder`, `spec-auditor`, `adversarial-judge`, `deslopper` (lean cold starts with tuned `effort:` and on-demand `Skill` access).
 - **2 hooks (`hooks/`)**: `session-bootstrap.mjs` (`SessionStart` for Claude Code, Cursor, and Copilot CLI) and `post-edit-lean-guard.mjs` (`PostToolUse`, Node.js).
 - **5 stdlib Python CLI scripts**: `configure_models.py`, `log_decision.py`, `lean_diff_check.py`, `verify_evidence.py`, `validate_plan.py`.
 

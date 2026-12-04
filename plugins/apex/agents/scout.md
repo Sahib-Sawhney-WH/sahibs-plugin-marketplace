@@ -4,9 +4,6 @@ description: "Fast, read-only codebase tracer that answers /apex:how and /apex:w
 tools: Read, Glob, Grep, Bash, Skill
 model: haiku
 effort: low
-skills:
-  - "apex:apex-understand-and-codify"
-  - "apex-understand-and-codify"
 ---
 
 # Apex Scout (Context-Guarded Repo Tracer)

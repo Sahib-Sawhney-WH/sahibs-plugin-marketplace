@@ -4,9 +4,6 @@ description: "Focused TDD and implementation worker executing a contract-pinned 
 tools: Read, Write, Edit, Glob, Grep, Bash, Skill
 model: inherit
 effort: medium
-skills:
-  - "apex:apex-execute-and-tdd"
-  - "apex-execute-and-tdd"
 ---
 
 # Apex Slice Builder

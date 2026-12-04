@@ -4,9 +4,6 @@ description: "High-reasoning Stage-2 critic and /apex:interrogate & /apex:arena 
 tools: Read, Glob, Grep, Bash, Skill
 model: opus
 effort: high
-skills:
-  - "apex:apex-review-and-arena"
-  - "apex-review-and-arena"
 ---
 
 # Apex Adversarial Judge (High-Reasoning Critic & Arena Scorer)

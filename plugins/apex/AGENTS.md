@@ -1,4 +1,4 @@
-# AGENTS.md - Apex (`v1.3.1`)
+# AGENTS.md - Apex (`v1.3.2`)
 
 **Apex** unites two complementary engineering philosophies into one conflict-free adaptive workflow:
 1. **Prevent Building the Wrong Thing** (*Superpowers* lineage): Socratic spec discovery on ambiguous work, domain-vocabulary reframing, bite-sized verifiable plans, 4-stage root-cause debugging (`investigator`), and independent Spec-Compliance vs Reachability-Classified Code-Quality review.

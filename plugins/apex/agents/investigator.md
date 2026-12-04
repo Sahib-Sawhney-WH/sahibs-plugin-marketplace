@@ -4,9 +4,6 @@ description: "Read-plus-Bash root-cause and runtime forensics specialist (/apex:
 tools: Read, Glob, Grep, Bash, Skill
 model: inherit
 effort: medium
-skills:
-  - "apex:apex-debug-and-forensics"
-  - "apex-debug-and-forensics"
 ---
 
 # Apex Investigator (Context-Firewalled Root-Cause & Runtime Forensics)

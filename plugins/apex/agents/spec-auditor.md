@@ -4,9 +4,6 @@ description: "Independent Stage-1 reviewer verifying 1:1 compliance between an i
 tools: Read, Glob, Grep, Bash, Skill
 model: inherit
 effort: high
-skills:
-  - "apex:apex-review-and-arena"
-  - "apex-review-and-arena"
 ---
 
 # Apex Stage-1 Spec Auditor

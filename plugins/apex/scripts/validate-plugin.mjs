@@ -139,10 +139,10 @@ if (canonicalVersion) {
       manifestErrors.push(`${dp}: does not mention current version v${canonicalVersion}`);
     }
   }
-  if (canonicalVersion === '1.3.1') {
+  if (canonicalVersion === '1.3.2') {
     for (const dp of pluginDocPaths) {
       if (!existsSync(dp)) continue;
-      const stale = readFileSync(dp, 'utf8').match(/\bv1\.(?:[012]\.\d+|3\.0)\b/g);
+      const stale = readFileSync(dp, 'utf8').match(/\bv1\.(?:[012]\.\d+|3\.[01])\b/g);
       if (stale) {
         manifestErrors.push(`${dp}: contains stale version reference "${stale[0]}" (expected v${canonicalVersion})`);
       }
@@ -243,14 +243,17 @@ if (existsSync(agentsDir)) {
     if (!fm.effort || !VALID_EFFORTS.has(fm.effort)) {
       cmdAgentErrors.push(`agents/${f}: must specify valid effort (low|medium|high|max)`);
     }
-    if (!Array.isArray(fm.skills) || fm.skills.length === 0) {
-      cmdAgentErrors.push(`agents/${f}: must preload at least one skill under skills:`);
-    } else {
+    if (Array.isArray(fm.skills)) {
+      const seenBare = new Set();
       for (const sref of fm.skills) {
         const bareSkill = sref.startsWith(`${expectedName}:`) ? sref.slice(expectedName.length + 1) : sref;
         if (!skillFolders.includes(bareSkill) || bareSkill === 'apex-shared') {
           cmdAgentErrors.push(`agents/${f}: invalid or non-preloadable skill reference "${sref}"`);
         }
+        if (seenBare.has(bareSkill)) {
+          cmdAgentErrors.push(`agents/${f}: duplicate skill preload "${sref}"`);
+        }
+        seenBare.add(bareSkill);
       }
     }
   }

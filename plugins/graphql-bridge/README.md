@@ -1,4 +1,4 @@
-# GraphQL Bridge - Protocol Translation, Semantic ACL, Dapr BFF & i18n Plugin (`v1.0.2`)
+# GraphQL Bridge - Protocol Translation, Semantic ACL, Dapr BFF & i18n Plugin (`v1.0.3`)
 
 [![Validate Plugins](https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace/actions/workflows/ci.yml/badge.svg)](https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace/actions/workflows/ci.yml)
 
@@ -23,7 +23,7 @@ npx skills add Sahib-Sawhney-WH/sahibs-plugin-marketplace/plugins/graphql-bridge
 
 ---
 
-## What's Inside (`v1.0.2`)
+## What's Inside (`v1.0.3`)
 
 - **9 Modular Skills**: `graphql-translation-planner`, `graphql-protocol-and-dapr-bff`, `graphql-semantic-acl-and-mutations`, `graphql-dataloader-and-performance`, `graphql-federation-and-evolution`, `graphql-i18n-localization`, `graphql-security-and-governance`, `graphql-review-and-validate`, and `graphql-bridge-shared`.
 - **10 Slash Commands**: `/graphql-bridge:plan`, `/graphql-bridge:schema`, `/graphql-bridge:acl`, `/graphql-bridge:dapr`, `/graphql-bridge:dataloader`, `/graphql-bridge:federation`, `/graphql-bridge:i18n`, `/graphql-bridge:security`, `/graphql-bridge:audit`, `/graphql-bridge:strangler`.

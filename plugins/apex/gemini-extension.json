@@ -1,6 +1,6 @@
 {
   "name": "apex",
-  "version": "1.3.1",
+  "version": "1.3.2",
   "description": "Scales spec and verification rigor to task size, with thin-orchestrator subagent routing, lean code & test-bloat checks, and an opt-in autopilot that logs every decision.",
   "contextFileName": "GEMINI.md"
 }

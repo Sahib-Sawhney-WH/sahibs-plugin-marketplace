@@ -1,5 +1,5 @@
 """
-End-to-End Tests for Apex CLI Tools, Test Hygiene, Decision Trail & Hooks (`v1.3.1`)
+End-to-End Tests for Apex CLI Tools, Test Hygiene, Decision Trail & Hooks (`v1.3.2`)
 ====================================================================================
 """
 
@@ -348,18 +348,42 @@ test.each([1, 2])("flags test.each row %i", (n) => {
   expect(() => fn(n)).toThrow(Error("fail"));
 });
 
-it("allows mock passed into real system under test including template literals", () => {
+it("flags pre-existing property mock tautology (repo.find.mockReturnValue)", () => {
+  repo.find.mockReturnValue(42);
+  expect(repo.find("x")).toBe(42);
+});
+
+it("flags vi.mocked(repo.find) and object-literal property mock tautologies", async () => {
+  vi.mocked(repo.load).mockResolvedValue("v1");
+  expect(await repo.load("k")).toBe("v1");
+});
+
+it("allows mock passed into real system under test including template literals and sibling methods", () => {
   const getLabel = vi.fn().mockReturnValue("VIP");
-  const out = `Badge: ${renderBadge(getLabel)}`;
+  repo.find.mockReturnValue(42);
+  const out = `Badge: ${renderBadge(getLabel)}:${userService.lookup("x")}`;
   expect(out).toContain(getLabel());
 });
 """,
             encoding="utf-8",
         )
+        py_prop_mock = temp_dir / "test_prop_mock.py"
+        py_prop_mock.write_text(
+            """
+def test_fixture_property_mock_tautology(repo):
+    repo.find.return_value = 42
+    assert repo.find("x") == 42
+
+def test_fixture_property_mock_with_real_sut(repo, user_service):
+    repo.find.return_value = 42
+    assert user_service.lookup("x") == 42
+""",
+            encoding="utf-8",
+        )
         s_ts = lean_mod.LeanDiffScanner()
-        assert s_ts.scan_paths([ts_tautology]) is True
+        assert s_ts.scan_paths([ts_tautology, py_prop_mock]) is True
         ts_taut_findings = [x for x in s_ts.findings if x.code == "TEST-003"]
-        assert len(ts_taut_findings) == 3
+        assert len(ts_taut_findings) == 6
 
 
 class TestVerifyEvidenceAndDecisionTrail:
@@ -396,10 +420,27 @@ jobs:
 """,
             encoding="utf-8",
         )
+        # Manual-only, disabled (`if: false`), and smoke/single-file workflows must ALL fail EVD-002!
+        (wf_dir / "manual.yml").write_text(
+            "on: workflow_dispatch\njobs:\n  test:\n    steps:\n      - run: pytest -q\n",
+            encoding="utf-8",
+        )
+        (wf_dir / "disabled_job.yml").write_text(
+            "on: [push]\njobs:\n  test:\n    if: false\n    steps:\n      - run: pytest -q\n",
+            encoding="utf-8",
+        )
+        (wf_dir / "disabled_step.yml").write_text(
+            "on: pull_request\njobs:\n  test:\n    steps:\n      - name: Skip\n        run: pytest -q\n        if: ${{ false }}\n",
+            encoding="utf-8",
+        )
+        (wf_dir / "smoke_only.yml").write_text(
+            "on:\n  pull_request:\njobs:\n  smoke:\n    steps:\n      - run: pytest -m smoke\n      - run: npm run test:smoke\n      - run: pytest tests/test_health.py\n",
+            encoding="utf-8",
+        )
         ok_fake_ci, wf_fake, msg_fake = evd_mod.evaluate_tier_gate("affected", ship=True, workspace=temp_dir)
         assert ok_fake_ci is False and wf_fake is None and msg_fake and "EVD-002" in msg_fake
 
-        (wf_dir / "test.yml").write_text("jobs:\n  ci:\n    steps:\n      - run: |\n          pytest -q\n", encoding="utf-8")
+        (wf_dir / "test.yml").write_text("on:\n  pull_request:\n  push:\njobs:\n  ci:\n    steps:\n      - run: |\n          pytest -q\n", encoding="utf-8")
         ok_ci, wf_path, msg_ok = evd_mod.evaluate_tier_gate("affected", ship=True, workspace=temp_dir)
         assert ok_ci is True and wf_path == ".github/workflows/test.yml" and msg_ok is None
 
