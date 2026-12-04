@@ -15,10 +15,10 @@ Execute the target goal end-to-end under the **`autopilot`** gear (`skills/apex-
      ```
 2. **Prevent Dumb Shapes Internally (`spec-challenger`)**:
    - Sketch a **Minimal Baseline** vs **Clean Domain Shape**. On multi-file or architectural scope, run `spec-challenger` cold against your draft plan to catch uncovered failure inputs, then record explicit rulings in `.apex/decisions.tsv` instead of waiting on `AskUserQuestion`.
-3. **Prototype Over Asking & Own Mid-Run Blockers**:
-   - Settle empirical trade-offs (performance, compatibility, ergonomics) by running bounded spikes/benchmarks rather than guessing or stalling.
-   - Fix broken local fixtures, missing imports, or test-setup hurdles yourself and log each ruling via `log_decision.py`.
+3. **Thin-Orchestrator Execution & Prototype Over Asking**:
+   - Maintain `.apex/ledger/` + `.apex/decisions.tsv` and lock `Consumes` / `Produces` contracts in the orchestrator; dispatch `slice-builder` workers (and `deslopper` on `>=3`-file diffs) so verbose compiler/test logs and refuted bug traces stay out of main context.
+   - Settle empirical trade-offs (performance, compatibility, ergonomics) by running bounded spikes/benchmarks rather than guessing or stalling, and fix broken local fixtures or missing imports yourself (`log_decision.py`).
 4. **Pause ONLY on the 4 Hard Gates**:
    - (1) Destructive/irreversible data, schema, or git-history operations, (2) credential/auth/security exposure, (3) unapproved shared `git push`, deploy, or PR merge, or (4) genuine dead-end after 3 distinct approach pivots.
 5. **Prove, Unslop & Present Catch-Up Receipt**:
-   - Run `verify_evidence.py` and `lean_diff_check.py`, run `spec-auditor` + `adversarial-judge` on multi-file diffs, and conclude with a **Verification Proof** block plus `log_decision.py --summary` so the human can audit every assumption on return.
+   - Run tiered `verify_evidence.py` and `lean_diff_check.py`, run `spec-auditor` + entry-point-reachable `adversarial-judge` on multi-file diffs, and conclude with a **Verification Proof** block plus `log_decision.py --summary` so the human can audit every assumption on return.

@@ -13,11 +13,11 @@ Cite these principles by ID (`P-01`..`P-12`) during architecture reviews, `/apex
 - **`P-06` Minimize Reader Load**: Prefer flat control flow, early returns, explicit names, and self-evident code over clever indirection, single-use helper wrappers, or narration comments.
 - **`P-07` Make Mutations Idempotent & Explicit**: Separate pure state transitions from side-effecting I/O so logic is trivially testable without brittle mocks.
 
-## III. Execution & Multi-Model Principles (Guard Context & Momentum)
-- **`P-08` Guard the Main Context Window**: Offload wide code reading, log sifting, and call-graph tracing to fast `scout` subagents; keep only distilled `file:line` facts in the primary thread.
+## III. Execution & Multi-Model Principles (Thin Orchestrator & Momentum)
+- **`P-08` Thin Orchestrator & Subagent Context Compression**: Keep only contracts, task lists, `.apex/ledger/` + `.apex/decisions.tsv`, and compact subagent receipts in the main window. Offload `>3`-file repo reading (`scout`), noisy bug forensics, `3+`-file implementation/test churn (`slice-builder`), and cleanup (`deslopper`) via contract-pinned briefs so zero telephone-game drift occurs.
 - **`P-09` Autonomous on Reversible, Gate on Irreversible**: Once a spec/plan is aligned, execute reversible steps (code edits, test runs, local builds) without pausing for permission; gate only on destructive git/cloud/schema operations or genuine spec forks.
 - **`P-10` Right Model for the Cognitive Job**: Use fast models for scouting, balanced coding models for scoped TDD slices, and high-reasoning models for architecture trade-offs and adversarial critique.
 
-## IV. Verification & Ratcheting Principles (Prove It Works & Codify)
-- **`P-11` Hard Runtime Proof Over Plausibility**: Passing typechecks or heavily mocked unit tests is necessary, not sufficient. Drive the real CLI/HTTP/DB/UI path, check non-zero test counts, and verify failure/retry transitions.
-- **`P-12` Encode Lessons in Structure**: Never rely on "remember next time" prose when a type, compiler flag, AST/lint check, or regression test can permanently eliminate a bug class.
+## IV. Verification & Ratcheting Principles (Prove It Works & Lean Tests)
+- **`P-11` Hard Runtime Proof & Lean Test Admission**: Drive the real CLI/HTTP/DB/UI path and check non-zero test counts. Every committed test must pin a recorded runtime shape or a reachable safety invariant (1 parametrized test per behavior; zero mock tautologies, boundary-refused interior tests, or `2^N` flag grids).
+- **`P-12` Encode Lessons in Structure**: Never rely on "remember next time" prose - or pile on a new test per review nit - when a type, boundary parser, compiler flag, or AST/lint check eliminates an entire bug class permanently.

@@ -22,6 +22,6 @@ python "${CLAUDE_PLUGIN_ROOT}/scripts/configure_models.py" --preset balanced --a
 - `inherit`: All subagents inherit the active session model.
 
 ### Autonomy Gears (`--autonomy`)
-- `adaptive` (Default): Surgical (`<30 LOC`) runs immediately; Tactical (`2-6` files) posts a 3-line contract; Architectural runs Socratic spec + trade-offs before coding.
-- `autopilot`: Opt-in "Never Block on the Human" gear (`scout` + internal `spec-challenger` + `.apex/decisions.tsv`, pausing only on the 4 Hard Gates).
+- `adaptive` (Default): Surgical (`<30 LOC`, `<=2` known files) runs inline; Tactical (`2-6` files) posts a 3-line contract + task list as a Thin Orchestrator (`scout` / `slice-builder` / `deslopper`); Architectural runs Socratic spec + trade-offs before ledger-backed subagent execution.
+- `autopilot`: Opt-in "Never Block on the Human" Thin Orchestrator (`scout` + internal `spec-challenger` + contract-pinned `slice-builder` workers + `.apex/decisions.tsv`, pausing only on the 4 Hard Gates).
 - `collaborative`: Presents a concise spec & verification contract and waits for approval on Tactical and Architectural tasks.

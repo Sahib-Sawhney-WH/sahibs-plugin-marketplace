@@ -1,8 +1,8 @@
 {
   "name": "apex",
-  "displayName": "Apex - Adaptive Specs, Multi-Model Rigor & Lean Code",
-  "version": "1.2.1",
-  "description": "Scales spec and verification rigor to task size, with multi-model routing, anti-slop code checks, PR shipping/babysitting, and an opt-in autopilot that logs every decision. Includes 10 skills, 21 /apex:* commands, 6 subagents, and Node hooks.",
+  "displayName": "Apex - Adaptive Specs, Thin-Orchestrator Subagents & Lean Code/Tests",
+  "version": "1.3.0",
+  "description": "Scales spec and verification rigor to task size, with thin-orchestrator subagent routing, code & test-bloat checks, PR shipping/babysitting, and an opt-in autopilot that logs every decision. Includes 10 skills, 21 /apex:* commands, 6 subagents, and Node hooks.",
   "author": {
     "name": "Sahib Sawhney",
     "email": "sahibsawhneyprofessional@gmail.com"

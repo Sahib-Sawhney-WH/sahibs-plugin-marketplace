@@ -1,6 +1,6 @@
 """
-End-to-End Tests for Apex CLI Tools, Decision Trail & Lifecycle Hooks (`v1.1.0`)
-================================================================================
+End-to-End Tests for Apex CLI Tools, Test Hygiene, Decision Trail & Hooks (`v1.3.0`)
+====================================================================================
 """
 
 import importlib.util
@@ -87,6 +87,245 @@ export async function save() {
         s = lean_mod.LeanDiffScanner(max_func_lines=20)
         s.scan_paths([big])
         assert "SLOP-005" in {x.code for x in s.findings}
+
+    def test_catches_test_memory_hogs_boolean_grids_and_mock_tautologies_without_false_positives(self, temp_dir):
+        bad_py_test = temp_dir / "test_bloat.py"
+        bad_py_test.write_text(
+            """
+import ast
+import itertools
+from pathlib import Path
+from unittest.mock import MagicMock, patch
+import pytest
+
+MODULE_ASTS = {p: ast.parse(p.read_text(encoding="utf-8")) for p in Path(".").rglob("*.py")}
+
+@pytest.fixture(scope="session")
+def cached_repo_sources():
+    return [p.read_text(encoding="utf-8") for p in Path(".").rglob("*.py")]
+
+@pytest.mark.parametrize("flags", list(itertools.product([True, False], repeat=3)))
+def test_cartesian_product_grid(flags):
+    assert len(flags) == 3
+
+@pytest.mark.parametrize("a", [True, False])
+@pytest.mark.parametrize("b", [True, False])
+@pytest.mark.parametrize("c", [False, True])
+def test_stacked_boolean_decorators(a, b, c):
+    assert isinstance(a and b and c, bool)
+
+@patch("pkg.client.fetch")
+def test_patched_mock_tautology(mock_fetch):
+    mock_fetch.return_value = {"status": "ok"}
+    out = mock_fetch("id-1")
+    assert out == {"status": "ok"}
+
+def test_magicmock_tautology():
+    svc = MagicMock(return_value=99)
+    assert svc() == 99
+""",
+            encoding="utf-8",
+        )
+        bad_ts_test = temp_dir / "flags.test.ts"
+        bad_ts_test.write_text(
+            """
+for (const a of [true, false]) {
+  for (const b of [true, false]) {
+    for (const c of [true, false]) {
+      expect(typeof (a && b && c)).toBe("boolean");
+    }
+  }
+}
+""",
+            encoding="utf-8",
+        )
+        scanner_bad = lean_mod.LeanDiffScanner()
+        assert scanner_bad.scan_paths([bad_py_test, bad_ts_test]) is True  # warnings only
+        code_counts = {}
+        for finding in scanner_bad.findings:
+            code_counts[finding.code] = code_counts.get(finding.code, 0) + 1
+        assert code_counts.get("TEST-001", 0) == 2
+        assert code_counts.get("TEST-002", 0) == 3
+        assert code_counts.get("TEST-003", 0) == 2
+
+        clean_py_test = temp_dir / "test_well_behaved.py"
+        clean_py_test.write_text(
+            """
+from pathlib import Path
+from unittest.mock import MagicMock, patch
+import pytest
+
+def run_order_pipeline(gateway, retry: bool, audit: bool) -> str:
+    payload = gateway.charge()
+    return f"{payload}:{retry}:{audit}"
+
+@pytest.mark.parametrize(
+    "retry,audit,expected",
+    [(False, False, "ok:False:False"), (True, False, "ok:True:False"), (False, True, "ok:False:True")],
+)
+def test_linear_flag_table_and_real_sut_with_mock(retry, audit, expected):
+    gw = MagicMock()
+    gw.charge.return_value = "ok"
+    assert run_order_pipeline(gw, retry=retry, audit=audit) == expected
+
+@patch("pkg.billing.charge")
+def test_patch_with_real_sut(mock_charge):
+    mock_charge.return_value = "paid"
+    assert run_order_pipeline(MagicMock(charge=mock_charge), retry=False, audit=False) == "paid:False:False"
+
+def test_function_scoped_streaming_scan():
+    for path in Path(".").rglob("*.py"):
+        assert path.read_text(encoding="utf-8") != ""
+""",
+            encoding="utf-8",
+        )
+        scanner_clean = lean_mod.LeanDiffScanner()
+        assert scanner_clean.scan_paths([clean_py_test]) is True
+        assert scanner_clean.findings == []
+
+        prose_doc = temp_dir / "NOTES.md"
+        prose_doc.write_text("Never commit `debugger;` or `except Exception: pass` in code.\n", encoding="utf-8")
+        scanner_doc = lean_mod.LeanDiffScanner()
+        assert scanner_doc.scan_paths([prose_doc]) is True
+        assert scanner_doc.findings == []
+
+    def test_adversarial_test_hygiene_bypasses_and_false_positive_regressions(self, temp_dir):
+        adv_bad = temp_dir / "conftest.py"
+        adv_bad.write_text(
+            """
+import ast
+import itertools
+import unittest
+from pathlib import Path
+from unittest.mock import AsyncMock, MagicMock, patch
+import pytest
+
+def _load_all_asts():
+    return {p: ast.parse(p.read_text(encoding="utf-8")) for p in Path(".").rglob("*.py")}
+
+CACHED_HELPER_ASTS = _load_all_asts()
+RAW_LINES = [open(p, encoding="utf-8").readlines() for p in Path(".").rglob("*.py")]
+
+@pytest.fixture("session")
+def yielded_repo_asts():
+    yield {p: ast.parse(p.read_text(encoding="utf-8")) for p in Path(".").rglob("*.py")}
+
+@pytest.fixture(scope="session")
+def multi_step_var_repo_asts():
+    out = []
+    for p in Path(".").rglob("*.py"):
+        tree = ast.parse(p.read_text(encoding="utf-8"))
+        entry = (p, tree)
+        out.append(entry)
+    return out
+
+def test_comp_and_loop_boolean_grids():
+    bools = (True, False)
+    grid = [(a, b, c) for a in bools for b in (True, False) for c in [False, True]]
+    assert len(grid) == 8
+    for x in (True, False):
+        for y in (True, False):
+            for z in (True, False):
+                assert isinstance(x and y and z, bool)
+
+@pytest.mark.parametrize("user_id", ["u1", "u2"])
+@patch("pkg.client.fetch", new_callable=AsyncMock)
+async def test_patch_param_before_parametrize_tautology(fetch_stub, user_id):
+    fetch_stub.return_value = user_id
+    assert await fetch_stub(user_id) == user_id
+
+def test_context_manager_and_masked_patch_tautology():
+    with patch("pkg.client.fetch") as mock_fetch:
+        mock_fetch.return_value = 7
+        assert mock_fetch() == 7
+
+def test_patch_object_and_annassign_tautology(mocker):
+    svc: MagicMock = mocker.patch.object( object, "__str__", return_value="x")
+    with patch("pkg.other.side_effect"):
+        assert svc() == "x"
+
+class LegacyTest(unittest.TestCase):
+    def test_unittest_self_assert_tautology(self):
+        gw = MagicMock(return_value=200)
+        self.assertEqual(gw(), 200)
+""",
+            encoding="utf-8",
+        )
+        adv_ts = temp_dir / "as_const_grid.spec.ts"
+        adv_ts.write_text(
+            """
+for (const a of [true, false] as const) {
+  for (const b of [true, false] as const) {
+    for (const c of [true, false] as const) {
+      expect(Boolean(a || b || c)).toBeDefined();
+    }
+  }
+}
+""",
+            encoding="utf-8",
+        )
+        s_adv = lean_mod.LeanDiffScanner()
+        assert s_adv.scan_paths([adv_bad, adv_ts]) is True
+        counts = {}
+        for f in s_adv.findings:
+            counts[f.code] = counts.get(f.code, 0) + 1
+        assert counts.get("TEST-001", 0) == 4  # helper cache, open().readlines(), yielded fixture, multi-step var propagation
+        assert counts.get("TEST-002", 0) == 3  # 3-var listcomp, 3-level nested loop, TS `as const` loop
+        assert counts.get("TEST-003", 0) == 4  # @patch+parametrize, with patch, mocker.patch.object+AnnAssign, TestCase.assertEqual
+
+        # False-positive regression suite: ALL of these legitimate patterns MUST produce 0 findings!
+        adv_clean = temp_dir / "test_legit_patterns.py"
+        adv_clean.write_text(
+            """
+import ast
+import itertools
+from pathlib import Path
+from unittest.mock import MagicMock, patch
+import pytest
+
+@pytest.fixture(scope="session")
+def lightweight_symbol_index():
+    rows = []
+    for p in Path("src").rglob("*.py"):
+        tree = ast.parse(p.read_text(encoding="utf-8"))
+        rows.extend((str(p), n.name, n.lineno) for n in ast.walk(tree) if isinstance(n, ast.FunctionDef))
+    return tuple(rows)
+
+@pytest.fixture(scope="session")
+def golden_json_payloads():
+    fixtures_dir = Path(__file__).parent / "fixtures"
+    return {p.stem: p.read_text(encoding="utf-8") for p in fixtures_dir.rglob("*.json")}
+
+def test_bool_var_does_not_leak_to_other_function():
+    values = [True, False]
+    assert len(values) == 2
+
+def test_non_boolean_product_same_var_name():
+    values = [1, 2, 3]
+    grid = list(itertools.product(values, repeat=3))
+    assert len(grid) == 27
+
+@pytest.mark.parametrize("a", [True, False])
+@pytest.mark.parametrize("b", [True, False])
+def test_two_boolean_flags_allowed(a, b):
+    pairs = list(itertools.product([True, False], repeat=2))
+    assert (a, b) in pairs
+
+@patch("pkg.billing.charge")
+def test_patch_with_trailing_sut_fixture(mock_charge, order_service):
+    mock_charge.return_value = "paid"
+    assert order_service.checkout() == "paid"
+
+@patch.object(dict, " copy", new={"v2": True})
+def test_patch_with_non_constant_new_dict(service):
+    dep = MagicMock(return_value="ok")
+    assert service.execute(dep) == "ok"
+""",
+            encoding="utf-8",
+        )
+        s_legit = lean_mod.LeanDiffScanner()
+        assert s_legit.scan_paths([adv_clean]) is True
+        assert s_legit.findings == [], f"False positives on legit test code: {s_legit.findings}"
 
 
 class TestVerifyEvidenceAndDecisionTrail:
@@ -201,6 +440,7 @@ class TestApexLifecycleHooks:
         ctx_adaptive = json.loads(proc_adaptive.stdout)["hookSpecificOutput"]["additionalContext"]
         assert "Subagents: if dispatched on a specific task slice" in ctx_adaptive
         assert "ADAPTIVE TRIAGE" in ctx_adaptive
+        assert "Thin Orchestrator" in ctx_adaptive
         assert 'preset="max-rigor"' in ctx_adaptive
         assert "disable `superpowers`" in ctx_adaptive
 

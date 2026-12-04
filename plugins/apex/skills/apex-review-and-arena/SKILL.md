@@ -8,17 +8,17 @@ description: "Runs two-stage independent code review (spec-auditor + adversarial
 ## 1. Two-Stage Independent Review
 
 Never collapse spec checking and code-quality critique into one rubber-stamp pass:
-- **Stage 1 - `spec-auditor`**: Compares `BASE..HEAD` diff against the Spec/Contract line-by-line. Flags missing requirements AND unrequested scope creep.
-- **Stage 2 - `adversarial-judge`** (`judge` high-reasoning tier): Probes concurrency races, partial-failure corruption, security trust boundaries, and `Subtract-Before-Add` deletions.
+- **Stage 1 - `spec-auditor`**: Compares `BASE..HEAD` diff against the Spec/Contract line-by-line. Flags missing requirements, unrequested YAGNI scope creep, AND zero-value test bloat (`return X -> assert X` mocks, type/schema-guaranteed tests, `2^N` boolean flag grids, or session-scoped repo-walk AST memory hogs).
+- **Stage 2 - `adversarial-judge`** (`judge` high-reasoning tier): Probes concurrency races, partial-failure corruption, security trust boundaries, entry-point reachability, and `Subtract-Before-Add` deletions.
 
 ---
 
-## 2. Proof-Only Adversarial Review (`/apex:interrogate`)
+## 2. Proof-Only & Reachability-Gated Adversarial Review (`/apex:interrogate`)
 
 When stress-testing a critical diff or contested design:
-1. Spawn 1–3 fresh `adversarial-judge` workers (across diverse model families when available) with a strict mandate:
-   > **"Try to break this change. A finding survives ONLY when you prove it with a real run - a failing test, a minimal repro script, or actual command output showing broken behavior. Omit style opinions, naming nits, and hypothetical future risks you did not execute. ' Zero verified findings' is a valid result."**
-2. Re-run every reported repro command yourself; keep **only** findings whose command output proves a real contract break, merge duplicates sharing a root cause, and report dropped unverified claims count.
+1. Spawn 1-3 fresh `adversarial-judge` workers (across diverse model families when available) with a strict mandate:
+   > **"Try to break this change. A finding survives ONLY when you prove it with a real run AND prove Entry-Point Reachability (an input that actually passes the public entry point / boundary parser, unless the helper itself is a public API). Drop style opinions, naming nits, unexecuted hypotheticals, and synthetic internal-helper repros that upstream boundary validation already blocks. 'Zero verified findings' is a valid result."**
+2. Re-run every reported repro command yourself; keep **only** reachable, proven contract breaks, merge duplicates sharing a root cause, delete ephemeral repro scripts unless a fix merits a committed test under the Test Admission Gate, and report dropped unproven/unreachable claims count.
 
 ---
 

@@ -13,17 +13,17 @@ python "${CLAUDE_SKILL_DIR}/scripts/configure_models.py" --preset balanced --act
 
 ## 1. Activation Modes (`--activation`) & Autonomy Gears (`--autonomy`)
 - **Activation**: `always` (default lightweight `SessionStart` + `PostToolUse` guardrails) or `on-demand` (`poteto-mode`-style explicit activation per repo where hooks stay dormant until `/apex:*` is invoked).
-- **`adaptive` (Default Gear)**: Surgical (`<30 LOC`) executes directly; Tactical (`2-6` files) states a 3-line Inline Contract; Architectural runs Socratic spec + trade-offs before implementation.
-- **`autopilot` ("Never Block on the Human")**: Self-grounds via `scout` + internal `spec-challenger`, defines a falsifiable Exit Predicate, settles empirical forks via prototypes, appends choices to `.apex/decisions.tsv`, and pauses **only** on the 4 Hard Gates.
+- **`adaptive` (Default Gear)**: Surgical (`<30 LOC`, `<=2` known files) executes inline; Tactical (`2-6` files) posts a 3-line Inline Contract + task list as a Thin Orchestrator; Architectural runs Socratic spec + trade-offs before ledger-backed subagent execution.
+- **`autopilot` ("Never Block on the Human")**: Runs as a Thin Orchestrator (`scout` + internal `spec-challenger` + contract-pinned `slice-builder` workers), defines a falsifiable Exit Predicate, settles empirical forks via prototypes, appends choices to `.apex/decisions.tsv`, and pauses **only** on the 4 Hard Gates.
 - **`collaborative`**: Presents a concise spec & verification contract and waits for human approval on Tactical and Architectural tasks.
 
-## 2. The Three Cognitive Roles
+## 2. The Three Cognitive Roles (Thin Orchestrator Delegation)
 
 | Role | Subagents | Cognitive Profile | Default Tier (`balanced`) | Rules |
 | :--- | :--- | :--- | :--- | :--- |
-| **`scout`** | `scout` | Fast, cheap, read-only high-throughput search | `haiku` / `flash` / `composer-fast` | Offload bulk file reads, grep sweeps, `/apex:how`, and `/apex:why` so the main context stays razor-clean. |
-| **`builder`** | `slice-builder`, `deslopper` | High-accuracy idiomatic code generation & TDD | `sonnet` / `inherit` / `gpt-5` | **Turn count beats token price**: never starve prose-driven multi-file coding onto ultra-tiny models that thrash 3x more turns. Use cheap tier *only* for 1-file mechanical transcriptions. |
-| **`judge`** | `spec-challenger`, `spec-auditor`, `adversarial-judge` | Maximum reasoning depth & invariant checking | `opus` / `pro` / `o3` / `gpt-5-high` | Mandatory for contested architecture, `/apex:interrogate` fault-finding, `/apex:arena` cross-judging, and round 3+ fix-loop escalations. |
+| **`scout`** | `scout` | Fast, cheap, read-only high-throughput search | `haiku` / `flash` / `composer-fast` | Mandatory for `>3` unfamiliar file reads, call-graph tracing (`/apex:how`), and `git log` / `blame` (`/apex:why`); returns `<350`-word `file:line` briefs. |
+| **`builder`** | `slice-builder`, `deslopper` | High-accuracy idiomatic code generation & TDD | `sonnet` / `inherit` / `gpt-5` | Absorbs `3+`-file implementation, noisy single-bug forensics, verbose test/hillclimb logs, and `>=3`-file/`>=80`-LOC diff & test subtraction (`deslopper`), returning `<200`-word receipts. **Turn count beats token price**: never starve multi-file coding onto tiny models. |
+| **`judge`** | `spec-challenger`, `spec-auditor`, `adversarial-judge` | Maximum reasoning depth & invariant checking | `opus` / `pro` / `o3` / `gpt-5-high` | Checks 1:1 spec + Lean Test Admission (`spec-auditor`), entry-point-reachable `/apex:interrogate` breaks (`adversarial-judge`), `/apex:arena` cross-judging, and round 3+ fix-loop escalations. |
 
 ## 3. Escalation & Cross-Diversity Rules
 1. **Explicit Model Specification**: Always pass the role's model explicitly when invoking a subagent so `scout` workers do not burn your heaviest reasoning model and `judge` reviewers do not silently downgrade.

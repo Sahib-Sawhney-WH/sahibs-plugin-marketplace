@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   validate:
-    name: Validate 9-Plugin Marketplace v2.10 (${{ matrix.os }})
+    name: Validate 9-Plugin Marketplace v2.11 (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false

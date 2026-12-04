@@ -1,19 +1,19 @@
 # Apex Execution Playbooks
 
 ## 1. Autopilot Playbook (`autopilot` - "Never Block on the Human")
-*Prevent building the wrong thing WITHOUT blocking on human Q&A.*
+*Prevent building the wrong thing WITHOUT blocking on human Q&A, while keeping main context razor-lean.*
 1. **Self-Ground & State Falsifiable Exit Predicate**:
    - Dispatch `scout` to trace affected files, conventions, and recent commits (`Look Before You Ask`).
-   - Log a `start` row in `.apex/decisions.tsv` (`log_decision.py --start "<Exit Predicate>"`) naming the exact commands/assertions that prove the goal is met.
+   - Initialize `.apex/ledger/<slug>.md` (on multi-slice work) and log a `start` row in `.apex/decisions.tsv` (`log_decision.py --start "<Exit Predicate>"`) naming the exact commands/assertions that prove the goal is met.
 2. **Internal `spec-challenger` Check (No Dumb Shapes)**:
    - Compare a **Minimal Baseline** vs **Clean Domain Shape**. On multi-file work, run `spec-challenger` cold against your draft approach to expose missing failure modes, then record explicit rulings in `.apex/decisions.tsv` instead of pausing.
-3. **Prototype Over Asking & Own Mid-Run Blockers**:
-   - When two approaches compete on speed, ergonomics, or compatibility, run a bounded spike or benchmark and let numbers decide.
-   - If a broken fixture, missing type stub, or local script blocker surfaces mid-run, fix it yourself and log the ruling.
+3. **Thin-Orchestrator Slices & Prototype Over Asking**:
+   - Lock `Consumes` / `Produces` interfaces in the orchestrator and dispatch contract-pinned `slice-builder` workers (and `deslopper` on `>=3`-file diffs) so verbose compiler/test logs stay out of main context.
+   - When two approaches compete on speed, ergonomics, or compatibility, run a bounded spike or benchmark and let numbers decide; fix local fixture/import hurdles yourself and log the ruling.
 4. **Pause Only on the 4 Hard Gates**:
    - (a) Destructive/irreversible data, schema, or git-history operations, (b) credential/auth/security exposure, (c) unapproved shared `git push`, deploy, or PR merge, or (d) genuine dead-end after 3 distinct approach pivots.
 5. **Prove, Unslop & Leave a Catch-Up Receipt**:
-   - Run `verify_evidence.py` and `lean_diff_check.py`, then present outcomes + `log_decision.py --summary` so the human can review every assumption in 30 seconds.
+   - Run tiered `verify_evidence.py` and `lean_diff_check.py`, then present outcomes + `log_decision.py --summary` so the human can review every assumption in 30 seconds.
 
 ---
 
@@ -27,30 +27,30 @@
 ---
 
 ## 3. Feature Playbook (`feature`)
-1. **Trace & Shape**: Trace touched subsystems via `scout`; sketch data shapes & boundaries first (`Model the Domain`: state machine over scattered booleans, table/registry over branching, narrow types at boundaries).
+1. **Trace & Shape**: Trace touched subsystems via `scout` (`<350`-word `file:line` brief); sketch data shapes & boundaries in the orchestrator first (`Model the Domain`: state machine over scattered booleans, table/registry over branching, narrow types at boundaries).
 2. **Throughput Checkpoint** (evaluate all 4; mark `n/a: <reason>` if single-file):
-   - *Blocking first steps*: Types/contracts/migrations that must land before fan-out.
+   - *Blocking first steps*: Shared types/contracts/migrations (`Consumes` / `Produces`) that must lock in the brief/ledger before fan-out so zero telephone-game drift occurs.
    - *Independent workstreams*: Strictly disjoint file sets that can run in parallel vs shared files that **must serialize**.
    - *Shared mutable state*: Split targets first (`Separate Before Serializing Shared State`).
-   - *Smallest safe decomposition*: Why 1 vs N `slice-builder` workers is optimal.
-3. **Implement**: Execute TDD slices (or run `/apex:arena` if multiple competing shapes exist).
-4. **Prove & Unslop**: Verify on the real runtime surface (`verify_evidence.py`) and run `lean_diff_check.py`.
+   - *Smallest safe decomposition*: Why 1 vs N `slice-builder` workers is optimal (keeping verbose compiler/test logs inside workers and returning 5-line receipts).
+3. **Implement**: Execute contract-pinned `slice-builder` slices with Lean Test Admission (or run `/apex:arena` if multiple competing shapes exist).
+4. **Prove & Unslop**: Verify on the real runtime surface (`verify_evidence.py`) and dispatch `deslopper` (`lean_diff_check.py`) on diffs touching `>=3` files or `>=80` LOC.
 
 ---
 
 ## 4. Bug Fix Playbook (`bugfix`)
-1. **Reproduce on Matching Surface**: Trigger the failure deterministically yourself before touching code. (If 3+ unrelated test domains fail independently, dispatch one scoped agent per domain concurrently, then verify integrated.)
-2. **Binary-Search the Mechanism**: Seed hypotheses from code trace + `git log -S` (`/apex:why`), split the problem space in half with runtime observations/logs, and confirm the exact root mechanism. Revert refuted diagnostic edits.
-3. **Fail-First Pin -> Minimal Fix**: Add the narrowest regression test that fails for the right reason, then apply the smallest root-cause fix (`no belt-and-suspenders "might help" guards`).
-4. **Verify**: Confirm original repro passes AND the project's full test suite stays green.
+1. **Isolate Forensics & Reproduce on Matching Surface**: When a bug touches `>3` unfamiliar files, emits verbose stack traces/logs, or requires `git bisect` (or when 3+ unrelated test domains fail independently), dispatch an isolated investigator subagent so refuted hypotheses and 500-line traces never pollute main context. Trigger the failure deterministically before touching production code.
+2. **Binary-Search the Mechanism**: Seed hypotheses from code trace + `git log -S` (`/apex:why`), split the problem space in half with runtime observations/logs, and confirm the exact root mechanism (`file:line`). Revert refuted diagnostic edits.
+3. **Fail-First Pin -> Minimal Fix**: Add a narrow regression test (or fold 1 row into an existing parametrized table) that fails for the right reason and passes the Test Admission Gate, then apply the smallest root-cause fix (`no belt-and-suspenders "might help" guards`).
+4. **Verify**: Confirm original repro passes AND the project's tiered test gate stays green.
 
 ---
 
 ## 5. Refactoring Playbook (`refactor`)
 *Structure changes; observable behavior does NOT.* (If you uncover a real bug or missing feature, split it out; ship structural refactor against the pinned contract first.)
 1. **Pin Behavior Contract**: Write characterization tests, output snapshots, or an old-vs-new equivalence harness *before* moving structure (typecheck/lint alone is NOT a behavior pin).
-2. **Subtract Before You Add**: Delete dead code, collapse 1-caller wrappers, and drop redundant internal validators first.
-3. **Migrate & Delete in One Wave**: Move callers to the new shape and delete the legacy API in the same wave, leaving zero lingering compatibility shims or dual paths. Spot-check string/config references grep might miss.
+2. **Subtract Before You Add**: Delete dead code, collapse 1-caller wrappers, prune zero-value test bloat, and drop redundant internal validators first (`deslopper`).
+3. **Migrate & Delete in One Wave**: Dispatch `slice-builder` slices against locked target signatures to move callers to the new shape and delete the legacy API in the same wave, leaving zero lingering compatibility shims or dual paths. Spot-check string/config references grep might miss.
 4. **Reader-Load Gate**: If the finished diff does not measurably reduce reader load or illegal states, revert it.
 
 ---
@@ -66,7 +66,7 @@
    5. *Do it when they're not looking* - Precompute or background-index.
    6. *Do it concurrently* - Bounded parallelism across independent partitions.
    7. *Do it cheaper* - Faster algorithm, zero-copy buffer, narrower data representation.
-3. **Vet & Verify Delta**: Audit the win against [`../../apex-verify-and-prove/references/benchmark-checklist.md`](../../apex-verify-and-prove/references/benchmark-checklist.md) and run the full regression suite; report baseline, post-fix, and `%` delta.
+3. **Vet & Verify Delta**: Audit the win against [`../../apex-verify-and-prove/references/benchmark-checklist.md`](../../apex-verify-and-prove/references/benchmark-checklist.md) and run the tiered regression gate; report baseline, post-fix, and `%` delta.
 
 ---
 
@@ -74,7 +74,7 @@
 For sustained multi-iteration metric optimization:
 1. Freeze one repeatable benchmark script + green regression test gate + explicit stop predicate (e.g., `>=40% latency drop AND >=6 iterations`).
 2. Track every attempt in `.apex/decisions.tsv` (`log_decision.py`): hypothesis, evidence (`before -> after`), and `kept` vs `reverted`.
-3. **One hypothesis per iteration**: Measure -> keep *only* if metric improves past noise AND tests pass; otherwise `git checkout -- <files>` in full. Simplicity wins ties.
+3. **One hypothesis per iteration (Subagent-Isolated Churn)**: Dispatch bounded `slice-builder` / benchmark iterations so verbose profiler/test stdout stays out of main context; keep *only* if metric improves past noise AND tests pass, otherwise `git checkout -- <files>` in full. Simplicity wins ties.
 
 ---
 
@@ -86,6 +86,6 @@ Climb the **5-Step Safety Proof Ladder** as far as possible and state where you 
 ---
 
 ## 9. Shipping, PR Briefing & Handoff (`ship` / `pause` / `catchup`)
-- **`/apex:ship`**: Verify full suite + `lean_diff_check.py --git`, offer the 4 branch-finish options (`merge locally`, `open <40-line PR`, `keep`, `discard`), or run `--babysit <pr>` (`Conflicts -> Review Threads -> CI` with skeptical bot triage) per [`../../apex-execute-and-tdd/references/shipping-and-pr-babysit.md`](../../apex-execute-and-tdd/references/shipping-and-pr-babysit.md).
+- **`/apex:ship`**: Verify the tiered suite gate + `lean_diff_check.py --git`, offer the 4 branch-finish options (`merge locally`, `open <40-line PR`, `keep`, `discard`), or run `--babysit <pr>` (`Conflicts -> Review Threads -> CI` with skeptical, anti-test-compounding bot triage) per [`../../apex-execute-and-tdd/references/shipping-and-pr-babysit.md`](../../apex-execute-and-tdd/references/shipping-and-pr-babysit.md).
 - **`/apex:pause`**: Stop at an atomic boundary, cancel child tasks, take zero external/destructive actions, record a `pause` row in `.apex/decisions.tsv`, and write `.apex/ledger/resume-<slug>.md` with current `HEAD`, dirty state, verified facts, and exact next command.
 - **`/apex:catchup`**: Read-only plain-English summary since the human's last message: lead with outcomes (what shipped/changed and what passed), summarize key rulings from `.apex/decisions.tsv`, and surface only genuine human-owned forks with recommended picks.

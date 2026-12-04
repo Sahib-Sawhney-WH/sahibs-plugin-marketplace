@@ -19,7 +19,7 @@ python "${CLAUDE_SKILL_DIR}/scripts/verify_evidence.py" --cmd "pytest -q" --cmd 
 | Claim | Required Proof | Rejected as Insufficient |
 | :--- | :--- | :--- |
 | "Tests pass" | Fresh exit `0` with `N > 0` tests executed (`EVD-001` blocks `collected 0 items`) | Linter/typecheck only, or mock-only assertions |
-| "Bug fixed" | Original reproduction fails before fix AND passes after fix + full suite green | "Changed the line, looks right" |
+| "Bug fixed" | Original reproduction fails before fix AND passes after fix + tiered suite gate green (`<60s` full; `>=60s` affected + untracked infra/source-scan/fixture tests) | "Changed the line, looks right" |
 | "Faster / optimized" | Passes all 7 checks in [references/benchmark-checklist.md](./references/benchmark-checklist.md) | Single noisy run, untuned baseline, or unawaited async work |
 | "Service / UI works" | Driven on the matching surface (HTTP response, CLI stdout, DB row count, DOM state) | Unit test calling internal helper only |
 | "Subagent finished" | Coordinator inspected `git diff` + test output receipt | Subagent self-reported `"Done"` |

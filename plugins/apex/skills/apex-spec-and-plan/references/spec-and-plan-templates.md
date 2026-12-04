@@ -55,10 +55,11 @@
 
 ### Task 1: <Focused Deliverable>
 - **Files**: Create `src/module/parser.py`, Test `tests/test_parser.py`
+- **Entry-Point Boundary**: Public HTTP/CLI JSON payload (upstream router enforces UTF-8 & max body size)
 - **Interfaces**:
   - Consumes: raw `dict[str, Any]` boundary payload
   - Produces: `parse_config(raw: dict[str, Any]) -> ValidatedConfig` (raises `ConfigError`)
-- [ ] Write failing tests covering valid input + Review Focus #1
+- [ ] Write 1 parametrized behavioral test covering valid shape + Review Focus #1 (under Test Admission Gate)
 - [ ] Verify RED: `pytest tests/test_parser.py -q` (fails on missing `parse_config`)
 - [ ] Implement `parse_config` with narrow boundary types
 - [ ] Verify GREEN: `pytest tests/test_parser.py -q`

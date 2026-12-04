@@ -9,7 +9,7 @@ Execute an implementation plan (`skills/apex-execute-and-tdd/SKILL.md`) without 
 
 1. Initialize `.apex/ledger/<plan-slug>.md` with `BASE_SHA` (stay in current checkout unless `--worktree` is passed).
 2. For each task:
-   - Dispatch `slice-builder` with **only** that task's brief (`Files`, `Consumes`, `Produces`, `Global Constraints`, `Verify`) - zero chat history dumps, zero worker-spawned reviewers!
-   - Run two-stage review (`spec-auditor` + `adversarial-judge`) on the task's `BASE..HEAD` diff.
+   - Dispatch `slice-builder` with **only** that task's contract-pinned brief (`Files Owned`, `Consumes`, `Produces`, `Entry-Point Boundary`, `Test Admission Rules`, `Global Constraints`, `Verify`) - zero chat history dumps, zero worker-spawned reviewers, `<200`-word 5-line receipt!
+   - Run two-stage review (`spec-auditor` + entry-point-reachable `adversarial-judge`) on the task's `BASE..HEAD` diff without auto-graduating ephemeral review repros into standalone test bloat.
    - Resolve minor ambiguities via logged `Ruling: <what> - <why> - <cost if wrong>` entries.
-3. Run final full-suite `verify_evidence.py` + `lean_diff_check.py` before presenting the completed branch summary.
+3. Dispatch `deslopper` (`lean_diff_check.py --git`) on multi-file diffs and run the tiered suite gate (`verify_evidence.py`: full suite when `<60s`, or affected + `tests/infra` + source-text/AST scanners + touched fixtures when `>=60s`) before presenting the completed branch summary.

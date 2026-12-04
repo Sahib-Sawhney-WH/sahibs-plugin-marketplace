@@ -34,10 +34,10 @@ python "${CLAUDE_SKILL_DIR}/scripts/validate_plan.py" docs/apex/plans/YYYY-MM-DD
 
 ### Mandatory Plan Anatomy ([references/spec-and-plan-templates.md](./references/spec-and-plan-templates.md))
 1. **Header & Global Constraints**: Goal, 2-3 sentence Architecture, Falsifiable Exit Predicate, and exact version/platform/naming constraints copied verbatim from the spec.
-2. **Review Focus (Top 5 Uncovered Failure Inputs)**:
-   - List the 5 realistic inputs, races, or failure conditions implied by the spec that naive happy-path tests miss, and **pin each one as a concrete test step inside its owning task**.
-3. **Right-Sized Tasks with `Files` + `Interfaces (Consumes / Produces)` + `Verify`**:
-   - Each task names exact `Create:` / `Modify:` / `Test:` paths (marking which tasks have strictly disjoint file sets vs shared files that must serialize), exact signatures it `Consumes` and `Produces`, a fail-first behavioral test assertion, and an exact runnable `Verify:` command. Zero `"TBD"` hand-waving.
+2. **Review Focus (Top 5 Reachable Failure Inputs)**:
+   - List the 5 realistic entry-point-reachable inputs, races, or failure conditions implied by the spec that naive happy-path tests miss, and **consolidate them as parametrized rows inside their owning task's test** under the Test Admission Gate (never unparametrized copy-pasted test clones or boundary-impossible synthetic nits).
+3. **Right-Sized Tasks with `Files` + `Interfaces (Consumes / Produces)` + `Entry-Point Boundary` + `Verify`**:
+   - Each task names exact `Create:` / `Modify:` / `Test:` paths (marking strictly disjoint file sets vs shared files that must serialize), exact signatures it `Consumes` and `Produces`, its `Entry-Point Boundary` (what upstream validation already enforces), a fail-first behavioral test assertion, and an exact runnable tiered `Verify:` command. Zero `"TBD"` hand-waving.
 
 ## Part 3: Prompt Deepening (`/apex:sharpen`)
 

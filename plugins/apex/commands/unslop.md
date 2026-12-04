@@ -3,16 +3,17 @@ description: "Run lean_diff_check.py, Subtract-Before-Add cleanup, MUST-KILL wor
 argument-hint: "[path_or_--git]"
 ---
 
-# `/apex:unslop` - Lean Diff, Comment Hygiene & Technical Writing Cleanup
+# `/apex:unslop` - Lean Diff, Lean Tests, Comment Hygiene & Technical Writing Cleanup
 
-Strip AI bloat, dead abstractions, and prose slop (`skills/apex-lean-and-unslop/SKILL.md` and `references/comment-and-prose-hygiene.md`):
+Strip AI bloat, zero-value tests, dead abstractions, and prose slop (`skills/apex-lean-and-unslop/SKILL.md`, `references/lean-test-and-ci-hygiene.md`, and `references/comment-and-prose-hygiene.md`):
 
-1. Run automated code slop scan:
+1. Run automated code & test-bloat scan:
    ```bash
    python "${CLAUDE_PLUGIN_ROOT}/skills/apex-lean-and-unslop/scripts/lean_diff_check.py" --git
    ```
-2. Dispatch `deslopper` (or apply directly on small diffs) to:
+2. Dispatch `deslopper` (or apply inline on `<=2`-file surgical diffs) to:
    - Delete AI step-narration comments, commented-out corpses, debug prints, and unapproved `@ts-ignore` / `# noqa` suppressions.
    - Reshape `MUST KILL` internal surprises so the code needs zero prose alibis.
    - Inline single-caller pass-through wrappers and delete legacy compatibility shims while keeping all pinned tests green.
+   - In touched test files, collapse newly added copy-pasted per-case tests into single parametrized tables and remove mock tautologies (`TEST-003`), `2^N` boolean flag grids (`TEST-002`), boundary-refused interior tests, and session-scoped whole-tree AST caches (`TEST-001`). (For pre-existing legacy suite bloat, propose a separate human-reviewed, **delete-only** coverage-equivalence PR ordered slowest files first.)
 3. Rewrite modified docs, RFCs, and PR bodies through the `unslop` + `technical-writing` rules: one Diataxis mode per doc, condition before instruction, one thought per sentence, concrete numbers, and zero AI filler vocabulary.

@@ -4,7 +4,7 @@ Apex Cognitive Multi-Model, Activation & Autonomy Configurator (`configure_model
 ======================================================================================
 
 Generates `.apex/models.json` (and optional `.cursor/rules/apex-models.mdc` +
-`.claude/apex-models.md`) mapping cognitive engineering roles to optimal model
+`.claude/rules/apex-models.md`) mapping cognitive engineering roles to optimal model
 tiers, configuring session activation (`always` vs `on-demand`), and setting
 the default human-autonomy gear (`adaptive`, `autopilot`, `collaborative`):
 
@@ -49,14 +49,15 @@ ACTIVATION_MODES: Dict[str, str] = {
 
 AUTONOMY_MODES: Dict[str, str] = {
     "adaptive": (
-        "3-tier adaptive alignment: Surgical (<30 LOC) executes immediately; Tactical (2-6 files) "
-        "states a 3-line contract; Architectural runs Socratic spec + trade-offs before coding."
+        "3-tier Thin-Orchestrator alignment: Surgical (<30 LOC, <=2 known files) executes inline; "
+        "Tactical (2-6 files) posts a 3-line contract + task list and delegates >3-file reads to `scout`, "
+        "noisy bug traces & 3+-file slices to `slice-builder`, and cleanup to `deslopper`; "
+        "Architectural runs Socratic spec + trade-offs before ledger-backed execution."
     ),
     "autopilot": (
-        "Never Block on the Human: self-ground with `scout` + internal `spec-challenger`, define a "
-        "falsifiable Exit Predicate, prototype empirical forks, log choices to `.apex/decisions.tsv`, "
-        "and pause ONLY on the 4 Hard Gates (destructive/irreversible ops, security/credentials, "
-        "unapproved shared push/deploy/merge, or 3-pivot dead-end)."
+        "Never Block on the Human (Thin Orchestrator): self-ground with `scout` + internal `spec-challenger`, "
+        "define a falsifiable Exit Predicate, dispatch contract-pinned `slice-builder` workers so verbose logs "
+        "stay out of main context, log choices to `.apex/decisions.tsv`, and pause ONLY on the 4 Hard Gates."
     ),
     "collaborative": (
         "Human-gated alignment: present a concise spec & verification contract and wait for explicit "
@@ -118,11 +119,11 @@ def render_markdown_rule(cfg: Dict[str, Any]) -> str:
         f"# Apex Multi-Model Routing & Autonomy (`{cfg['preset']}` | activation=`{activation}` | autonomy=`{autonomy}`)\n\n"
         f"- **Activation Mode (`{activation}`)**: {activation_desc}\n"
         f"- **Autonomy Gear (`{autonomy}`)**: {autonomy_desc}\n"
-        f"- **Scout (`scout` subagent - repo search, `/apex:how`, `/apex:why`)**: "
+        f"- **Scout (`scout` subagent - >3-file repo reads, `/apex:how`, `/apex:why`)**: "
         f"Claude `{r['scout']['claude']}` | Antigravity `{r['scout']['antigravity']}` | Cursor `{r['scout']['cursor']}` (effort: `{r['scout']['reasoning_effort']}`)\n"
-        f"- **Builder (`slice-builder` & `deslopper` - TDD slices & lean diffs)**: "
+        f"- **Builder (`slice-builder` & `deslopper` - contract-briefed TDD slices, noisy bug forensics & >=3-file diff/test subtraction)**: "
         f"Claude `{r['builder']['claude']}` | Antigravity `{r['builder']['antigravity']}` | Cursor `{r['builder']['cursor']}` (effort: `{r['builder']['reasoning_effort']}`)\n"
-        f"- **Judge (`spec-challenger`, `spec-auditor`, `adversarial-judge` - trade-offs & `/apex:interrogate`)**: "
+        f"- **Judge (`spec-challenger`, `spec-auditor`, `adversarial-judge` - Lean Test Admission & entry-point-reachable `/apex:interrogate`)**: "
         f"Claude `{r['judge']['claude']}` | Antigravity `{r['judge']['antigravity']}` | Cursor `{r['judge']['cursor']}` (effort: `{r['judge']['reasoning_effort']}`)\n"
     )
 
@@ -208,7 +209,7 @@ def main() -> None:
         help="Default alignment/autonomy gear: adaptive (default), autopilot ('Never Block on the Human'), or collaborative",
     )
     parser.add_argument("--workspace", default=".", help="Target project workspace root")
-    parser.add_argument("--emit-rules", action="store_true", help="Also write .claude/apex-models.md and .cursor/rules/apex-models.mdc")
+    parser.add_argument("--emit-rules", action="store_true", help="Also write .claude/rules/apex-models.md and .cursor/rules/apex-models.mdc")
     parser.add_argument("--self-test", action="store_true")
     args = parser.parse_args()
 

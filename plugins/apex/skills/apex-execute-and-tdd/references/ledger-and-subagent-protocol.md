@@ -20,20 +20,22 @@ Initial BASE_SHA: a1b2c3d
 Goal: <1-sentence project goal>
 Your Slice (Task <N>):
 - Files Owned: <exact file paths - do NOT edit outside these files without reporting NEEDS_CONTEXT>
-- Interfaces Consumed: <signatures>
-- Interfaces Produced: <signatures>
+- Interfaces Consumed: <exact types/signatures locked in ledger>
+- Interfaces Produced: <exact types/signatures locked in ledger>
+- Entry-Point Boundary: <what public parser/schema already validates upstream>
 - Global Constraints: <verbatim constraints>
-- Required Steps & Proof Command: <steps + exact test command>
+- Required Steps & Proof Command: <steps + exact tiered test command>
 
 Rules:
-1. Write failing behavioral test first -> verify RED -> implement minimal code -> verify GREEN on both target test and full suite.
-2. Do NOT spawn subagents or reviewers; do NOT leave AI narration comments, placeholders, or swallowed exceptions.
-3. Return: Status (DONE | DONE_WITH_CONCERNS | NEEDS_CONTEXT | BLOCKED), files changed, exact test output summary, and any concerns.
+1. Write failing behavioral test first -> verify RED -> implement minimal code -> verify GREEN on target test + tiered suite gate.
+2. Test Admission: Pin ONLY real recorded runtime shapes or reachable safety invariants (1 parametrized/table test per behavior; zero mock tautologies, zero type/schema-guaranteed tests, zero boundary-rejected interior tests, zero 2^N flag grids).
+3. Do NOT spawn subagents or reviewers; do NOT leave AI narration comments, placeholders, module-global repo-walk AST caches, or swallowed exceptions.
+4. Absorb verbose logs inside your own context; return a <200-word receipt: Status (DONE | DONE_WITH_CONCERNS | NEEDS_CONTEXT | BLOCKED), files + +/- LOC, exact test command + pass count, and any concerns.
 ```
 
 ---
 
-## 3. Bounded 3-Round Fix Loop
-When `spec-auditor` or `adversarial-judge` reports a `Critical` or `Important` defect:
-- **Round 1–2**: Dispatch fix to `slice-builder` -> run scoped re-review on the new diff.
+## 3. Bounded 3-Round Fix Loop (Zero Test Compounding)
+When `spec-auditor` or `adversarial-judge` reports a `Critical` or `Important` defect that **passes the Entry-Point Reachability Gate**:
+- **Round 1-2**: Dispatch fix to `slice-builder` -> run scoped re-review on the new diff. Fix at the highest structural level (`type/boundary > 1 added row in existing parametrized table > new test`); delete ephemeral review repro scripts instead of committing one new test function per review nit!
 - **Round 3 (Escalation Cap)**: Escalate to high-reasoning `judge` tier. If still unresolved after Round 3, **halt loop**, record open ruling in ledger, and surface the architectural conflict cleanly.

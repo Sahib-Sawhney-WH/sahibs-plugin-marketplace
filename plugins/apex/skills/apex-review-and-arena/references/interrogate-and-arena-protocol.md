@@ -31,8 +31,8 @@ git branch -D apex-arena-1 apex-arena-2
 ## 3. Interrogate Verdict Format
 ```markdown
 ### Interrogate Verdict
-- **Intent Tested**: <1-sentence contract>
-- **Verified Breaks**:
-  1. `<title>` - Repro: `<command>` -> Actual: `<output>` vs Expected: `<expected>`
-- **Dropped Unproven Claims**: `<count>` (style/speculative items without failing execution proof)
+- **Intent & Public Entry-Point Boundary Tested**: <1-sentence contract + upstream parser/schema boundary>
+- **Verified & Reachable Breaks**:
+  1. `<title>` - Entry-Point Repro: `<command>` -> Actual: `<output>` vs Expected: `<expected>`
+- **Dropped Claims**: `<count>` (unproven style/speculative items OR synthetic internal-helper repros blocked by boundary validation)
 ```

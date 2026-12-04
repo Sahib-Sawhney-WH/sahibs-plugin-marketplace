@@ -11,11 +11,12 @@ NO PRODUCTION FIXES WITHOUT PROVEN ROOT CAUSE FIRST.
 ```
 Belt-and-suspenders guards that *"might help"* are unverified hypotheses; they do **not** ship.
 
-## Parallel Triage When 3+ Unrelated Domains Fail
-When a test run exposes **3 or more independent failures** across unrelated subsystems/files (with no shared state or common root exception):
-1. Group failures by independent subsystem/file ownership.
-2. Dispatch one scoped agent per independent domain concurrently (each owning strictly disjoint files) to run the 4 phases below.
-3. Once all domain agents return, verify zero file overlap and run the **full integrated test suite** in the main workspace.
+## Subagent Context Firewall & Parallel Domain Triage
+- **Single-Bug Context Firewall**: Whenever a bug involves `>3` unfamiliar files, verbose stack traces/test logs, CPU/heap profiles, or `git bisect`, dispatch an isolated subagent (`scout` for read-only tracing or `slice-builder` for instrumented repro/bisect) to run Phases 1-3 inside its own disposable context window. Keep 500-line stack traces and refuted hypotheses out of the orchestrator; return only `Root Cause (file:line) + Deterministic Repro Command + Minimal Fix Brief`.
+- **Parallel Triage When 3+ Unrelated Domains Fail**: When a test run exposes **3 or more independent failures** across unrelated subsystems/files (with no shared state or common root exception):
+  1. Group failures by independent subsystem/file ownership in the orchestrator's task list.
+  2. Dispatch one scoped agent per independent domain concurrently (each owning strictly disjoint files) to run the 4 phases below.
+  3. Once all domain agents return 5-line receipts, verify zero file overlap and run the integrated test gate.
 
 ## The 4 Mandatory Phases
 
@@ -34,9 +35,9 @@ When a test run exposes **3 or more independent failures** across unrelated subs
 2. Test **one** variable at a time. Never bundle 3 speculative tweaks into one run.
 
 ### Phase 4: Fail-First Regression Test & Minimal Source Fix
-1. Write a focused behavioral test reproducing the exact failure -> watch it **FAIL**.
+1. Write a focused behavioral test (or add 1 row to an existing parametrized table under the Test Admission Gate) reproducing the exact failure -> watch it **FAIL**.
 2. Fix the bug **at the source** where bad state originated (not a downstream symptom null-check).
-3. Verify the regression test **PASSES** and the full suite stays green (`verify_evidence.py`).
+3. Verify the regression test **PASSES** and the project's tiered test gate stays green (`verify_evidence.py`).
 
 ---
 

@@ -35,8 +35,8 @@ Assume every future contributor is an agent that opens only 2 files, copies the 
 
 1. **Level 1 - Architecture (Best)**: Give state one owner, hide internal constructors/imports so the wrong call fails to resolve, and **delete legacy patterns** an agent might copy.
 2. **Level 2 - Types**: Narrow signatures (`NewType`, discriminated unions, non-empty collections) so the invalid state cannot compile.
-3. **Level 3 - Automated Lint / AST Check (Self-Fixing Error Message)**: Add a fast check in CI / `PostToolUse` whose error message **names the exact replacement file/function to use instead**, and prove the check fails against the real past mistake.
-4. **Level 4 - Behavioral Regression Test**: Pin observable behavior so regressions fail loudly.
+3. **Level 3 - Automated Lint / AST Check & Ratchets (Self-Fixing Error Message)**: Add a fast check in CI / `PostToolUse` whose error message **names the exact replacement file/function to use instead**, and prove the check fails against the real past mistake. When ratcheting test-suite size, ratchet **downward on total collected test items** (counting expanded parametrized rows) rather than naive `"3-5 tests per function"` caps that gut legitimate safety invariants.
+4. **Level 4 - Behavioral Regression Test**: Pin a real recorded runtime shape or reachable safety invariant in 1 parametrized/table test per behavior so regressions fail loudly without zero-value test bloat.
 5. **Level 5 - Skill / Rule Prose (Blinded TDD)**: Save prose for judgment calls (`Accepted / Rejected / Backlog` via `/apex:reflect`), and test new `SKILL.md` instructions with baseline-vs-skill subagent runs.
 
 ## References

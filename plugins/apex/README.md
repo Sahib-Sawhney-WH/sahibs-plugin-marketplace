@@ -1,8 +1,8 @@
-# Apex (`v1.2.1`)
+# Apex (`v1.3.0`)
 
 [![Validate Plugins](https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace/actions/workflows/ci.yml/badge.svg)](https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace/actions/workflows/ci.yml)
 
-Scales spec and verification rigor to task size, with role-based multi-model routing, anti-slop code checks, and an opt-in autopilot that logs every decision.
+Scales spec and verification rigor to task size, keeping the main window razor-lean via thin-orchestrator subagent routing, code & test-bloat hygiene checks, and an opt-in autopilot that logs every decision.
 
 Built from [`obra/superpowers`](https://github.com/obra/superpowers) and [`cursor/plugins/pstack`](https://github.com/cursor/plugins/tree/main/pstack) for Claude Code, Antigravity, Cursor, Gemini CLI, Codex, Copilot, Windsurf, Cline, and OpenCode.
 
@@ -28,16 +28,18 @@ For Cursor marketplace installs, add `Sahib-Sawhney-WH/sahibs-plugin-marketplace
 
 ---
 
-## How It Works (`v1.2.1`)
+## How It Works (`v1.3.0`)
 
-Small changes should not get stuck in a 20-minute spec loop, and large changes should not start coding on a guess. By default (`adaptive`), Apex sizes the workflow to the task:
+Small changes should not get stuck in a 20-minute spec loop, and large changes should not drown the main context window in raw file reads, 500-line stack traces, or runaway test bloat. By default (`adaptive`), Apex sizes both planning ceremony and subagent delegation to the task:
 
 | Tier / Mode | When It Runs | What Happens |
 | :--- | :--- | :--- |
-| `Surgical` | `<30 LOC`, 1-2 files, clear fix | Edit directly, run a real verification command, strip slop, report. |
-| `Tactical` | `2-6` files, clear goal | State a 3-line Goal / Non-Goals / Proof contract, run the matching playbook, verify. |
-| `Architectural` | Ambiguous scope, API/schema boundary, `6+` files | Read the repo first, align on a short spec and trade-offs, write a file-scoped plan, then execute without stopping on reversible steps. |
-| `Autopilot` (opt-in) | `/apex:autopilot`, `/apex:go --auto`, or *"don't block"* | Self-grounds in the repo, runs a cold `spec-challenger` pass on its own plan, prototypes empirical forks, logs every choice to `.apex/decisions.tsv`, and pauses only on destructive, security, shared-deploy, or 3-pivot dead-end gates. |
+| `Surgical` | `<30 LOC`, 1-2 known files, clear fix | Edit inline, run a real verification command, strip slop, report. |
+| `Tactical` | `2-6` files, clear goal | Post a 3-line Goal / Non-Goals / Proof contract + task checklist, lock `Consumes`/`Produces` interfaces, and act as a Thin Orchestrator (`scout` for `>3` unfamiliar files, `slice-builder` for multi-file/verbose-test churn, `deslopper` for cleanup). |
+| `Architectural` | Ambiguous scope, API/schema boundary, `6+` files | Read the repo via `scout`, align on a short spec and trade-offs, write a file-scoped plan, then execute via `.apex/ledger/` + contract-pinned subagent briefs (`Rulings, not stalls`). |
+| `Autopilot` (opt-in) | `/apex:autopilot`, `/apex:go --auto`, or *"don't block"* | Self-grounds via `scout`, runs a cold `spec-challenger` pass on its own plan, dispatches contract-briefed `slice-builder` workers, logs every choice to `.apex/decisions.tsv`, and pauses only on destructive, security, shared-deploy, or 3-pivot dead-end gates. |
+
+**Lean Test & CI Hygiene**: Apex requires every committed test to pin a real recorded runtime shape or a reachable safety invariant (1 parametrized test per behavior), requires `/apex:interrogate` findings to prove entry-point reachability, pairs affected-only inner gates with duration-balanced full-suite shards on large repos, and scans test diffs (`lean_diff_check.py`) for session-cached repo-walk memory hogs (`TEST-001`), `2^N` boolean flag grids (`TEST-002`), and mock `return X -> assert X` tautologies (`TEST-003`).
 
 Guardrails are active by default (`--activation always`), and the edit hook runs in Node.js (~30-40ms per edit, no Python startup). To keep Apex dormant in a repo until you type `/apex:*`, run `/apex:setup --activation on-demand`.
 
