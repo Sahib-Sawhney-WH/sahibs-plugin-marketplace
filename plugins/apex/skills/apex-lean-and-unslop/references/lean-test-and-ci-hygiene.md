@@ -12,7 +12,7 @@ Every newly committed test must earn its maintenance and CI runtime cost by pinn
 
 ### Consolidation & Review-Loop Rules
 - **One Behavior = One Parametrized / Table-Driven Test**: Express input/output variations of one behavior as rows in a single `@pytest.mark.parametrize`, `test.each`, or Go table test rather than cloning N near-identical test functions.
-- **Entry-Point Reachability on Reviews**: A review finding on an internal helper is invalid unless a real input can pass the public entry point / boundary parser (`P-05`) to trigger it. Delete ephemeral review repro scripts once verified unless the fix merits a committed test under the Admission Gate above (prefer tightening a type/schema or adding 1 row to an existing parametrized table).
+- **Reachability Classification on Reviews (Security & Data-Loss Exempt)**: Security, authz, injection, secret-leak, and data-loss defects remain blocking even on internal helpers. Non-security internal-helper issues blocked by today's upstream boundary parser (`P-05`) are **downgraded to `Latent (Not Reachable Today)`** (for optional type narrowing) rather than silently discarded OR turned into synthetic unit tests. Delete ephemeral review repro scripts once verified unless the fix merits a committed test under the Admission Gate above.
 
 ### The 4 Banned Zero-Value Test Categories
 1. **Language / Type / Schema Guarantees**: Asserting invariants that runtime semantics, `mypy`/`pyright`/`tsc`, or `Pydantic`/`Zod`/JSON Schema already enforce at parse/compile time.
@@ -31,17 +31,18 @@ Static-analysis and architecture tests that walk the repository (`rglob`, `os.wa
 
 ---
 
-## 3. Tiered CI Test Gates & Duration-Balanced Sharding
+## 3. Safe Tiered CI Test Gates & Duration-Balanced Sharding
 
-Running 50k-100k tests on every slice edit or PR push starves developer feedback loops:
+Running 50k-100k tests on every inner slice edit starves developer feedback loops, whereas skipping the full suite when no CI gate exists lets regressions ship:
 
-1. **Fast Suites (`<60s`)**: Run the full suite on every slice and PR.
-2. **Large Suites (`>=60s` or `10k+` tests)**:
-   - **Inner Slice & PR Push Gate**: Run **affected tests** covering changed files (via coverage mapping / `--testmon` / package graph) **PLUS three mandatory untracked buckets** that code-coverage maps cannot see:
+1. **Default / Fast Suites (`<60s`) or No Affected Selector**: Run the **full suite** on every serial slice and at `/apex:ship`.
+2. **Large Suites (`>=60s` or `10k+` tests) WITH a Deterministic Affected-Test Selector**:
+   - **Inner Serial Slice Gate**: Run **affected tests** covering changed files (via `--testmon`, coverage map, or build graph; fall back to full suite if no reliable selector exists) **PLUS three mandatory untracked buckets**:
      1. `tests/infra` and test-runner/harness self-tests,
      2. Tests that read or scan source files as raw text or AST,
      3. Tests touching modified fixtures, schemas, migrations, or golden files.
-   - **Merge Queue / Nightly / Pre-Release Gate**: Run the **entire suite** end-to-end.
+     *(In a `parallel-wave` sharing one checkout, workers run only their own slice's target test(s) and the orchestrator runs the suite gate at join.)*
+   - **`/apex:ship` & Branch Finish Gate (`verify_evidence.py --ship`)**: **Run the full test suite by default** (and always before local merges). `--tier affected` is permitted at PR creation **only** when `verify_evidence.py --ship --tier affected` confirms an automated CI / Merge Queue workflow in the repo runs the test suite (`EVD-002` blocks shipping on affected-only runs without a CI gate!).
 3. **Duration-Balanced Sharding (Never Split by Test Count)**:
    - Splitting shards by test count piles slow integration or repo-scanning files into a single straggler shard. Balance shards using **measured historical test durations** (JUnit XML timings) and isolate extreme outlier slow files into dedicated shards.
 

@@ -13,17 +13,17 @@ python "${CLAUDE_SKILL_DIR}/scripts/configure_models.py" --preset balanced --act
 
 ## 1. Activation Modes (`--activation`) & Autonomy Gears (`--autonomy`)
 - **Activation**: `always` (default lightweight `SessionStart` + `PostToolUse` guardrails) or `on-demand` (`poteto-mode`-style explicit activation per repo where hooks stay dormant until `/apex:*` is invoked).
-- **`adaptive` (Default Gear)**: Surgical (`<30 LOC`, `<=2` known files) executes inline; Tactical (`2-6` files) posts a 3-line Inline Contract + task list as a Thin Orchestrator; Architectural runs Socratic spec + trade-offs before ledger-backed subagent execution.
+- **`adaptive` (Default Gear)**: Surgical (`1-2` known files, `<30 LOC`) executes inline; Tactical (`3-5` files or `30-250 LOC`) posts a 3-line Inline Contract + task list and delegates high-volume phases; Architectural (`6+` files / `>250 LOC` / ambiguous boundary) runs Socratic spec + trade-offs before ledger-backed execution.
 - **`autopilot` ("Never Block on the Human")**: Runs as a Thin Orchestrator (`scout` + internal `spec-challenger` + contract-pinned `slice-builder` workers), defines a falsifiable Exit Predicate, settles empirical forks via prototypes, appends choices to `.apex/decisions.tsv`, and pauses **only** on the 4 Hard Gates.
 - **`collaborative`**: Presents a concise spec & verification contract and waits for human approval on Tactical and Architectural tasks.
 
-## 2. The Three Cognitive Roles (Thin Orchestrator Delegation)
+## 2. The Three Cognitive Roles (Output-Volume Delegation)
 
 | Role | Subagents | Cognitive Profile | Default Tier (`balanced`) | Rules |
 | :--- | :--- | :--- | :--- | :--- |
-| **`scout`** | `scout` | Fast, cheap, read-only high-throughput search | `haiku` / `flash` / `composer-fast` | Mandatory for `>3` unfamiliar file reads, call-graph tracing (`/apex:how`), and `git log` / `blame` (`/apex:why`); returns `<350`-word `file:line` briefs. |
-| **`builder`** | `slice-builder`, `deslopper` | High-accuracy idiomatic code generation & TDD | `sonnet` / `inherit` / `gpt-5` | Absorbs `3+`-file implementation, noisy single-bug forensics, verbose test/hillclimb logs, and `>=3`-file/`>=80`-LOC diff & test subtraction (`deslopper`), returning `<200`-word receipts. **Turn count beats token price**: never starve multi-file coding onto tiny models. |
-| **`judge`** | `spec-challenger`, `spec-auditor`, `adversarial-judge` | Maximum reasoning depth & invariant checking | `opus` / `pro` / `o3` / `gpt-5-high` | Checks 1:1 spec + Lean Test Admission (`spec-auditor`), entry-point-reachable `/apex:interrogate` breaks (`adversarial-judge`), `/apex:arena` cross-judging, and round 3+ fix-loop escalations. |
+| **`scout`** | `scout` | Fast, cheap, read-only high-throughput search (`effort: low`) | `haiku` / `flash` / `composer-fast` | Offloads unfamiliar repo sweeps, `/apex:how`, and `/apex:why`; returns `<400`-word briefs quoting boundary signatures verbatim (`file:line`) so the orchestrator can read those lines directly before locking contracts. |
+| **`builder`** | `investigator`, `slice-builder`, `deslopper` | High-accuracy forensics, TDD slices & subtraction (`effort: medium`) | `sonnet` / `inherit` / `gpt-5` | `investigator` isolates stack traces, bisect runs, and profiles (`<250` words, read+Bash only); `slice-builder` runs TDD slices (target tests only in `parallel-wave`, `<200`-word receipts); `deslopper` trims `>=80`-LOC diffs. **Turn count beats token price**. |
+| **`judge`** | `spec-challenger`, `spec-auditor`, `adversarial-judge` | Deep invariant & security reasoning (`effort: high`) | `opus` / `pro` / `o3` / `gpt-5-high` | `spec-auditor` checks 1:1 spec + Lean Test Admission; reserve Opus `adversarial-judge` for high-risk surfaces (concurrency, auth/security, statecharts, migrations, public APIs, `/apex:interrogate`, `/apex:arena`, and Round-3 escalations). |
 
 ## 3. Escalation & Cross-Diversity Rules
 1. **Explicit Model Specification**: Always pass the role's model explicitly when invoking a subagent so `scout` workers do not burn your heaviest reasoning model and `judge` reviewers do not silently downgrade.

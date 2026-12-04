@@ -3,7 +3,7 @@
 ## 1. Finishing a Development Branch (`finishing-a-development-branch`)
 
 Before merging, pushing, or cleaning up a branch or worktree:
-1. **Verify Tiered Suite Gate on Exact Tree**: Run `lean_diff_check.py --git` and the project's tiered test gate on `HEAD` (`<60s`: full suite; `>=60s`: affected tests + `tests/infra` + source-text/AST scanners + touched fixtures/schemas/goldens, with full duration-balanced shards on Merge Queue / Nightly / Pre-Release). If tests fail, fix them before offering shipping options.
+1. **Verify Full Suite on Exact Tree (`verify_evidence.py --ship`)**: Run the **full test suite by default** (and always before local Option 1 merges) plus `lean_diff_check.py --git` on `HEAD`. `--tier affected` (+ `tests/infra` + source-text/AST scanners + touched fixtures) is allowed at PR push **only** when the full suite exceeds `60s`, a deterministic affected-test selector exists, AND `verify_evidence.py --ship --tier affected` confirms an automated CI full-suite workflow in the repo (`EVD-002`).
 2. **Check Provenance & Dirty Files**: Run `git status --porcelain`. Never run `git worktree remove --force` or discard untracked/uncommitted user files without explicit confirmation.
 3. **Four Explicit Finish Options** (when the user has not already specified whether to push/open a PR):
    - **Option 1: Merge locally** into the base branch, re-run tests on the merged result, and delete the feature branch.

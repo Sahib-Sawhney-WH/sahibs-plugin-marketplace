@@ -32,7 +32,9 @@ git branch -D apex-arena-1 apex-arena-2
 ```markdown
 ### Interrogate Verdict
 - **Intent & Public Entry-Point Boundary Tested**: <1-sentence contract + upstream parser/schema boundary>
-- **Verified & Reachable Breaks**:
-  1. `<title>` - Entry-Point Repro: `<command>` -> Actual: `<output>` vs Expected: `<expected>`
-- **Dropped Claims**: `<count>` (unproven style/speculative items OR synthetic internal-helper repros blocked by boundary validation)
+- **Blocking Breaks (Reachable or Security / Data-Loss)**:
+  1. `<title>` - Repro: `<command>` -> Actual: `<output>` vs Expected: `<expected>`
+- **Latent Notes (Not Reachable Today)**:
+  - `<internal helper note>` - blocked upstream by `<parser:line>`; optional type-narrowing candidate (no synthetic test needed)
+- **Dropped Unproven Claims**: `<count>` (style/speculative items without failing execution proof)
 ```

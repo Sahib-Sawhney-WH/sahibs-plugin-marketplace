@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-Apex Runtime Evidence & Anti-Vacuous-Pass Verifier (`verify_evidence.py`)
-=========================================================================
+Apex Runtime Evidence, Tiered Gate & Anti-Vacuous-Pass Verifier (`verify_evidence.py`)
+======================================================================================
 
 Executes one or more verification commands and produces concrete proof:
 - Captures exact command, exit code, wall-clock duration, and output tail
@@ -9,6 +9,9 @@ Executes one or more verification commands and produces concrete proof:
 - Flags vacuous green runs (`EVD-001` CRITICAL) when test runners exit 0 with
   `collected 0 items`, `0 passed`, `ran 0 tests`, `running 0 tests` (cargo),
   `[no test files]` (Go), `0 passing` (Mocha), or `Total tests: 0` (.NET)!
+- Enforces safe tiered gates (`--tier {full,affected}` + `--ship`): blocks
+  shipping on affected-only runs (`EVD-002` CRITICAL) unless an automated CI
+  workflow running the test suite actually exists in the repository!
 
 Run `python verify_evidence.py --self-test` to verify offline.
 """
@@ -20,8 +23,10 @@ import json
 import re
 import subprocess
 import sys
+import tempfile
 import time
 from dataclasses import asdict, dataclass
+from pathlib import Path
 from typing import List, Optional
 
 VACUOUS_TEST_PATTERNS = [
@@ -34,6 +39,72 @@ VACUOUS_TEST_PATTERNS = [
 ]
 REAL_PASS_COUNT_RE = re.compile(r"\b[1-9]\d*\s+(?:passed|passing)\b", re.IGNORECASE)
 ZERO_PASS_COUNT_RE = re.compile(r"\b0\s+(?:passed|passing)\b", re.IGNORECASE)
+CI_TEST_RUNNER_RE = re.compile(
+    r"\b(?:pytest|py\.test|python\S*\s+-m\s+unittest|vitest|jest|mocha|playwright\s+test|cargo\s+(?:test|nextest)|go\s+test|dotnet\s+test|(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?test(?::\S+)?|mvn\s+test|gradle\s+test|bazel\s+test|ctest|tox|nox)\b",
+    re.IGNORECASE,
+)
+CI_INSTALL_OR_ECHO_RE = re.compile(
+    r"^\s*(?:sudo\s+)?(?:echo\b|python\S*\s+-m\s+pip\s+install\b|pip3?\s+install\b|uv\s+(?:pip\s+)?(?:install|add|sync)\b|pipx\s+install\b|poetry\s+(?:install|add)\b|pdm\s+(?:install|add)\b|conda\s+install\b|(?:npm|pnpm|yarn|bun)\s+(?:install|i|add|ci)\b)",
+    re.IGNORECASE,
+)
+YAML_RUN_KEY_RE = re.compile(r"^(\s*)(?:-\s*)?(run|script)\s*:\s*(.*)$")
+
+
+def _extract_ci_command_lines(cfg: Path, content: str) -> List[str]:
+    suffix = cfg.suffix.lower()
+    if suffix not in {".yml", ".yaml"}:
+        out: List[str] = []
+        for raw in content.splitlines():
+            clean = re.sub(r"(?:^|\s)(?:#|//).*$", "", raw).strip()
+            if clean:
+                out.append(clean)
+        return out
+
+    cmd_lines: List[str] = []
+    block_indent: Optional[int] = None
+    block_is_script_list = False
+
+    for raw in content.splitlines():
+        clean = re.sub(r"(?:^|\s)#.*$", "", raw).rstrip()
+        if not clean.strip():
+            continue
+        indent = len(clean) - len(clean.lstrip(" "))
+
+        if block_indent is not None:
+            if block_is_script_list and indent >= block_indent and clean.lstrip().startswith("- "):
+                cmd_lines.append(clean.lstrip()[2:].strip())
+                continue
+            if not block_is_script_list and indent > block_indent:
+                cmd_lines.append(clean.strip())
+                continue
+            block_indent = None
+            block_is_script_list = False
+
+        m = YAML_RUN_KEY_RE.match(clean)
+        if not m:
+            continue
+        key_indent = len(m.group(1))
+        key_name = m.group(2)
+        rest = m.group(3).strip()
+        if rest in {"|", "|-", "|+", ">", ">-", ">+"}:
+            block_indent = key_indent
+            block_is_script_list = False
+        elif rest == "":
+            block_indent = key_indent
+            block_is_script_list = key_name == "script"
+        else:
+            cmd_lines.append(rest.strip("'\""))
+    return cmd_lines
+
+
+def _line_invokes_test_runner(cmd_line: str) -> bool:
+    for subcmd in re.split(r"&&|\|\||;|\|", cmd_line):
+        seg = subcmd.strip()
+        if not seg or CI_INSTALL_OR_ECHO_RE.match(seg):
+            continue
+        if CI_TEST_RUNNER_RE.search(seg):
+            return True
+    return False
 
 
 @dataclass
@@ -44,6 +115,45 @@ class CommandProof:
     vacuous_warning: Optional[str]
     passed: bool
     output_excerpt: str
+
+
+def detect_ci_full_suite_gate(workspace: Path) -> Optional[str]:
+    """Return the relative path of a CI config running tests if present, else None."""
+    root = workspace.resolve()
+    try:
+        top = subprocess.run(
+            ["git", "-C", str(root), "rev-parse", "--show-toplevel"],
+            capture_output=True,
+            text=True,
+            timeout=3,
+            check=False,
+        )
+        if top.returncode == 0 and top.stdout.strip():
+            root = Path(top.stdout.strip())
+    except (OSError, subprocess.SubprocessError):
+        root = workspace.resolve()
+
+    candidates: List[Path] = []
+    gh_workflows = root / ".github" / "workflows"
+    if gh_workflows.is_dir():
+        candidates.extend(sorted(gh_workflows.glob("*.yml")) + sorted(gh_workflows.glob("*.yaml")))
+    for rel in (".gitlab-ci.yml", "azure-pipelines.yml", ".circleci/config.yml", "Jenkinsfile", "buildkite.yml", ".buildkite/pipeline.yml"):
+        p = root / rel
+        if p.is_file():
+            candidates.append(p)
+
+    for cfg in candidates:
+        try:
+            content = cfg.read_text(encoding="utf-8", errors="ignore")
+        except OSError:
+            continue
+        cmd_lines = _extract_ci_command_lines(cfg, content)
+        if any(_line_invokes_test_runner(line) for line in cmd_lines):
+            try:
+                return cfg.relative_to(root).as_posix()
+            except ValueError:
+                return cfg.name
+    return None
 
 
 def inspect_output_for_vacuous_pass(exit_code: int, combined_output: str) -> Optional[str]:
@@ -98,6 +208,26 @@ def run_proof_command(command: str, timeout_sec: int = 120) -> CommandProof:
     )
 
 
+def evaluate_tier_gate(tier: str, ship: bool, workspace: Path) -> tuple[bool, Optional[str], Optional[str]]:
+    """Return (tier_ok, ci_workflow_path, gate_warning_or_error)."""
+    ci_wf = detect_ci_full_suite_gate(workspace)
+    if tier != "affected":
+        return True, ci_wf, None
+    if ci_wf is not None:
+        return True, ci_wf, None
+    if ship:
+        return (
+            False,
+            None,
+            "EVD-002: `--tier affected` blocked on `--ship` because no CI test workflow (.github/workflows, .gitlab-ci.yml, etc.) was found in this repo. Run the full test suite (`--tier full`) before shipping.",
+        )
+    return (
+        True,
+        None,
+        "Note: No automated CI test workflow detected in workspace; remember to run the full test suite (`--tier full`) before `/apex:ship`.",
+    )
+
+
 def _run_self_test() -> int:
     assert inspect_output_for_vacuous_pass(0, "=== collected 0 items ===") is not None
     assert inspect_output_for_vacuous_pass(0, "Ran 0 tests in 0.000s\nOK") is not None
@@ -113,13 +243,41 @@ def _run_self_test() -> int:
     vac_proof = run_proof_command(f'"{sys.executable}" -c "print(\'collected 0 items\')"')
     assert vac_proof.passed is False and vac_proof.vacuous_warning is not None
 
-    print("PASS  verify_evidence.py self-test (runtime proof, timeout handling & polyglot vacuous 0-test detection succeeded)")
+    with tempfile.TemporaryDirectory() as tmp:
+        ws = Path(tmp)
+        # Initialize isolated temp git repo so git rev-parse does not walk into parent workspace
+        subprocess.run(["git", "init", "-q", str(ws)], check=False)
+        ok_no_ci, wf_none, err_ship = evaluate_tier_gate("affected", ship=True, workspace=ws)
+        assert ok_no_ci is False and wf_none is None and err_ship and "EVD-002" in err_ship
+
+        ok_slice, _, note_slice = evaluate_tier_gate("affected", ship=False, workspace=ws)
+        assert ok_slice is True and note_slice is not None
+
+        wf_dir = ws / ".github" / "workflows"
+        wf_dir.mkdir(parents=True)
+        (wf_dir / "ci.yml").write_text("jobs:\n  test:\n    steps:\n      - run: pytest -q\n", encoding="utf-8")
+        ok_with_ci, wf_found, err_none = evaluate_tier_gate("affected", ship=True, workspace=ws)
+        assert ok_with_ci is True and wf_found == ".github/workflows/ci.yml" and err_none is None
+
+    print("PASS  verify_evidence.py self-test (runtime proof, EVD-001 vacuous pass & EVD-002 ship CI-gate checks succeeded)")
     return 0
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Execute verification commands and emit concrete runtime proof")
     parser.add_argument("--cmd", action="append", default=[], help="Verification command to execute (repeatable)")
+    parser.add_argument(
+        "--tier",
+        choices=("full", "affected"),
+        default="full",
+        help="Suite tier: 'full' (default) or 'affected' (requires verified CI full-suite gate when combined with --ship)",
+    )
+    parser.add_argument(
+        "--ship",
+        action="store_true",
+        help="Enforce branch-finish / PR-ship safety: rejects `--tier affected` when no CI full-suite workflow exists",
+    )
+    parser.add_argument("--workspace", default=".", help="Workspace path used to inspect CI test workflows")
     parser.add_argument("--timeout", type=int, default=120)
     parser.add_argument("--json", action="store_true")
     parser.add_argument("--self-test", action="store_true")
@@ -131,13 +289,30 @@ def main() -> None:
     if not args.cmd:
         parser.error("Provide at least one `--cmd \"...\"` or `--self-test`.")
 
+    tier_ok, ci_wf, tier_msg = evaluate_tier_gate(args.tier, args.ship, Path(args.workspace))
     proofs: List[CommandProof] = [run_proof_command(c, timeout_sec=args.timeout) for c in args.cmd]
-    all_passed = all(p.passed for p in proofs)
+    all_passed = tier_ok and all(p.passed for p in proofs)
 
     if args.json:
-        print(json.dumps({"passed": all_passed, "proofs": [asdict(p) for p in proofs]}, indent=2))
+        print(
+            json.dumps(
+                {
+                    "passed": all_passed,
+                    "tier": args.tier,
+                    "ship": args.ship,
+                    "ci_full_suite_workflow": ci_wf,
+                    "tier_gate_message": tier_msg,
+                    "proofs": [asdict(p) for p in proofs],
+                },
+                indent=2,
+            )
+        )
     else:
-        print("### Verification Proof")
+        print(f"### Verification Proof (tier=`{args.tier}`{', ship-gate' if args.ship else ''})")
+        if ci_wf and args.tier == "affected":
+            print(f"- **CI Full-Suite Gate Verified**: `{ci_wf}`")
+        if tier_msg:
+            print(f"- **{tier_msg}**")
         for p in proofs:
             status = "PASS" if p.passed else "FAIL"
             print(f"- **[{status}]** `{p.command}` -> `exit {p.exit_code}` ({p.duration_ms}ms)")

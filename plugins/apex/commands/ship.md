@@ -8,7 +8,7 @@ argument-hint: "[--pr | --babysit <pr_number> | --check <pr_number>]"
 Follow `skills/apex-execute-and-tdd/references/shipping-and-pr-babysit.md`:
 
 1. **Finishing a Local Branch (Default)**:
-   - Run the tiered test gate (`<60s` full suite; `>=60s` affected tests + `tests/infra` + source-text/AST scanners + touched fixtures/schemas/goldens, with full duration-balanced shards on Merge Queue / Nightly / Pre-Release) + `lean_diff_check.py --git` on `HEAD`, and check `git status --porcelain` (never `--force` remove uncommitted files).
+   - Run the **full test suite by default** (always required for local merges; `--tier affected` is permitted at PR push **only** on `>=60s` suites with a real affected-test selector AND a CI full-suite workflow verified by `verify_evidence.py --ship --tier affected`) + `lean_diff_check.py --git` on `HEAD`, and check `git status --porcelain` (never `--force` remove uncommitted files).
    - If the user already asked to open a PR (`--pr`), create small ordered commits and open a ready PR with a Conventional Commits title (`type(scope): subject`) and a `<40`-line body (`## Why`, `## What changed`, `## Scope`, `## Tradeoffs`, `## Blast Radius`, `## Verification`, dropping empty sections).
    - Otherwise, present the 4 explicit finish options: (1) Merge locally & verify, (2) Push & open PR, (3) Keep branch as-is, or (4) Discard with confirmation.
 2. **Babysitting an Open PR (`--babysit <pr>` or `--check <pr>`)**:

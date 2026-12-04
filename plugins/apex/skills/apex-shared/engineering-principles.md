@@ -14,7 +14,7 @@ Cite these principles by ID (`P-01`..`P-12`) during architecture reviews, `/apex
 - **`P-07` Make Mutations Idempotent & Explicit**: Separate pure state transitions from side-effecting I/O so logic is trivially testable without brittle mocks.
 
 ## III. Execution & Multi-Model Principles (Thin Orchestrator & Momentum)
-- **`P-08` Thin Orchestrator & Subagent Context Compression**: Keep only contracts, task lists, `.apex/ledger/` + `.apex/decisions.tsv`, and compact subagent receipts in the main window. Offload `>3`-file repo reading (`scout`), noisy bug forensics, `3+`-file implementation/test churn (`slice-builder`), and cleanup (`deslopper`) via contract-pinned briefs so zero telephone-game drift occurs.
+- **`P-08` Output-Volume Delegation & Verbatim Contract Locking**: Keep contracts, task lists, `.apex/ledger/` + `.apex/decisions.tsv`, and `<200`-word receipts in the orchestrator. Delegate high-output phases (`scout` `<400` words, `investigator` `<250` words, `slice-builder`, `deslopper`), read exact `file:line` signature spans before locking `Consumes` / `Produces`, and have parallel-wave builders run only their target tests until the orchestrator runs the suite gate at join.
 - **`P-09` Autonomous on Reversible, Gate on Irreversible**: Once a spec/plan is aligned, execute reversible steps (code edits, test runs, local builds) without pausing for permission; gate only on destructive git/cloud/schema operations or genuine spec forks.
 - **`P-10` Right Model for the Cognitive Job**: Use fast models for scouting, balanced coding models for scoped TDD slices, and high-reasoning models for architecture trade-offs and adversarial critique.
 

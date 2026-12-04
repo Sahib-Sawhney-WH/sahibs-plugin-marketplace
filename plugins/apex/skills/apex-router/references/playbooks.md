@@ -8,7 +8,7 @@
 2. **Internal `spec-challenger` Check (No Dumb Shapes)**:
    - Compare a **Minimal Baseline** vs **Clean Domain Shape**. On multi-file work, run `spec-challenger` cold against your draft approach to expose missing failure modes, then record explicit rulings in `.apex/decisions.tsv` instead of pausing.
 3. **Thin-Orchestrator Slices & Prototype Over Asking**:
-   - Lock `Consumes` / `Produces` interfaces in the orchestrator and dispatch contract-pinned `slice-builder` workers (and `deslopper` on `>=3`-file diffs) so verbose compiler/test logs stay out of main context.
+   - Lock `Consumes` / `Produces` interfaces from verified `file:line` spans in the orchestrator and dispatch contract-pinned `slice-builder` workers (target tests only in `parallel-wave`, integrated gate at join; `deslopper` on `>=80`-LOC diffs) so verbose compiler/test logs stay out of main context.
    - When two approaches compete on speed, ergonomics, or compatibility, run a bounded spike or benchmark and let numbers decide; fix local fixture/import hurdles yourself and log the ruling.
 4. **Pause Only on the 4 Hard Gates**:
    - (a) Destructive/irreversible data, schema, or git-history operations, (b) credential/auth/security exposure, (c) unapproved shared `git push`, deploy, or PR merge, or (d) genuine dead-end after 3 distinct approach pivots.
@@ -27,22 +27,22 @@
 ---
 
 ## 3. Feature Playbook (`feature`)
-1. **Trace & Shape**: Trace touched subsystems via `scout` (`<350`-word `file:line` brief); sketch data shapes & boundaries in the orchestrator first (`Model the Domain`: state machine over scattered booleans, table/registry over branching, narrow types at boundaries).
+1. **Trace & Shape**: Trace unfamiliar subsystems via `scout` (`<400`-word brief with verbatim signatures + `file:line`), then **read those exact `file:line` signature spans directly** in the orchestrator before locking `Consumes` / `Produces` contracts.
 2. **Throughput Checkpoint** (evaluate all 4; mark `n/a: <reason>` if single-file):
-   - *Blocking first steps*: Shared types/contracts/migrations (`Consumes` / `Produces`) that must lock in the brief/ledger before fan-out so zero telephone-game drift occurs.
-   - *Independent workstreams*: Strictly disjoint file sets that can run in parallel vs shared files that **must serialize**.
-   - *Shared mutable state*: Split targets first (`Separate Before Serializing Shared State`).
-   - *Smallest safe decomposition*: Why 1 vs N `slice-builder` workers is optimal (keeping verbose compiler/test logs inside workers and returning 5-line receipts).
+   - *Blocking first steps*: Shared types/contracts/migrations (`Consumes` / `Produces`) verified from `file:line` before fan-out so zero telephone-game drift occurs.
+   - *Independent workstreams*: Strictly disjoint file sets that can run in a `parallel-wave` (target tests only per worker; integrated gate at join) vs shared files that **must serialize**.
+   - *Shared mutable state*: Split targets first (`Separate Before Serializing Shared State`), or use `.apex/worktrees/<branch>` anchored to `HEAD` (never built-in `isolation: worktree`).
+   - *Right-sized decomposition*: Delegate when expected read/test output volume is high; keep quick, tightly coupled edits inline to avoid needless cold-start chains.
 3. **Implement**: Execute contract-pinned `slice-builder` slices with Lean Test Admission (or run `/apex:arena` if multiple competing shapes exist).
-4. **Prove & Unslop**: Verify on the real runtime surface (`verify_evidence.py`) and dispatch `deslopper` (`lean_diff_check.py`) on diffs touching `>=3` files or `>=80` LOC.
+4. **Prove & Unslop**: Verify on the real runtime surface (`verify_evidence.py`) and dispatch `deslopper` (`lean_diff_check.py`) on diffs `>=80` LOC (or run `lean_diff_check.py --git` directly on smaller diffs).
 
 ---
 
 ## 4. Bug Fix Playbook (`bugfix`)
-1. **Isolate Forensics & Reproduce on Matching Surface**: When a bug touches `>3` unfamiliar files, emits verbose stack traces/logs, or requires `git bisect` (or when 3+ unrelated test domains fail independently), dispatch an isolated investigator subagent so refuted hypotheses and 500-line traces never pollute main context. Trigger the failure deterministically before touching production code.
+1. **Isolate Noisy Forensics (`investigator`) & Reproduce**: When a bug emits verbose stack traces/logs, spans unfamiliar modules, or requires `git bisect` / profiler queries (or when 3+ unrelated test domains fail independently), dispatch `investigator` (`Read`/`Grep`/`Bash`, `<250` words) so 500-line traces and refuted hypotheses stay out of main context. Trigger the failure deterministically before touching production code.
 2. **Binary-Search the Mechanism**: Seed hypotheses from code trace + `git log -S` (`/apex:why`), split the problem space in half with runtime observations/logs, and confirm the exact root mechanism (`file:line`). Revert refuted diagnostic edits.
 3. **Fail-First Pin -> Minimal Fix**: Add a narrow regression test (or fold 1 row into an existing parametrized table) that fails for the right reason and passes the Test Admission Gate, then apply the smallest root-cause fix (`no belt-and-suspenders "might help" guards`).
-4. **Verify**: Confirm original repro passes AND the project's tiered test gate stays green.
+4. **Verify**: Confirm original repro passes AND the project's suite gate stays green (`verify_evidence.py`).
 
 ---
 

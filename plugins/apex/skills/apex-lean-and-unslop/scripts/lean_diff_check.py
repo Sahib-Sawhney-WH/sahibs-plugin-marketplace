@@ -111,6 +111,164 @@ JS_BOOL_GRID_RE = re.compile(
 )
 
 MOCK_CONSTRUCTORS = {"Mock", "MagicMock", "AsyncMock", "NonCallableMock", "create_autospec"}
+JS_TEST_BLOCK_START_RE = re.compile(r"\b(?:it|test)(?:\.(?:only|concurrent))?(?:\.each\s*\([^)]*\))?\s*\(")
+JS_MOCK_DECL_RE = re.compile(
+    r"\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*(?::(?:[^=;\n]|=>)+)?=\s*(?:vi|jest)\s*\.\s*(?:fn|spyOn)\b([^;]*)",
+    re.DOTALL,
+)
+JS_ROOT_CALL_RE = re.compile(r"(?<![.\w$])([A-Za-z_$][\w$]*(?:\s*\.\s*[A-Za-z_$][\w$]*)*)\s*(?:<[^()\n]*>)?\s*\(")
+JS_KEYWORDS_AND_TEST_GLOBALS = {
+    "if",
+    "for",
+    "while",
+    "switch",
+    "catch",
+    "function",
+    "return",
+    "typeof",
+    "await",
+    "vi",
+    "jest",
+    "expect",
+    "assert",
+    "Boolean",
+    "Number",
+    "String",
+    "Object",
+    "Array",
+    "JSON",
+    "Promise",
+    "Math",
+    "Error",
+    "TypeError",
+    "RangeError",
+    "SyntaxError",
+    "URIError",
+    "ReferenceError",
+}
+
+
+def _scrub_js_comments_and_strings(src: str) -> str:
+    """Blank JS/TS comments and string literals while preserving line numbers and `${...}` expressions."""
+    out: List[str] = []
+    template_brace_stack: List[int] = []
+    in_template_text = False
+    i = 0
+    n = len(src)
+
+    while i < n:
+        if in_template_text:
+            ch = src[i]
+            nxt = src[i + 1] if i + 1 < n else ""
+            if ch == "\\" and i + 1 < n:
+                out.append("  ")
+                i += 2
+            elif ch == "`":
+                out.append("`")
+                in_template_text = False
+                i += 1
+            elif ch == "$" and nxt == "{":
+                out.append("  ")
+                template_brace_stack.append(0)
+                in_template_text = False
+                i += 2
+            else:
+                out.append("\n" if ch == "\n" else " ")
+                i += 1
+            continue
+
+        ch = src[i]
+        nxt = src[i + 1] if i + 1 < n else ""
+        if ch == "/" and nxt == "/":
+            while i < n and src[i] != "\n":
+                out.append(" ")
+                i += 1
+        elif ch == "/" and nxt == "*":
+            out.append("  ")
+            i += 2
+            while i < n and not (src[i] == "*" and i + 1 < n and src[i + 1] == "/"):
+                out.append("\n" if src[i] == "\n" else " ")
+                i += 1
+            if i < n:
+                out.append("  ")
+                i += 2
+        elif ch in {"'", '"'}:
+            quote = ch
+            out.append(quote)
+            i += 1
+            while i < n and src[i] != quote:
+                if src[i] == "\\" and i + 1 < n:
+                    out.append("  ")
+                    i += 2
+                    continue
+                out.append("\n" if src[i] == "\n" else " ")
+                i += 1
+            if i < n:
+                out.append(quote)
+                i += 1
+        elif ch == "`":
+            out.append("`")
+            in_template_text = True
+            i += 1
+        elif ch == "{" and template_brace_stack:
+            template_brace_stack[-1] += 1
+            out.append("{")
+            i += 1
+        elif ch == "}" and template_brace_stack:
+            if template_brace_stack[-1] == 0:
+                template_brace_stack.pop()
+                out.append(" ")
+                in_template_text = True
+            else:
+                template_brace_stack[-1] -= 1
+                out.append("}")
+            i += 1
+        else:
+            out.append(ch)
+            i += 1
+    return "".join(out)
+
+
+def _iter_js_test_blocks(scrubbed: str) -> Iterable[tuple[int, str]]:
+    n = len(scrubbed)
+    for m in JS_TEST_BLOCK_START_RE.finditer(scrubbed):
+        # Scan arguments inside outer `it(` / `test(` call at paren_depth == 1 to find the callback `{`
+        paren_depth = 1
+        pos = m.end()
+        brace_idx = -1
+        while pos < n and paren_depth > 0:
+            c = scrubbed[pos]
+            if c == "(":
+                paren_depth += 1
+            elif c == ")":
+                paren_depth -= 1
+            elif paren_depth == 1:
+                if c == "=" and pos + 1 < n and scrubbed[pos + 1] == ">":
+                    tail_m = re.match(r"=>\s*\{", scrubbed[pos : min(n, pos + 40)])
+                    if tail_m:
+                        brace_idx = pos + tail_m.end() - 1
+                        break
+                elif scrubbed.startswith("function", pos) and (pos == 0 or not (scrubbed[pos - 1].isalnum() or scrubbed[pos - 1] in "_$")):
+                    fn_m = re.match(r"function\b[^{;]*\{", scrubbed[pos : min(n, pos + 160)])
+                    if fn_m:
+                        brace_idx = pos + fn_m.end() - 1
+                        break
+            pos += 1
+
+        if brace_idx == -1:
+            continue
+        depth = 1
+        bpos = brace_idx + 1
+        while bpos < n and depth > 0:
+            bc = scrubbed[bpos]
+            if bc == "{":
+                depth += 1
+            elif bc == "}":
+                depth -= 1
+            bpos += 1
+        if depth == 0:
+            lineno = scrubbed[: m.start()].count("\n") + 1
+            yield lineno, scrubbed[brace_idx + 1 : bpos - 1]
 SAFE_ASSERT_BUILTINS = {
     "len",
     "str",
@@ -510,6 +668,7 @@ class LeanDiffScanner:
                         "Full Cartesian grids of independent boolean flags explode test counts exponentially without testing new logic.",
                         "Test each independent boolean flag linearly in one table (`N + 1` rows) plus only coupled pairs.",
                     )
+                self._scan_js_mock_tautologies(filepath, text)
 
     def _scan_python_ast(self, filepath: Path, text: str, *, is_test: bool = False) -> None:
         try:
@@ -826,6 +985,50 @@ class LeanDiffScanner:
                 "Invoke the real function/service under test with the mock dependency, or delete this zero-value test.",
             )
 
+    def _scan_js_mock_tautologies(self, filepath: Path, text: str) -> None:
+        scrubbed = _scrub_js_comments_and_strings(text)
+        for lineno, body in _iter_js_test_blocks(scrubbed):
+            if not re.search(r"\b(?:expect|assert)\b", body):
+                continue
+            configured_mocks: Set[str] = set()
+            all_mocks: Set[str] = set()
+            for dm in JS_MOCK_DECL_RE.finditer(body):
+                var_name, tail = dm.group(1), dm.group(2)
+                all_mocks.add(var_name)
+                if re.search(r"\.\s*mock(?:ReturnValue|ResolvedValue|RejectedValue|Implementation)(?:Once)?\s*\(|=>", tail):
+                    configured_mocks.add(var_name)
+            if not all_mocks:
+                continue
+            for v in list(all_mocks):
+                if re.search(rf"\b{re.escape(v)}\s*\.\s*mock(?:ReturnValue|ResolvedValue|RejectedValue|Implementation)(?:Once)?\s*\(", body):
+                    configured_mocks.add(v)
+            if not configured_mocks:
+                continue
+
+            direct_mock_calls = 0
+            real_sut_calls = 0
+            for cm in JS_ROOT_CALL_RE.finditer(body):
+                chain = re.sub(r"\s*\.\s*", ".", cm.group(1))
+                root_id = chain.split(".", 1)[0]
+                if root_id in JS_KEYWORDS_AND_TEST_GLOBALS:
+                    continue
+                if root_id in all_mocks and "." in chain and chain.split(".", 1)[1].startswith("mock"):
+                    continue
+                if root_id in configured_mocks and chain == root_id:
+                    direct_mock_calls += 1
+                elif root_id not in all_mocks:
+                    real_sut_calls += 1
+
+            if direct_mock_calls >= 1 and real_sut_calls == 0:
+                self.add(
+                    "TEST-003",
+                    "WARNING",
+                    f"{filepath}:{lineno}",
+                    "Mock tautology in JS/TS test: configures `vi.fn()` / `jest.fn()` return value and asserts on calling the mock itself with no real SUT call",
+                    "Asserting that `vi.fn().mockReturnValue(X)` returns `X` proves nothing about production code.",
+                    "Pass the mock into the real function/component under test, or delete this zero-value test.",
+                )
+
 
 def git_diff_stats(cwd: Path) -> dict:
     try:
@@ -913,8 +1116,13 @@ def test_real_service_with_mock_and_fixture(mock_charge, order_service, flag_a, 
 """,
             encoding="utf-8",
         )
+        clean_ts_test = root / "clean.test.ts"
+        clean_ts_test.write_text(
+            'it("passes mock into real sut", () => { const f = vi.fn().mockReturnValue(7); expect(computeTotal(f)).toBe(7); });\n',
+            encoding="utf-8",
+        )
         s_clean = LeanDiffScanner()
-        assert s_clean.scan_paths([clean_py, clean_test]) and s_clean.findings == [], f"Unexpected findings: {s_clean.findings}"
+        assert s_clean.scan_paths([clean_py, clean_test, clean_ts_test]) and s_clean.findings == [], f"Unexpected findings: {s_clean.findings}"
 
         sloppy_py = root / "sloppy.py"
         sloppy_py.write_text(
@@ -964,11 +1172,17 @@ def test_ctx_mock_tautology():
 """,
             encoding="utf-8",
         )
+        sloppy_ts_test = root / "tautology.spec.ts"
+        sloppy_ts_test.write_text(
+            'it("mock tautology", () => { const f = vi.fn().mockReturnValue(7); expect(f()).toBe(7); });\n',
+            encoding="utf-8",
+        )
         s_bad = LeanDiffScanner()
-        assert not s_bad.scan_paths([sloppy_py, sloppy_ts, bloated_test])
+        assert not s_bad.scan_paths([sloppy_py, sloppy_ts, bloated_test, sloppy_ts_test])
         codes = {f.code for f in s_bad.findings}
         expected_codes = {"SLOP-001", "SLOP-002", "SLOP-003", "SLOP-004", "TEST-001", "TEST-002", "TEST-003"}
         assert expected_codes.issubset(codes), f"Got codes: {codes}"
+        assert sum(1 for f in s_bad.findings if f.code == "TEST-003") == 2
 
     print(
         "PASS  lean_diff_check.py self-test "

@@ -36,15 +36,31 @@ function parseFrontmatter(text) {
   const m = text.match(/^---\r?\n([\s\S]*?)\r?\n---/);
   if (!m) return null;
   const map = {};
+  let activeListKey = null;
   for (const line of m[1].split(/\r?\n/)) {
+    const listMatch = line.match(/^\s*-\s+(.+)$/);
+    if (listMatch && activeListKey) {
+      let item = listMatch[1].trim();
+      if ((item.startsWith('"') && item.endsWith('"')) || (item.startsWith("'") && item.endsWith("'"))) {
+        item = item.slice(1, -1);
+      }
+      map[activeListKey].push(item);
+      continue;
+    }
     const idx = line.indexOf(':');
     if (idx > 0 && !line.startsWith(' ') && !line.startsWith('-')) {
       const key = line.slice(0, idx).trim();
       let val = line.slice(idx + 1).trim();
-      if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
-        val = val.slice(1, -1);
+      if (!val) {
+        map[key] = [];
+        activeListKey = key;
+      } else {
+        activeListKey = null;
+        if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
+          val = val.slice(1, -1);
+        }
+        map[key] = val;
       }
-      map[key] = val;
     }
   }
   return map;
@@ -123,10 +139,10 @@ if (canonicalVersion) {
       manifestErrors.push(`${dp}: does not mention current version v${canonicalVersion}`);
     }
   }
-  if (!canonicalVersion.startsWith('1.0.') && !canonicalVersion.startsWith('1.1.') && !canonicalVersion.startsWith('1.2.')) {
+  if (canonicalVersion === '1.3.1') {
     for (const dp of pluginDocPaths) {
       if (!existsSync(dp)) continue;
-      const stale = readFileSync(dp, 'utf8').match(/\bv1\.[012]\.\d+\b/g);
+      const stale = readFileSync(dp, 'utf8').match(/\bv1\.(?:[012]\.\d+|3\.0)\b/g);
       if (stale) {
         manifestErrors.push(`${dp}: contains stale version reference "${stale[0]}" (expected v${canonicalVersion})`);
       }
@@ -207,6 +223,7 @@ if (existsSync(commandsDir)) {
     }
   }
 }
+const VALID_EFFORTS = new Set(['low', 'medium', 'high', 'max']);
 const agentsDir = join(root, 'agents');
 if (existsSync(agentsDir)) {
   for (const f of readdirSync(agentsDir).filter((x) => x.endsWith('.md'))) {
@@ -214,6 +231,27 @@ if (existsSync(agentsDir)) {
     const expectedAgent = f.replace(/\.md$/, '');
     if (!fm || fm.name !== expectedAgent || !fm.description || !fm.tools) {
       cmdAgentErrors.push(`agents/${f}: must have YAML frontmatter name="${expectedAgent}", description, and tools`);
+      continue;
+    }
+    const toolList = String(fm.tools).split(',').map((t) => t.trim());
+    if (toolList.includes('Agent') || toolList.includes('Task')) {
+      cmdAgentErrors.push(`agents/${f}: must NOT grant Agent/Task tool (enforces no nested subagents)`);
+    }
+    if (!toolList.includes('Skill')) {
+      cmdAgentErrors.push(`agents/${f}: must grant Skill tool so subagents can load Apex skills on demand`);
+    }
+    if (!fm.effort || !VALID_EFFORTS.has(fm.effort)) {
+      cmdAgentErrors.push(`agents/${f}: must specify valid effort (low|medium|high|max)`);
+    }
+    if (!Array.isArray(fm.skills) || fm.skills.length === 0) {
+      cmdAgentErrors.push(`agents/${f}: must preload at least one skill under skills:`);
+    } else {
+      for (const sref of fm.skills) {
+        const bareSkill = sref.startsWith(`${expectedName}:`) ? sref.slice(expectedName.length + 1) : sref;
+        if (!skillFolders.includes(bareSkill) || bareSkill === 'apex-shared') {
+          cmdAgentErrors.push(`agents/${f}: invalid or non-preloadable skill reference "${sref}"`);
+        }
+      }
     }
   }
 }

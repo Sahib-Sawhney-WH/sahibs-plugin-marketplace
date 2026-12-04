@@ -49,15 +49,15 @@ ACTIVATION_MODES: Dict[str, str] = {
 
 AUTONOMY_MODES: Dict[str, str] = {
     "adaptive": (
-        "3-tier Thin-Orchestrator alignment: Surgical (<30 LOC, <=2 known files) executes inline; "
-        "Tactical (2-6 files) posts a 3-line contract + task list and delegates >3-file reads to `scout`, "
-        "noisy bug traces & 3+-file slices to `slice-builder`, and cleanup to `deslopper`; "
-        "Architectural runs Socratic spec + trade-offs before ledger-backed execution."
+        "3-tier Thin-Orchestrator alignment: Surgical (1-2 known files, <30 LOC) executes inline; "
+        "Tactical (3-5 files or 30-250 LOC) posts a 3-line contract + task list and delegates high-output phases "
+        "(`scout`, `investigator`, `slice-builder`, `deslopper`); Architectural (6+ files / >250 LOC / boundary) "
+        "runs Socratic spec + trade-offs before ledger-backed execution."
     ),
     "autopilot": (
         "Never Block on the Human (Thin Orchestrator): self-ground with `scout` + internal `spec-challenger`, "
-        "define a falsifiable Exit Predicate, dispatch contract-pinned `slice-builder` workers so verbose logs "
-        "stay out of main context, log choices to `.apex/decisions.tsv`, and pause ONLY on the 4 Hard Gates."
+        "define a falsifiable Exit Predicate, verify exact `file:line` signatures before dispatching `slice-builder` "
+        "workers, log choices to `.apex/decisions.tsv`, and pause ONLY on the 4 Hard Gates."
     ),
     "collaborative": (
         "Human-gated alignment: present a concise spec & verification contract and wait for explicit "
@@ -117,13 +117,15 @@ def render_markdown_rule(cfg: Dict[str, Any]) -> str:
     autonomy_desc = AUTONOMY_MODES.get(autonomy, AUTONOMY_MODES["adaptive"])
     return (
         f"# Apex Multi-Model Routing & Autonomy (`{cfg['preset']}` | activation=`{activation}` | autonomy=`{autonomy}`)\n\n"
+        f"> **Subagent Bypass**: If you were spawned as a subagent (`scout`, `investigator`, `slice-builder`, `deslopper`, "
+        f"`spec-challenger`, `spec-auditor`, `adversarial-judge`), execute your assigned brief directly and NEVER spawn or delegate to subagents.\n\n"
         f"- **Activation Mode (`{activation}`)**: {activation_desc}\n"
         f"- **Autonomy Gear (`{autonomy}`)**: {autonomy_desc}\n"
-        f"- **Scout (`scout` subagent - >3-file repo reads, `/apex:how`, `/apex:why`)**: "
+        f"- **Scout (`scout` - unfamiliar repo sweeps, `/apex:how`, `/apex:why`, verbatim `file:line` signatures, <400 words)**: "
         f"Claude `{r['scout']['claude']}` | Antigravity `{r['scout']['antigravity']}` | Cursor `{r['scout']['cursor']}` (effort: `{r['scout']['reasoning_effort']}`)\n"
-        f"- **Builder (`slice-builder` & `deslopper` - contract-briefed TDD slices, noisy bug forensics & >=3-file diff/test subtraction)**: "
+        f"- **Builder (`investigator` for read+Bash root-cause forensics, `slice-builder` for TDD slices, `deslopper` for >=80-LOC cleanup)**: "
         f"Claude `{r['builder']['claude']}` | Antigravity `{r['builder']['antigravity']}` | Cursor `{r['builder']['cursor']}` (effort: `{r['builder']['reasoning_effort']}`)\n"
-        f"- **Judge (`spec-challenger`, `spec-auditor`, `adversarial-judge` - Lean Test Admission & entry-point-reachable `/apex:interrogate`)**: "
+        f"- **Judge (`spec-challenger`, `spec-auditor`, and risk-gated `adversarial-judge` for concurrency/security/statecharts & `/apex:interrogate`)**: "
         f"Claude `{r['judge']['claude']}` | Antigravity `{r['judge']['antigravity']}` | Cursor `{r['judge']['cursor']}` (effort: `{r['judge']['reasoning_effort']}`)\n"
     )
 

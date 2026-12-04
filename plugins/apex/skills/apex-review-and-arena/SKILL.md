@@ -13,12 +13,12 @@ Never collapse spec checking and code-quality critique into one rubber-stamp pas
 
 ---
 
-## 2. Proof-Only & Reachability-Gated Adversarial Review (`/apex:interrogate`)
+## 2. Proof-Only & Reachability-Classified Adversarial Review (`/apex:interrogate`)
 
 When stress-testing a critical diff or contested design:
 1. Spawn 1-3 fresh `adversarial-judge` workers (across diverse model families when available) with a strict mandate:
-   > **"Try to break this change. A finding survives ONLY when you prove it with a real run AND prove Entry-Point Reachability (an input that actually passes the public entry point / boundary parser, unless the helper itself is a public API). Drop style opinions, naming nits, unexecuted hypotheticals, and synthetic internal-helper repros that upstream boundary validation already blocks. 'Zero verified findings' is a valid result."**
-2. Re-run every reported repro command yourself; keep **only** reachable, proven contract breaks, merge duplicates sharing a root cause, delete ephemeral repro scripts unless a fix merits a committed test under the Test Admission Gate, and report dropped unproven/unreachable claims count.
+   > **"Try to break this change. A finding survives ONLY when you prove it with a real run (a failing test, repro script, or command output). Classify reachability honestly: (a) Blocking = reachable via a public entry point / boundary parser, on an exported public helper, OR any security, authz, injection, secret-leak, or data-loss defect (exempt for defense-in-depth); (b) Latent (Not Reachable Today) = non-security internal-helper issues currently blocked by upstream boundary parsing (downgrade rather than silently deleting OR demanding synthetic unit tests). Omit style opinions, naming nits, and unexecuted hypotheticals. 'Zero verified findings' is a valid result."**
+2. Re-run every reported repro command yourself; keep blocking breaks + concise `Latent (Not Reachable Today)` notes, merge duplicates sharing a root cause, delete ephemeral repro scripts unless a fix merits a committed test under the Test Admission Gate, and report dropped unproven claims count.
 
 ---
 

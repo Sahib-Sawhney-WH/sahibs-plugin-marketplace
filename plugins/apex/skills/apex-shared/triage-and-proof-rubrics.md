@@ -4,14 +4,14 @@
 
 | Dimension | Tier 0: `SURGICAL` | Tier 1: `TACTICAL` | Tier 2: `ARCHITECTURAL` |
 | :--- | :--- | :--- | :--- |
-| **Typical Size** | `<30 LOC`, 1-2 files | `30-250 LOC`, 2-6 files | `>250 LOC`, 6+ files, or cross-service |
+| **Typical Size** | `<30 LOC`, `1-2` known files | `30-250 LOC`, `3-5` files | `>250 LOC`, `6+` files, or cross-service |
 | **Ambiguity** | Clear, single interpretation | Minor implementation choices | Product/UX trade-offs, new API/schema/state machine |
-| **Upfront Gate (`adaptive`)** | None - execute directly | 3-bullet **Inline Contract** | **Socratic Spec + Bite-Sized Plan + User Sign-Off** |
-| **Upfront Gate (`autopilot`)** | None - execute directly | Falsifiable Exit Predicate + `.apex/decisions.tsv` | `scout` + internal `spec-challenger` + `.apex/decisions.tsv` (zero human block unless Hard Gate) |
-| **Upfront Gate (`collaborative`)** | None - execute directly | Concise Spec + User Sign-Off | Full Spec + Plan + User Sign-Off |
-| **Subagents** | Direct inline (`<=2` known files) | Thin Orchestrator: `scout` (`>3` unfamiliar files) + contract-briefed `slice-builder` (`3+` files / noisy tests) + `deslopper` | `scout` -> `slice-builder`(s) -> `spec-auditor` + `adversarial-judge` + `deslopper` |
-| **Worktree** | Current checkout | Current checkout | Current checkout (or opt-in `.apex/worktrees/` for disjoint parallel/arena runs) |
-| **Exit Gate** | Proof command + zero-slop diff | Tiered proof command + `lean_diff_check.py` | Tiered `verify_evidence.py` + `lean_diff_check.py` + 2-stage review |
+| **Upfront Gate (`adaptive`)** | None - execute inline | 3-bullet **Inline Contract** + task list | **Socratic Spec + Bite-Sized Plan + User Sign-Off** |
+| **Upfront Gate (`autopilot`)** | None - execute inline | Falsifiable Exit Predicate + `.apex/decisions.tsv` | `scout` + internal `spec-challenger` + `.apex/decisions.tsv` (zero human block unless Hard Gate) |
+| **Upfront Gate (`collaborative`)** | None - execute inline | Concise Spec + User Sign-Off | Full Spec + Plan + User Sign-Off |
+| **Subagents** | Direct inline | Output-volume triggered (`scout`, `investigator`, `slice-builder`, `deslopper`) + `spec-auditor` (Opus `judge` if high-risk) | `scout` -> `slice-builder`(s) -> `spec-auditor` + `adversarial-judge` + `deslopper` |
+| **Worktree** | Current checkout | Current checkout | Current checkout (or opt-in `.apex/worktrees/<branch>` anchored to `HEAD` - never built-in `isolation: worktree`) |
+| **Exit Gate** | Proof command + zero-slop diff | Safe suite gate + `lean_diff_check.py` | `verify_evidence.py --ship` + `lean_diff_check.py` + 2-stage review |
 
 ---
 
@@ -43,7 +43,7 @@
 2. Zero unrequested features, config knobs, or speculative abstractions crept into the diff.
 3. **Lean Test Admission**: Every newly committed test pins a real recorded runtime/wire shape or a reachable safety invariant (1 parametrized test per behavior; zero mock `return X -> assert X` tautologies, type/schema-guaranteed tests, boundary-refused interior tests, `2^N` boolean flag grids, or session-scoped repo-walk AST memory hogs).
 
-### Stage B - `adversarial-judge` (Is It Sound, Reachable, Safe, and Lean?)
-1. **Entry-Point Reachability & State Invariants**: Timeouts, retries, empty inputs, concurrent races, partial failures, and rollback paths behave deterministically on inputs that actually pass the public entry-point/boundary parser (synthetic internal-helper calls blocked upstream are dropped).
+### Stage B - `adversarial-judge` (Is It Sound, Safe, and Lean? - Risk-Gated on Tactical, Mandatory on Architectural)
+1. **State Invariants & Reachability Classification**: Timeouts, retries, empty inputs, concurrent races, partial failures, and rollback paths behave deterministically. Security and data-loss defects remain blocking everywhere; non-security internal-helper issues blocked by upstream boundary parsing are downgraded to `Latent (Not Reachable Today)` rather than turned into synthetic tests.
 2. **Security Boundaries**: Authz, path containment, secret handling, injection/SSRF surfaces checked.
 3. **Subtract-Before-Add (Code & Tests)**: Can any new helper, class, flag, zero-value test, or 30% of added lines be deleted or folded into types/boundaries while preserving clarity and behavior?

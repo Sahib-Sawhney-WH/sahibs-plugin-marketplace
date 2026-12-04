@@ -1,5 +1,5 @@
 """
-End-to-End Tests for Apex CLI Tools, Test Hygiene, Decision Trail & Hooks (`v1.3.0`)
+End-to-End Tests for Apex CLI Tools, Test Hygiene, Decision Trail & Hooks (`v1.3.1`)
 ====================================================================================
 """
 
@@ -327,6 +327,40 @@ def test_patch_with_non_constant_new_dict(service):
         assert s_legit.scan_paths([adv_clean]) is True
         assert s_legit.findings == [], f"False positives on legit test code: {s_legit.findings}"
 
+        # JS/TS TEST-003: catches vi.fn() / jest.fn() tautologies across options, destructuring, Prettier chains, TS types & test.each without flagging real SUT calls
+        ts_tautology = temp_dir / "mock_tautology.test.ts"
+        ts_tautology.write_text(
+            """
+it("flags vitest mockReturnValue tautology", { timeout: 5000 }, () => {
+  const f: () => number = vi.fn().mockReturnValue(7);
+  expect(f()).toBe(7);
+});
+
+test("flags destructured async + multiline chain + mockRejectedValue", async ({ signal }) => {
+  const fetchStub = vi
+    .fn()
+    .mockRejectedValue("boom");
+  await expect(fetchStub(signal)).rejects.toBe("boom");
+});
+
+test.each([1, 2])("flags test.each row %i", (n) => {
+  const fn = jest.fn(() => { throw new Error("fail"); });
+  expect(() => fn(n)).toThrow(Error("fail"));
+});
+
+it("allows mock passed into real system under test including template literals", () => {
+  const getLabel = vi.fn().mockReturnValue("VIP");
+  const out = `Badge: ${renderBadge(getLabel)}`;
+  expect(out).toContain(getLabel());
+});
+""",
+            encoding="utf-8",
+        )
+        s_ts = lean_mod.LeanDiffScanner()
+        assert s_ts.scan_paths([ts_tautology]) is True
+        ts_taut_findings = [x for x in s_ts.findings if x.code == "TEST-003"]
+        assert len(ts_taut_findings) == 3
+
 
 class TestVerifyEvidenceAndDecisionTrail:
     def test_detects_vacuous_zero_test_runs(self):
@@ -334,11 +368,40 @@ class TestVerifyEvidenceAndDecisionTrail:
         assert evd_mod.inspect_output_for_vacuous_pass(0, "No tests found, exiting 0") is not None
         assert evd_mod.inspect_output_for_vacuous_pass(0, "=== 28 passed in 0.31s ===") is None
 
-    def test_executes_real_command_and_captures_proof(self):
+    def test_executes_real_command_and_captures_proof(self, temp_dir):
         proof = evd_mod.run_proof_command(f'"{sys.executable}" -c "print(\'12 passed\')"')
         assert proof.passed is True
         assert proof.exit_code == 0
         assert "12 passed" in proof.output_excerpt
+
+        subprocess.run(["git", "init", "-q", str(temp_dir)], check=False)
+        ok_blocked, wf_none, msg_blocked = evd_mod.evaluate_tier_gate("affected", ship=True, workspace=temp_dir)
+        assert ok_blocked is False and wf_none is None and msg_blocked and "EVD-002" in msg_blocked
+
+        wf_dir = temp_dir / ".github" / "workflows"
+        wf_dir.mkdir(parents=True)
+        # Lint/docs workflow mentioning pytest/jest/playwright only in comments, names, pip install, or paths-ignore must NOT pass EVD-002!
+        (wf_dir / "lint.yml").write_text(
+            """
+name: Lint Only (no jest yet)
+on:
+  push:
+    paths-ignore: ['playwright/**']
+jobs:
+  lint:
+    steps:
+      # TODO: run pytest -q once stabilized
+      - run: pip install mypy pytest
+      - run: npx eslint . # vitest runs manually
+""",
+            encoding="utf-8",
+        )
+        ok_fake_ci, wf_fake, msg_fake = evd_mod.evaluate_tier_gate("affected", ship=True, workspace=temp_dir)
+        assert ok_fake_ci is False and wf_fake is None and msg_fake and "EVD-002" in msg_fake
+
+        (wf_dir / "test.yml").write_text("jobs:\n  ci:\n    steps:\n      - run: |\n          pytest -q\n", encoding="utf-8")
+        ok_ci, wf_path, msg_ok = evd_mod.evaluate_tier_gate("affected", ship=True, workspace=temp_dir)
+        assert ok_ci is True and wf_path == ".github/workflows/test.yml" and msg_ok is None
 
     def test_decision_trail_sanitizes_formulas_and_slices_latest_session(self, temp_dir):
         tsv = temp_dir / ".apex" / "decisions.tsv"
@@ -393,8 +456,9 @@ Update as needed and handle edge cases appropriately.
             assert {"scout", "builder", "judge"} == set(data["roles"].keys())
         mdc = (temp_dir / ".cursor" / "rules" / "apex-models.mdc").read_text(encoding="utf-8")
         assert "alwaysApply: false" in mdc
+        assert "Subagent Bypass" in mdc
 
-    def test_all_twenty_one_commands_exist(self):
+    def test_all_twenty_one_commands_and_seven_agents_exist(self):
         cmds = {p.stem for p in (PLUGIN_ROOT / "commands").glob("*.md")}
         assert len(cmds) == 21
         assert {
@@ -411,6 +475,16 @@ Update as needed and handle edge cases appropriately.
             "reflect",
             "codify",
         }.issubset(cmds)
+        agents = {p.stem for p in (PLUGIN_ROOT / "agents").glob("*.md")}
+        assert agents == {
+            "scout",
+            "investigator",
+            "spec-challenger",
+            "slice-builder",
+            "spec-auditor",
+            "adversarial-judge",
+            "deslopper",
+        }
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="Node.js required for hook tests")
@@ -438,7 +512,7 @@ class TestApexLifecycleHooks:
         )
         assert proc_adaptive.returncode == 0
         ctx_adaptive = json.loads(proc_adaptive.stdout)["hookSpecificOutput"]["additionalContext"]
-        assert "Subagents: if dispatched on a specific task slice" in ctx_adaptive
+        assert "Subagents: if dispatched as a subagent" in ctx_adaptive
         assert "ADAPTIVE TRIAGE" in ctx_adaptive
         assert "Thin Orchestrator" in ctx_adaptive
         assert 'preset="max-rigor"' in ctx_adaptive

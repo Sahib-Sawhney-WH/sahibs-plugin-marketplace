@@ -4,12 +4,12 @@
 
 | Engineering Subtask | Recommended Role | Reasoning Effort | Why |
 | :--- | :--- | :--- | :--- |
-| Repo map (`>3` unfamiliar files), call-graph trace (`/apex:how`), git blame archaeology (`/apex:why`) | `scout` | `low` | Read-only distillation; keeps 50K tokens of raw file reads out of the coordinator context. |
-| 1-file mechanical rename or verbatim spec transcription | `scout` / fast `builder` | `low` | Fully specified; zero design ambiguity. |
-| Multi-file feature slice, noisy bug forensics/bisect, Red-Green-Refactor TDD, hillclimb iterations | `builder` (`slice-builder`) | `medium`-`high` | Absorbs compiler/test/stack-trace churn in a disposable window and returns a 5-line receipt. |
-| Anti-slop pass, diff test-bloat pruning & `MUST KILL` cleanup (`>=3` files or `>=80` LOC, `/apex:unslop`) | `builder` (`deslopper`) | `medium` | Scoped subtraction against pinned tiered test gates. |
-| Spec gap & Lean Test Admission audit (`spec-auditor`) | `judge` (or mid-high `builder` on small diffs) | `high` | Checks 1:1 requirement coverage and blocks zero-value test bloat (`SPEC_FAIL`). |
-| Contested architecture, entry-point-reachable `/apex:interrogate`, `/apex:arena` | `judge` (`adversarial-judge`) | `high` / `xhigh` | Demands deep multi-hop state & reachability reasoning. |
+| Unfamiliar repo map, call-graph trace (`/apex:how`), git blame archaeology (`/apex:why`) | `scout` | `low` | Read-only `<400`-word distillation quoting verbatim `file:line` signatures; keeps 50K tokens of raw reads out of main context. |
+| Noisy failure logs, `git bisect`, multi-hypothesis repro, CPU/heap/SQLite profile queries (`/apex:debug`) | `builder` (`investigator`) | `medium` | Read+Bash forensics without production writes; keeps 500-line stack traces and dead ends out of main context (`<250` words). |
+| Multi-file feature slice, Red-Green-Refactor TDD, hillclimb iterations | `builder` (`slice-builder`) | `medium`-`high` | Absorbs compiler/test churn in a disposable window (target tests only in `parallel-wave`) and returns a `<200`-word receipt. |
+| Anti-slop pass, diff test-bloat pruning & `MUST KILL` cleanup (`>=80` LOC, `/apex:unslop`) | `builder` (`deslopper`) | `medium` | Scoped subtraction via `lean_diff_check.py` against pinned suite gates. |
+| Spec gap & Lean Test Admission audit (`spec-auditor`) | `judge` (or `builder` on routine Tactical diffs) | `high` | Checks 1:1 requirement coverage and blocks zero-value test bloat (`SPEC_FAIL`). |
+| High-risk surfaces (concurrency, auth/security, statecharts, migrations, public APIs), `/apex:interrogate`, `/apex:arena` | `judge` (`adversarial-judge`) | `high` / `xhigh` | Demands deep multi-hop state, security defense-in-depth, and reachability reasoning without wasting Opus cold starts on trivial edits. |
 
 ---
 

@@ -12,14 +12,14 @@ NO COMPLETION CLAIMS WITHOUT FRESH, NON-VACUOUS RUNTIME EVIDENCE IN THIS TURN.
 Never say *"should work"*, *"looks good"*, or trust a previous run or a subagent's unverified claim. Run [`./scripts/verify_evidence.py`](./scripts/verify_evidence.py) (or execute the full commands directly and inspect exit code + test counts):
 
 ```bash
-python "${CLAUDE_SKILL_DIR}/scripts/verify_evidence.py" --cmd "pytest -q" --cmd "python app.py --healthcheck"
+python "${CLAUDE_SKILL_DIR}/scripts/verify_evidence.py" --ship --cmd "pytest -q" --cmd "python app.py --healthcheck"
 ```
 
 ### What Counts vs What Fails
 | Claim | Required Proof | Rejected as Insufficient |
 | :--- | :--- | :--- |
-| "Tests pass" | Fresh exit `0` with `N > 0` tests executed (`EVD-001` blocks `collected 0 items`) | Linter/typecheck only, or mock-only assertions |
-| "Bug fixed" | Original reproduction fails before fix AND passes after fix + tiered suite gate green (`<60s` full; `>=60s` affected + untracked infra/source-scan/fixture tests) | "Changed the line, looks right" |
+| "Tests pass" | Fresh exit `0` with `N > 0` tests executed (`EVD-001` blocks `collected 0 items`; `EVD-002` blocks `--ship --tier affected` when no CI test workflow exists) | Linter/typecheck only, or mock-only assertions |
+| "Bug fixed" | Original reproduction fails before fix AND passes after fix + suite gate green (full suite by default; `--tier affected` only when a real selector + CI full-suite workflow exist) | "Changed the line, looks right" |
 | "Faster / optimized" | Passes all 7 checks in [references/benchmark-checklist.md](./references/benchmark-checklist.md) | Single noisy run, untuned baseline, or unawaited async work |
 | "Service / UI works" | Driven on the matching surface (HTTP response, CLI stdout, DB row count, DOM state) | Unit test calling internal helper only |
 | "Subagent finished" | Coordinator inspected `git diff` + test output receipt | Subagent self-reported `"Done"` |

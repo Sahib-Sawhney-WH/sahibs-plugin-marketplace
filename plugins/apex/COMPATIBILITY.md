@@ -1,4 +1,4 @@
-# Apex Compatibility (`v1.3.0`)
+# Apex Compatibility (`v1.3.1`)
 
 Works with any codebase (Python, TypeScript/JavaScript, Rust, Go, C#/.NET, Java, C++, SQL, Terraform/Bicep/Kubernetes).
 
@@ -8,7 +8,7 @@ Works with any codebase (Python, TypeScript/JavaScript, Rust, Go, C#/.NET, Java,
 
 | Agent / IDE | Discovery & Enforcement Included |
 | :--- | :--- |
-| **Claude Code** | `.claude-plugin/plugin.json` + root `.claude-plugin/marketplace.json`, 21 `/apex:*` `commands/`, 6 `agents/`, 10 `skills/`, `hooks/hooks.json` (`SessionStart` + `PostToolUse`), `CLAUDE.md` |
+| **Claude Code** | `.claude-plugin/plugin.json` + root `.claude-plugin/marketplace.json`, 21 `/apex:*` `commands/`, 7 `agents/` (with preloaded `skills:` & `effort:`), 10 `skills/`, `hooks/hooks.json` (`SessionStart` + `PostToolUse`), `CLAUDE.md` |
 | **Cursor** | `.cursor-plugin/plugin.json` + root `.cursor-plugin/marketplace.json`, `.cursor/rules/apex-guidelines.mdc` (+ `/apex:setup` `.cursor/rules/apex-models.mdc`), `skills/*/SKILL.md` |
 | **Google Antigravity** | `plugin.json`, `rules/AGENTS.md`, `skills/*/SKILL.md` |
 | **Gemini CLI** | `gemini-extension.json`, `GEMINI.md`, `skills/*/SKILL.md` |
