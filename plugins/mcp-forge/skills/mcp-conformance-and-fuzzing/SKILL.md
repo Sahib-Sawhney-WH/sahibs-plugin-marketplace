@@ -11,10 +11,10 @@ Static code review catches structural bugs, while **`scripts/probe_mcp_server.py
 
 ```bash
 # Probe a Python MCP server
-python skills/mcp-conformance-and-fuzzing/scripts/probe_mcp_server.py -- python my_mcp_server.py
+python "${CLAUDE_SKILL_DIR}/scripts/probe_mcp_server.py" -- python my_mcp_server.py
 
 # Probe a Node/TypeScript MCP server with strict token budget gate (max 4,000 tokens)
-python skills/mcp-conformance-and-fuzzing/scripts/probe_mcp_server.py --max-tokens 4000 -- node dist/index.js
+python "${CLAUDE_SKILL_DIR}/scripts/probe_mcp_server.py" --max-tokens 4000 -- node dist/index.js
 ```
 
 ## What `probe_mcp_server.py` Verifies

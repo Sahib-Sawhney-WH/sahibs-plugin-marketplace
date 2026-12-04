@@ -28,7 +28,7 @@ from typing import List
 TASK_HEADER_RE = re.compile(r"^#{2,4}\s+(?:Task|Step|Slice)\s+\d+", re.IGNORECASE | re.MULTILINE)
 CHECKBOX_RE = re.compile(r"^\s*-\s*\[[ xX]\]\s+", re.MULTILINE)
 FILE_PATH_RE = re.compile(r"(?:\bFiles?\s*:|`[A-Za-z0-9_./\\-]+\.[a-zA-Z0-9]{1,6}`)", re.IGNORECASE)
-VERIFY_CMD_RE = re.compile(r"(?:\b(?:Verify|Verification|Proof|Test\s+Command)\s*:|```(?:bash|sh|powershell|cmd))", re.IGNORECASE)
+VERIFY_CMD_RE = re.compile(r"(?:\b(?:Verify|Verification|Proof|Test\s+Command)\s*:\s*\S+|```(?:bash|sh|powershell|cmd)\s*\r?\n\s*\S+)", re.IGNORECASE)
 VAGUE_PHRASE_RE = re.compile(
     r"\b(?:TBD|TODO:\s*fill\s+in|update\s+as\s+needed|handle\s+edge\s+cases\s+appropriately|adjust\s+accordingly|etc\.\s+as\s+necessary)\b",
     re.IGNORECASE,
@@ -154,6 +154,13 @@ def main() -> None:
         parser.error("Provide a plan file path or `--self-test`.")
 
     target = Path(args.path)
+    if not target.is_file():
+        missing = [PlanFinding("PARSE-000", "CRITICAL", str(target), "Plan file does not exist or is a directory.", "Pass an existing Markdown plan file.")]
+        if args.json:
+            print(json.dumps({"passed": False, "findings": [asdict(f) for f in missing]}, indent=2))
+        else:
+            print(f"- [PARSE-000] (CRITICAL) `{target}` - Plan file does not exist or is a directory.")
+        sys.exit(1)
     findings = validate_plan_text(target.read_text(encoding="utf-8"), str(target))
     passed = not any(f.severity == "CRITICAL" for f in findings)
     if args.json:

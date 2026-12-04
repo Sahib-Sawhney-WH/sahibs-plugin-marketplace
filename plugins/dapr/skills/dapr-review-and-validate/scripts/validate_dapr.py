@@ -116,8 +116,8 @@ SCOPED_DAPR_KINDS = {
     "MCPServer",
     "WorkflowAccessPolicy",
 }
-AUTH_ROOT_KINDS = {"Component", "Subscription", "HTTPEndpoint"}
-K8S_WORKLOAD_KINDS = {"Deployment", "StatefulSet", "DaemonSet", "Job", "CronJob"}
+AUTH_ROOT_KINDS = {"Component", "HTTPEndpoint"}
+K8S_WORKLOAD_KINDS = {"Deployment", "StatefulSet", "DaemonSet", "Job", "CronJob", "Pod", "ReplicaSet"}
 SIDECAR_REQUEST_ANNOTATIONS = (
     "dapr.io/sidecar-cpu-request",
     "dapr.io/sidecar-memory-request",
@@ -313,6 +313,7 @@ class _ScopeBucket:
     actor_state_stores: List[Tuple[str, str]] = field(default_factory=list)
     pubsub_components: Set[str] = field(default_factory=set)
     resiliency_inbound_retries: Set[str] = field(default_factory=set)
+    all_subscriptions: List[Tuple[str, str, str]] = field(default_factory=list)
     dlq_subscriptions: List[Tuple[str, str, str]] = field(default_factory=list)
     declared_app_ids: Set[str] = field(default_factory=set)
     scoped_resources: List[Tuple[str, str, List[str], str]] = field(default_factory=list)
@@ -697,8 +698,17 @@ class DaprProjectValidator:
                 "CRITICAL",
                 f"{loc}:spec.auth",
                 f"`auth` is nested inside `spec` on {kind} `{name}`",
-                "On `Component`, `Subscription`, and `HTTPEndpoint`, `auth: { secretStore: ... }` is a TOP-LEVEL field.",
+                "On `Component` and `HTTPEndpoint`, `auth: { secretStore: ... }` is a TOP-LEVEL field.",
                 "Move `auth:` to the root level (sibling of `metadata:` and `spec:`).",
+            )
+        if kind == "Subscription" and ("auth" in doc or "auth" in spec):
+            self.add(
+                "DCRD-004",
+                "WARNING",
+                f"{loc}:auth",
+                f"`Subscription` `{name}` defines unsupported `auth:` field (ignored/stripped by Kubernetes)",
+                "Upstream `Subscription` (`dapr/pkg/apis/subscriptions/v2alpha1`) has root `scopes:`, not `auth:`; broker credentials belong on the `pubsub.*` `Component`.",
+                "Remove `auth:` from `Subscription` and configure `secretKeyRef` + root `auth.secretStore` on the `pubsub.*` `Component`.",
             )
         if kind == "MCPServer" and "auth" in doc:
             self.add(
@@ -1035,8 +1045,19 @@ class DaprProjectValidator:
     def _validate_subscription(self, name: str, api_version: str, spec: Dict[str, Any], loc: str, bucket: _ScopeBucket) -> None:
         if api_version == "dapr.io/v1alpha1":
             self.add("DPS-CFG-010", "SUGGESTION", f"{loc}:apiVersion", f"Subscription `{name}` uses deprecated `dapr.io/v1alpha1`", "`v1alpha1` lacks `routes.rules` CEL routing and `bulkSubscribe`.", "Upgrade to `apiVersion: dapr.io/v2alpha1` with `spec.routes.default`.")
+        elif api_version == "dapr.io/v2alpha1" and "route" in spec and "routes" not in spec:
+            self.add(
+                "DPS-CFG-010",
+                "CRITICAL",
+                f"{loc}:spec.route",
+                f"Subscription `{name}` (`dapr.io/v2alpha1`) uses legacy `spec.route` instead of `spec.routes.default`",
+                "`dapr.io/v2alpha1` replaced singular `spec.route` with `spec.routes: { default: ... }`; Kubernetes strips `spec.route` on `v2alpha1`!",
+                "Replace `spec.route: /path` with `spec.routes:\n    default: /path`.",
+            )
 
         pubsub_name = str(spec.get("pubsubname", ""))
+        if pubsub_name:
+            bucket.all_subscriptions.append((name, pubsub_name, f"{loc}:spec.pubsubname"))
         dlq = spec.get("deadLetterTopic")
         if dlq and pubsub_name:
             bucket.dlq_subscriptions.append((name, pubsub_name, f"{loc}:spec.deadLetterTopic"))
@@ -1172,18 +1193,59 @@ class DaprProjectValidator:
                     )
 
     def _validate_workflow_access_policy(self, name: str, spec: Dict[str, Any], loc: str, bucket: _ScopeBucket) -> None:
+        if "defaultAction" in spec:
+            self.add(
+                "DCRD-005",
+                "CRITICAL",
+                f"{loc}:spec.defaultAction",
+                f"WorkflowAccessPolicy `{name}` defines invalid `spec.defaultAction`",
+                "Upstream `WorkflowAccessPolicySpec` (`dapr/pkg/apis/workflowaccesspolicy/v1alpha1`) has only `rules`; presence of a policy denies unlisted callers automatically.",
+                "Remove `spec.defaultAction`.",
+            )
+        valid_wf_ops = {"schedule", "get", "terminate", "raise", "pause", "resume", "purge", "*"}
         rules = spec.get("rules") or []
         for idx, rule in enumerate(rules):
             if not isinstance(rule, dict):
                 continue
+            if "appId" in rule or "appID" in rule or "namespace" in rule:
+                self.add(
+                    "DCRD-005",
+                    "CRITICAL",
+                    f"{loc}:spec.rules[{idx}]",
+                    f"WorkflowAccessPolicy `{name}` rule #{idx + 1} sets caller fields directly on the rule instead of `callers: [{{ appID: ... }}]`",
+                    "Upstream `WorkflowAccessRule` nests caller identities inside `callers: [{ appID: <id>, namespace: <ns>, trustDomain: <td > }]`.",
+                    "Move caller identity into `callers:\n        - appID: <caller-app-id>`.",
+                )
+            for c_idx, caller in enumerate(rule.get("callers") or []):
+                if isinstance(caller, dict) and "appId" in caller and "appID" not in caller:
+                    self.add(
+                        "DCRD-005",
+                        "CRITICAL",
+                        f"{loc}:spec.rules[{idx}].callers[{c_idx}].appId",
+                        f"WorkflowAccessPolicy `{name}` caller uses `appId` instead of `appID`",
+                        "The `WorkflowAccessPolicy` OpenAPI schema requires capital `ID` (`appID`), unlike `Configuration.accessControl`.",
+                        "Rename `appId` to `appID`.",
+                    )
             wfs = rule.get("workflows") or []
             acts = rule.get("activities") or []
             if not wfs and not acts:
                 self.add("DCRD-005", "CRITICAL", f"{loc}:spec.rules[{idx}]", f"WorkflowAccessPolicy `{name}` rule #{idx + 1} has neither `workflows` nor `activities`", "Violates CRD XValidation requiring at least one workflow or activity rule.", "Specify `workflows` and/or `activities`.")
             for wf_rule in wfs:
-                if isinstance(wf_rule, dict) and wf_rule.get("requires"):
+                if not isinstance(wf_rule, dict):
+                    continue
+                ops = wf_rule.get("operations") or []
+                bad_ops = [str(o) for o in ops if str(o) not in valid_wf_ops]
+                if bad_ops:
+                    self.add(
+                        "DCRD-005",
+                        "CRITICAL",
+                        f"{loc}:spec.rules[{idx}].workflows.operations",
+                        f"WorkflowAccessPolicy `{name}` uses unsupported workflow operation(s) `{bad_ops}`",
+                        f"Allowed workflow operations are `{sorted(valid_wf_ops)}` (note: use `\"raise\"`, not `\"raiseEvent\"`).",
+                        "Replace invalid operation names (e.g. change `\"raiseEvent\"` to `\"raise\"`).",
+                    )
+                if wf_rule.get("requires"):
                     bucket.wap_requires_locs.append((name, f"{loc}:spec.rules[{idx}].workflows"))
-                    ops = wf_rule.get("operations") or []
                     if ops != ["schedule"]:
                         self.add(
                             "DCRD-005",
@@ -1191,20 +1253,66 @@ class DaprProjectValidator:
                             f"{loc}:spec.rules[{idx}].workflows",
                             f"WorkflowAccessPolicy `{name}` attaches `requires` to operations `{ops}`",
                             "Violates CRD XValidation: `requires` inspects propagated history and is only valid when `operations` is `[\"schedule\"]`.",
-                            "Split non-`schedule` operations (`get`, `terminate`, etc.) into a separate rule without `requires`.",
+                            "Split non-`schedule` operations (`get`, `terminate`, `raise`, etc.) into a separate rule without `requires`.",
                         )
+                    for req in wf_rule.get("requires") or []:
+                        if isinstance(req, dict):
+                            if req.get("eventType") not in {"activity.completed", "workflow.completed"}:
+                                self.add(
+                                    "DCRD-005",
+                                    "CRITICAL",
+                                    f"{loc}:spec.rules[{idx}].workflows.requires",
+                                    f"WorkflowAccessPolicy `{name}` `requires` entry has missing or invalid `eventType` (`{req.get('eventType')}`)",
+                                    "Upstream `WorkflowProvenanceRequirement` requires `eventType: activity.completed` or `workflow.completed` (not `type:`).",
+                                    "Set `eventType: activity.completed` (or `workflow.completed`) and `appID: <target-app>`.",
+                                )
+                            if "appId" in req and "appID" not in req:
+                                self.add(
+                                    "DCRD-005",
+                                    "CRITICAL",
+                                    f"{loc}:spec.rules[{idx}].workflows.requires.appId",
+                                    f"WorkflowAccessPolicy `{name}` `requires` entry uses `appId` instead of `appID`",
+                                    "OpenAPI schema requires capital `appID` on `requires[]` entries.",
+                                    "Rename `appId` to `appID`.",
+                                )
             for act_rule in acts:
-                if isinstance(act_rule, dict) and act_rule.get("requires"):
-                    bucket.wap_requires_locs.append((name, f"{loc}:spec.rules[{idx}].activities"))
+                if isinstance(act_rule, dict):
+                    if "operations" in act_rule:
+                        self.add(
+                            "DCRD-005",
+                            "CRITICAL",
+                            f"{loc}:spec.rules[{idx}].activities.operations",
+                            f"WorkflowAccessPolicy `{name}` sets unsupported `operations` on an `activities[]` entry",
+                            "`ActivityAccessTarget` only supports `name` and optional `requires` (no `operations` field).",
+                            "Remove `operations` from `activities[]` entries.",
+                        )
+                    if act_rule.get("requires"):
+                        bucket.wap_requires_locs.append((name, f"{loc}:spec.rules[{idx}].activities"))
 
     def _validate_k8s_workload(self, doc: Dict[str, Any], kind: str, loc: str, skey: str) -> None:
         bucket = self._bucket(skey)
         spec = doc.get("spec") if isinstance(doc.get("spec"), dict) else {}
-        if kind == "CronJob":
-            template = ((spec.get("jobTemplate") or {}).get("spec") or {}).get("template") or {}
+        if kind == "Pod":
+            t_meta = doc.get("metadata") if isinstance(doc.get("metadata"), dict) else {}
         else:
-            template = spec.get("template") or {}
-        t_meta = template.get("metadata") if isinstance(template.get("metadata"), dict) else {}
+            ctrl_meta = doc.get("metadata") if isinstance(doc.get("metadata"), dict) else {}
+            ctrl_ann = ctrl_meta.get("annotations") if isinstance(ctrl_meta.get("annotations"), dict) else {}
+            if kind == "CronJob":
+                template = ((spec.get("jobTemplate") or {}).get("spec") or {}).get("template") or {}
+            else:
+                template = spec.get("template") or {}
+            t_meta = template.get("metadata") if isinstance(template.get("metadata"), dict) else {}
+            pod_ann_preview = t_meta.get("annotations") if isinstance(t_meta.get("annotations"), dict) else {}
+            if str(ctrl_ann.get("dapr.io/enabled", "false")).lower() == "true" and str(pod_ann_preview.get("dapr.io/enabled", "false")).lower() != "true":
+                self.add(
+                    "DK8S-010",
+                    "CRITICAL",
+                    f"{loc}:metadata.annotations.dapr.io/enabled",
+                    f"`dapr.io/enabled: \"true\"` placed on {kind} `metadata.annotations` instead of Pod template `spec.template.metadata.annotations`",
+                    "`dapr-sidecar-injector` mutates `Pod` objects only; annotations on outer Deployment/StatefulSet/Job metadata are never copied to Pods, so `daprd` is never injected!",
+                    "Move all `dapr.io/*` annotations under `spec.template.metadata.annotations` (or `spec.jobTemplate.spec.template.metadata.annotations` on `CronJob`).",
+                )
+                return
         annotations = t_meta.get("annotations") if isinstance(t_meta.get("annotations"), dict) else {}
 
         if str(annotations.get("dapr.io/enabled", "false")).lower() != "true":
@@ -1256,19 +1364,32 @@ class DaprProjectValidator:
             except ValueError:
                 self.add("DK8S-011", "CRITICAL", f"{loc}:annotations.dapr.io/grpc-port", f"Invalid `dapr.io/grpc-port` `{annotations.get('dapr.io/grpc-port')}`", "Must be a valid integer port.", "Use a valid integer port (default `50001`).")
 
+        internal_grpc_val = 50002
+        if annotations.get("dapr.io/internal-grpc-port") not in (None, ""):
+            try:
+                internal_grpc_val = int(str(annotations.get("dapr.io/internal-grpc-port")))
+            except ValueError:
+                pass
+        metrics_port_val = 9090
+        if annotations.get("dapr.io/metrics-port") not in (None, ""):
+            try:
+                metrics_port_val = int(str(annotations.get("dapr.io/metrics-port")))
+            except ValueError:
+                pass
+
         app_port = annotations.get("dapr.io/app-port")
         if app_port is not None and str(app_port) != "" and "{{" not in str(app_port):
             try:
                 p = int(str(app_port))
                 if not (1 <= p <= 65535):
                     raise ValueError
-                if p in {3500, grpc_port_val}:
+                if p in {3500, grpc_port_val, internal_grpc_val, metrics_port_val}:
                     self.add(
                         "DK8S-002",
                         "CRITICAL",
                         f"{loc}:annotations.dapr.io/app-port",
-                        f"`dapr.io/app-port` (`{p}`) collides with `daprd` sidecar port (`3500` HTTP / `{grpc_port_val}` gRPC)",
-                        "`daprd` refuses to start when `app-port` equals the sidecar HTTP or gRPC API port.",
+                        f"`dapr.io/app-port` (`{p}`) collides with `daprd` sidecar port (`3500` HTTP / `{grpc_port_val}` gRPC / `{internal_grpc_val}` internal gRPC / `{metrics_port_val}` metrics)",
+                        "`daprd` refuses to start when `app-port` collides with any sidecar listener port.",
                         "Use a distinct application port (e.g. `8080` or `8000`).",
                     )
             except ValueError:
@@ -1502,9 +1623,11 @@ class DaprProjectValidator:
                     "Keep `actorStateStore: \"true\"` on a single state store per environment/namespace.",
                 )
 
-            for sub_name, pubsub_name, loc in bucket.dlq_subscriptions:
+            for sub_name, pubsub_name, loc in bucket.all_subscriptions:
                 if bucket.pubsub_components and pubsub_name not in bucket.pubsub_components:
                     self.add("DPS-CFG-011", "CRITICAL", loc, f"Subscription `{sub_name}` targets `pubsubname: {pubsub_name}`, which matches no loaded `pubsub.*` Component in scope", "Subscription loads for no broker and delivers zero messages.", f"Align `pubsubname` with one of: {', '.join(sorted(bucket.pubsub_components))}.")
+
+            for sub_name, pubsub_name, loc in bucket.dlq_subscriptions:
                 if pubsub_name not in bucket.resiliency_inbound_retries:
                     self.add("DPS-CFG-003", "WARNING", loc, f"Subscription `{sub_name}` sets `deadLetterTopic` on `{pubsub_name}` with no inbound `Resiliency` retry policy in scope", "A single transient error will dead-letter messages immediately without retrying.", f"Add a `kind: Resiliency` policy targeting `components.{pubsub_name}.inbound.retry`.")
 
@@ -1524,11 +1647,11 @@ class DaprProjectValidator:
                     if not any(s in bucket.declared_app_ids for s in scopes):
                         self.add(
                             "DK8S-005",
-                            "CRITICAL",
+                            "WARNING",
                             loc,
-                            f"{kind} `{name}` `scopes` ({scopes}) match none of the declared workload `appID`s ({sorted(bucket.declared_app_ids)}) in scope",
-                            "Resource is scoped exclusively to non-existent app IDs and will not load for any service.",
-                            "Update root `scopes:` to match `dapr.io/app-id` / `dapr.yaml` `appID`.",
+                            f"{kind} `{name}` `scopes` ({scopes}) match none of the declared workload `appID`s ({sorted(bucket.declared_app_ids)}) in scanned files",
+                            "If no workload with that `appID` is deployed into this namespace, the resource will not load for any service.",
+                            "Verify the target `appID` is deployed in another repo/manifest, or update root `scopes:` to match `dapr.io/app-id` / `dapr.yaml` `appID`.",
                         )
 
 

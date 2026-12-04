@@ -1,4 +1,4 @@
-# Dapr & Dapr Agents Plugin Compatibility (`v3.4.0`)
+# Dapr & Dapr Agents Plugin Compatibility (`v3.4.1`)
 
 This plugin targets **100% open-source CNCF Dapr (`v1.19+`, compatible with `1.15+`)** and **CNCF Dapr Agents (`v1.0.0+`, `v1.1.0+` recommended on Dapr 1.19+)** with zero proprietary vendor lock-in.
 

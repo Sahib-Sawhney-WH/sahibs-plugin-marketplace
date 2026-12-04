@@ -39,7 +39,6 @@ async def upload_and_stream_back(local_pdf: Path) -> bytes:
 > **Critical `.NET` Offloading Gotcha**: `BinaryStorePayloadOptions.WritePreference` defaults to `PayloadWritePreference.Preserve` (no automatic offloading!). You **MUST** set `WritePreference = PayloadWritePreference.PreferReference` on both worker and client to automatically replace large workflow/activity inputs & outputs with lightweight `PayloadReference` pointers (cutting 2 MB workflow latency by ~50% and allocations by ~66%!).
 
 ```csharp
-using Dapr.BinaryStore.Extensions;
 using Dapr.Workflow;
 using Dapr.Workflow.Payloads;
 
@@ -49,10 +48,10 @@ builder.Services
         options.RegisterWorkflow<DocumentWorkflow>();
         options.RegisterActivity<ExtractEntitiesActivity>();
     })
-    .WithBinaryStorePayloads(payloads =>
+    .WithBinaryStorePayloads(options =>
     {
-        payloads.StoreName = "blobstore"; // Matches metadata.name of binarystore.* Component
-        payloads.WritePreference = PayloadWritePreference.PreferReference;
+        options.StoreName = "blobstore"; // Matches metadata.name of binarystore.* Component
+        options.WritePreference = PayloadWritePreference.PreferReference;
     });
 ```
 

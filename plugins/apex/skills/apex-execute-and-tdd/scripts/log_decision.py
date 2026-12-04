@@ -58,7 +58,7 @@ def append_decision(
     write_header = not tsv_path.exists() or tsv_path.stat().st_size == 0
     now_iso = timestamp or dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     row = [
-        now_iso.replace("\t", " ").strip(),
+        sanitize_cell(now_iso),
         sanitize_cell(phase),
         sanitize_cell(decision),
         sanitize_cell(why),

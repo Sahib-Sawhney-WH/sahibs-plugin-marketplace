@@ -24,8 +24,6 @@ metadata:
   name: api-security-config
   namespace: production
 spec:
-  mtls:
-    enabled: true
   httpPipeline:
     handlers:
       - name: route-checker

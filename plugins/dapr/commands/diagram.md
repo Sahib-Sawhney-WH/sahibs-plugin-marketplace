@@ -11,7 +11,7 @@ Render publication-quality light & dark SVG/PNG Dapr architecture diagrams (usin
 1. **SVG / PNG Architecture Diagrams (Default when Node.js is available)**:
    - Bootstrap a render workspace:
      ```bash
-     node skills/dapr-diagrams/scripts/setup.mjs ./diagrams
+     node "${CLAUDE_PLUGIN_ROOT}/skills/dapr-diagrams/scripts/setup.mjs" ./diagrams
      ```
    - Author an `.mjs` diagram script following `skills/dapr-diagrams/API.md` and `skills/dapr-diagrams/REFERENCE.md` (services, `daprd` sidecars, API blocks, state/pubsub/LLM/cloud brand icons) and export deterministic light + dark SVG/PNG outputs.
 2. **Mermaid Diagrams (`--mermaid` or Markdown docs)**:

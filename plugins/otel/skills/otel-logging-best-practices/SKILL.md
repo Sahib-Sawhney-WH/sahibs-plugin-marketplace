@@ -61,5 +61,5 @@ Eliminate unstructured log soup, lost stack traces, duplicate error storms, leak
 ## Verification
 Run the AST & polyglot logging validator on any service directory:
 ```bash
-python skills/otel-review-and-validate/scripts/validate_otel_code.py <src-dir>
+python "${CLAUDE_SKILL_DIR}/../otel-review-and-validate/scripts/validate_otel_code.py" <src-dir>
 ```

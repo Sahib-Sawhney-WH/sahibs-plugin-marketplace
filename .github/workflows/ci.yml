@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   validate:
-    name: Validate 9-Plugin Marketplace v2.9 (${{ matrix.os }})
+    name: Validate 9-Plugin Marketplace v2.10 (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -62,8 +62,9 @@ jobs:
           python plugins/dapr/skills/dapr-solution-planner/scripts/plan_dapr_solution.py --self-test
           python plugins/dapr/scripts/check_upgrade_readiness.py --self-test
 
-      - name: Run Dataverse MCP server, code & XML validator self-tests
+      - name: Run Dataverse MCP server, launcher, code & XML validator self-tests
         run: |
+          node plugins/dataverse/mcp/run-dataverse-mcp.mjs --self-test
           python plugins/dataverse/mcp/dataverse_server.py --self-test
           python plugins/dataverse/skills/dataverse-review-and-validate/scripts/validate_dataverse_code.py --self-test
           python plugins/dataverse/skills/dataverse-review-and-validate/scripts/validate_dataverse_xml.py --self-test

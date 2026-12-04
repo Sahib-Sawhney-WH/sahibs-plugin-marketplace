@@ -9,7 +9,7 @@ Strip AI bloat, dead abstractions, and prose slop (`skills/apex-lean-and-unslop/
 
 1. Run automated code slop scan:
    ```bash
-   python skills/apex-lean-and-unslop/scripts/lean_diff_check.py --git
+   python "${CLAUDE_PLUGIN_ROOT}/skills/apex-lean-and-unslop/scripts/lean_diff_check.py" --git
    ```
 2. Dispatch `deslopper` (or apply directly on small diffs) to:
    - Delete AI step-narration comments, commented-out corpses, debug prints, and unapproved `@ts-ignore` / `# noqa` suppressions.

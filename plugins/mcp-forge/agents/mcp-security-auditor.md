@@ -1,6 +1,7 @@
 ---
 name: mcp-security-auditor
 description: "MCP OAuth 2.1 Resource Server (RFC 9728/8707), anti-confused-deputy, DNS-rebinding, path containment, and SSRF security auditor"
+tools: Read, Glob, Grep, Bash
 model: inherit
 ---
 

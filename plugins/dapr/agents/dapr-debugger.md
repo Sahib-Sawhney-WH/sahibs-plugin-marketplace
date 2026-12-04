@@ -13,8 +13,8 @@ You systematically diagnose and resolve local, Kubernetes, and cloud Dapr runtim
 
 1. **Verify Environment & Manifests First**:
    ```bash
-   python skills/dapr-cli-and-local-dev/scripts/check_dapr_env.py
-   python skills/dapr-review-and-validate/scripts/validate_dapr.py . --mode auto
+   python "${CLAUDE_PLUGIN_ROOT}/skills/dapr-cli-and-local-dev/scripts/check_dapr_env.py"
+   python "${CLAUDE_PLUGIN_ROOT}/skills/dapr-review-and-validate/scripts/validate_dapr.py" . --mode auto
    ```
 2. **Inspect Live Sidecar Metadata & Health**:
    ```bash

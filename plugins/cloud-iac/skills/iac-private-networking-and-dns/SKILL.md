@@ -13,7 +13,7 @@ Prevent overlapping CIDRs, undersized AKS/EKS/ACA subnets, and broken Private En
 ## Automated CIDR & Private DNS Planner CLI
 
 ```bash
-python skills/iac-private-networking-and-dns/scripts/plan_private_network.py \
+python "${CLAUDE_SKILL_DIR}/scripts/plan_private_network.py" \
   --cloud azure --cidr 10.40.0.0/16 --services aca,postgres,keyvault,blob,servicebus
 ```
 

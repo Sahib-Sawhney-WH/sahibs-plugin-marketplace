@@ -32,12 +32,12 @@ Always annotate every tool so host clients auto-approve safe reads and prompt hu
 ## 3. Bounded Outputs & Actionable `isError: true` Recovery (`MCP-CTX-001`)
 
 - Always accept `limit: int = Field(default=25, ge=1, le=100)` and `cursor: str | None = None` on collection queries, and return `{"items": [...], "next_cursor": "...", "truncated": False}`.
-- When validation or upstream calls fail, return concise, actionable guidance so the LLM self-corrects on the next turn without leaking stack traces:
+- When validation or upstream calls fail in `FastMCP`, raise `ToolError` (or return `CallToolResult(content=[TextContent(...)], isError=True)`) with concise, actionable guidance so the host sets `CallToolResult.isError = true` and the LLM self-corrects on the next turn without leaking stack traces:
   ```python
-  return {
-      "isError": True,
-      "error_code": "INVALID_DATE_RANGE",
-      "message": "start_date must be ISO-8601 (YYYY-MM-DD) and <= end_date.",
-      "suggested_fix": "Pass start_date='2026-01-01' and retry.",
-  }
+  from mcp.server.fastmcp.exceptions import ToolError
+
+  raise ToolError(
+      "INVALID_DATE_RANGE: start_date must be ISO-8601 (YYYY-MM-DD) and <= end_date. "
+      "Pass start_date='2026-01-01' and retry."
+  )
   ```

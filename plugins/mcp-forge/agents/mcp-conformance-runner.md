@@ -1,6 +1,7 @@
 ---
 name: mcp-conformance-runner
 description: "Live MCP stdio conformance, JSON-RPC frame purity, and malformed-argument fuzz test specialist"
+tools: Read, Glob, Grep, Bash
 model: inherit
 ---
 

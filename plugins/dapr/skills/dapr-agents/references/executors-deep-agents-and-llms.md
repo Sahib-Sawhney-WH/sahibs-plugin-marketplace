@@ -13,7 +13,7 @@ Source-verified patterns from upstream `github.com/dapr/dapr-agents` (`dapr_agen
 1. **Host Isolation (`isolate_host_config=True` by default)**: Automatically sets `ENABLE_CLAUDEAI_MCP_SERVERS=false`, `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1`, `CLAUDE_CODE_DISABLE_CLAUDE_MDS=1`, and `strict_mcp_config` so a developer's local Claude Code login/MCPs never leak into agent runs.
 2. **Single-Tool Deferral Rule for `RequireApproval`**: The Claude CLI cleanly defers a tool call for `RequireApproval` only when it is the **sole tool call in that assistant message**. Always include `"Call at most one tool at a time."` and `"Do not ask the user to confirm in chat; call the tool directly"` in `instructions`.
 3. **Never Put Approval-Gated Tools in `allowed_tools`**: Tools passed in `DurableAgent(tools=[...])` are exposed via an in-process MCP server (`mcp__dapr__<tool>`) and allowed automatically while still running `before_tool_call` hooks. Listing an approval-gated tool in `ClaudeAgentExecutorConfig.allowed_tools` can bypass deferral.
-4. **Cross-Pod Session Mirroring**: Configuring `state=AgentStateConfig(store=StateStoreService(store_name="agentstatestore"))` automatically binds `DaprSessionStore`, mirroring Claude session transcripts into Dapr state so a resumed turn on **another pod** continues the exact Claude session!
+4. **Cross-Pod Session Mirroring**: Configuring `state=AgentStateConfig(store=StateStoreService(store_name="agent-workflow"))` automatically binds `DaprSessionStore`, mirroring Claude session transcripts into Dapr state so a resumed turn on **another pod** continues the exact Claude session!
 
 ### Complete `ClaudeAgentExecutor` + HITL Example
 
@@ -77,7 +77,7 @@ treasury_agent = DurableAgent(
     executor=executor,
     tools=[get_balance, wire_funds],
     hooks=Hooks(before_tool_call=[gate_wire_transfers]),
-    state=AgentStateConfig(store=StateStoreService(store_name="agentstatestore")),
+    state=AgentStateConfig(store=StateStoreService(store_name="agent-workflow")),
     execution=AgentExecutionConfig(max_iterations=8),
 )
 
@@ -89,7 +89,7 @@ if __name__ == "__main__":
 
 ## 2. Durable Deep Agents (Crash-and-Resume Long-Horizon Pattern)
 
-Long-horizon research/coding tasks (15–50+ turns) face two failure modes in ordinary agent frameworks: **process crashes lose progress** and **accumulating raw findings bloats the prompt context**. Solve both with Dapr's **Durable Deep Agent** pattern:
+Long-horizon research/coding tasks (15-50+ turns) face two failure modes in ordinary agent frameworks: **process crashes lose progress** and **accumulating raw findings bloats the prompt context**. Solve both with Dapr's **Durable Deep Agent** pattern:
 
 1. **Externalize Working Memory to a Notes State Store**: Give the lead agent `write_plan`, `save_note`, `list_notes`, and `read_note` `@tool`s backed by a Dapr state store (`research-notes`) and instruct it: *"Do not copy earlier findings into later messages; they live in the notes."*
 2. **Delegate Focused Questions to a Subagent**: Register a `researcher` `DurableAgent` (`researcher.register(runtime)`) on the same `wf.WorkflowRuntime()` and pass `researcher` inside `lead`'s `tools=[..., researcher]`. Each subagent call runs in a clean 1-question context window as a child workflow!

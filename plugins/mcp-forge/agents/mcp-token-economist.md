@@ -1,6 +1,7 @@
 ---
 name: mcp-token-economist
 description: "MCP tool schema token-budget optimizer and progressive-disclosure skill:// resource designer"
+tools: Read, Write, Edit, Glob, Grep, Bash
 model: inherit
 ---
 

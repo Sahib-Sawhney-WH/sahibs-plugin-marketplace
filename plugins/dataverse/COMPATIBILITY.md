@@ -1,4 +1,4 @@
-# Microsoft Dataverse Plugin Compatibility (`v2.0.1`)
+# Microsoft Dataverse Plugin Compatibility (`v2.1.0`)
 
 Targets **Microsoft Dataverse (`Web API v9.2`)**, **Dynamics 365 Customer Engagement**, and **Microsoft Power Platform** across Python, .NET, TypeScript/JavaScript, and `pac` CLI.
 

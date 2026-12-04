@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-Fine-Grained Authorization Policy Verifier (`check_authz_model.py` v1.0)
-Inspects OpenFGA (`.fga`), OPA Rego (`.rego`), and Cedar (`.cedar`) files for
+Fine-Grained Authorization Policy Verifier (`check_authz_model.py` v1.0.1)
+Inspects OpenFGA (`.fga`), OPA Rego (`.rego`), and Cedar (`.cedar`) files exclusively for
 type/relation graph completeness, Rego v1 readiness, and fail-closed defaults.
 """
 
@@ -33,11 +33,13 @@ def run_self_test() -> int:
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         cedar = root / "bad.cedar"
-        cedar.write_text("permit(principal, action, resource);\n", encoding="utf-8")
-        v = mod.AuthZeroTrustValidator()
-        assert not v.validate_paths([cedar])
-        assert any(f.code == "AUTH-POL-001" for f in v.findings)
-    print("PASS  check_authz_model.py self-test (OpenFGA, OPA Rego & Cedar model checks verified)")
+        cedar.write_text("permit(principal, action, resource) when { true };\n", encoding="utf-8")
+        unrelated_py = root / "app.py"
+        unrelated_py.write_text('import jwt\njwt.decode(t, "secret", options={"verify_signature": False})\n', encoding="utf-8")
+        v = mod.AuthZeroTrustValidator(policy_only=True)
+        assert not v.validate_paths([root])
+        assert {f.code for f in v.findings} == {"AUTH-POL-001"}
+    print("PASS  check_authz_model.py self-test (policy-only OpenFGA, OPA Rego & Cedar model checks verified)")
     return 0
 
 
@@ -55,7 +57,7 @@ def main() -> int:
         return 1
 
     mod = _load_validator()
-    v = mod.AuthZeroTrustValidator()
+    v = mod.AuthZeroTrustValidator(policy_only=True)
     passed = v.validate_paths([Path(p) for p in args.paths])
     if args.json:
         print(json.dumps({"passed": passed, "findings": [asdict(f) for f in v.findings]}, indent=2))

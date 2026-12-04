@@ -27,7 +27,7 @@ Create a polyglot or single-language multi-service Dapr 1.19+ system wired for `
 - `ai-agents`: `coordinator-agent` (`DurableAgent` + `OrchestrationMode.AGENT`) + specialist `DurableAgent`s + shared `agent-registry` (`keyPrefix: none`)
 - `iot`: `ingest-gateway` + `device-actor` (Virtual Actors + Reminders) + `alert-worker`
 
-Always validate the scaffolded repo with `python skills/dapr-review-and-validate/scripts/validate_dapr.py <project-name>` before finishing!
+Always validate the scaffolded repo with `python "${CLAUDE_PLUGIN_ROOT}/skills/dapr-review-and-validate/scripts/validate_dapr.py" <project-name>` before finishing!
 
 ## Examples
 

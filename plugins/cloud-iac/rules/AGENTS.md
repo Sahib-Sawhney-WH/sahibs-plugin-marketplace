@@ -8,7 +8,7 @@ Follow these invariants whenever planning, writing, refactoring, or reviewing `.
 - **No World-Open Admin/Data Ports (`IAC-SEC-003`)**: Never allow `0.0.0.0/0` or `*` inbound to `22`, `3389`, `5432`, `3306`, `6379`, or `1433`. Use Azure Bastion / AWS SSM Session Manager / GCP IAP TCP forwarding instead.
 
 ## 2. Secrets, Identity & OIDC CI/CD (`IAC-SEC-001`, `IAC-SEC-002`, `IAC-OIDC-001`)
-- **Zero Plaintext Secrets**: Mark every sensitive Bicep parameter `@secure()` (never assign a default literal secret) and every sensitive Terraform variable `sensitive = true` (prefer `ephemeral = true` on Terraform `1.10+` / OpenTofu `1.9+`). Disable shared-key / local auth (`disableLocalAuth: true`, `sharedAccessKeyEnabled: false`) where Entra ID / IAM auth is supported.
+- **Zero Plaintext Secrets**: Mark every sensitive Bicep parameter `@secure()` (never assign a default literal secret) and every sensitive Terraform variable `sensitive = true` (prefer `ephemeral = true` + write-only `password_wo` + `password_wo_version` on Terraform `1.11+` / OpenTofu `1.11.0+`). Disable shared-key / local auth (`disableLocalAuth: true`, `sharedAccessKeyEnabled: false`) where Entra ID / IAM auth is supported.
 - **Least-Privilege IAM**: Scope IAM statements to explicit actions and resource ARNs/IDs; never emit `"Action": "*"` + `"Resource": "*"`. On Azure Bicep `roleAssignments`, compute deterministic names via `guid(targetResource.id, principalId, roleDefinitionId)`.
 - **OIDC Subject Pinning**: Never trust `repo:<org>/*` in AWS/GCP/Azure OIDC federation policies; restrict `sub` to `repo:<org>/<repo>:environment:production` or `repo:<org>/<repo>:ref:refs/heads/main`.
 

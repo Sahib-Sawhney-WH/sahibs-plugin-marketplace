@@ -1,4 +1,4 @@
-# Dapr & Dapr Agents Master Plugin (`v3.4.0`)
+# Dapr & Dapr Agents Master Plugin (`v3.4.1`)
 
 [![Validate Plugins](https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace/actions/workflows/ci.yml/badge.svg)](https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace/actions/workflows/ci.yml)
 
@@ -13,7 +13,7 @@ Covers **Multi-Cloud Solution & Integration Planning** (`Azure ACA/AKS`, `AWS EK
 ### Claude Code (Marketplace)
 ```bash
 /plugin marketplace add Sahib-Sawhney-WH/sahibs-plugin-marketplace
-/plugin install dapr
+/plugin install dapr@sahibs-plugin-marketplace
 ```
 
 ### Universal Skills CLI (Claude Code, Cursor, Codex, Antigravity, Windsurf, Cline, Copilot, OpenCode)
@@ -27,7 +27,7 @@ npx skills add Sahib-Sawhney-WH/sahibs-plugin-marketplace/plugins/dapr
 
 ---
 
-## What's Inside (`v3.4.0`)
+## What's Inside (`v3.4.1`)
 
 ### 1. 11 Modular Skills (`skills/`)
 

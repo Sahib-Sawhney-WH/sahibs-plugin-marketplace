@@ -39,4 +39,4 @@ You design, author, and audit Dapr `middleware.http.*` components and `Configura
 3. **Fail-Closed OPA Rego (`DMW-002`)**:
    - Every `middleware.http.opa` policy MUST start with `package http` and `default allow = false`, and explicitly list `includedHeaders: "Authorization, ..."` when inspecting JWTs or tenant headers.
 4. **Always Validate**:
-   - Run `python skills/dapr-review-and-validate/scripts/validate_dapr.py <files>` to verify zero `DMW-*`, `DSEC-*`, or `DCRD-*` findings.
+   - Run `python "${CLAUDE_PLUGIN_ROOT}/skills/dapr-review-and-validate/scripts/validate_dapr.py" <files>` to verify zero `DMW-*`, `DSEC-*`, or `DCRD-*` findings.

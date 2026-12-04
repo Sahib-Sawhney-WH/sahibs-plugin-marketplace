@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Dataverse Solution XML, PCF Manifest & Deployment Settings Validator (v2.0.0)
+Dataverse Solution XML, PCF Manifest & Deployment Settings Validator (v2.1.0)
 =============================================================================
 
 Validates unpacked Power Platform ALM artifacts and PCF manifests:
@@ -28,7 +28,19 @@ from typing import Iterable, List
 
 SKIP_DIRS = {".git", "node_modules", "bin", "obj", "out", "dist", ".venv", "__pycache__"}
 SEMVER_OR_4PART_RE = re.compile(r"^\d+\.\d+\.\d+(?:\.\d+)?$")
-SECRET_NAME_RE = re.compile(r"(?:secret|password|apikey|api_key|clientsecret|connectionstring|pat|token)", re.IGNORECASE)
+SECRET_TOKENS = {"secret", "password", "passwd", "apikey", "clientsecret", "connectionstring", "pat", "token", "privatekey"}
+
+
+def _is_secret_schema_name(name: str) -> bool:
+    low = name.lower()
+    if any(sub in low for sub in ("secret", "password", "passwd", "apikey", "api_key", "connectionstring", "privatekey", "private_key")):
+        return True
+    words = [w.lower() for w in re.findall(r"[A-Z]?[a-z]+|[A-Z]+(?=[A-Z]|$)", name)]
+    if "pat" in words:
+        return True
+    if "token" in words and "max" not in words:
+        return True
+    return False
 
 
 @dataclass
@@ -39,6 +51,13 @@ class XmlFinding:
     message: str
     why: str
     fix: str
+
+
+def _strip_xml_namespaces(elem: ET.Element) -> ET.Element:
+    for el in elem.iter():
+        if "}" in el.tag:
+            el.tag = el.tag.split("}", 1)[1]
+    return elem
 
 
 class DataverseArtifactValidator:
@@ -79,7 +98,8 @@ class DataverseArtifactValidator:
 
     def _parse_xml(self, filepath: Path) -> ET.Element | None:
         try:
-            return ET.fromstring(filepath.read_text(encoding="utf-8"))
+            root = ET.fromstring(filepath.read_text(encoding="utf-8"))
+            return _strip_xml_namespaces(root)
         except Exception as exc:  # noqa: BLE001
             self.add(
                 "DSOL-001",
@@ -128,8 +148,7 @@ class DataverseArtifactValidator:
         var_type = (root.findtext("type") or "").strip()
         default_val = (root.findtext("defaultvalue") or "").strip()
 
-        # Type 100000005 = Secret in Dataverse Environment Variables, or name matches secret pattern
-        if default_val and not default_val.startswith(("${", "{{", "<")) and (var_type == "100000005" or SECRET_NAME_RE.search(schema_name)):
+        if default_val and not default_val.startswith(("${", "{{", "<")) and (var_type == "100000005" or _is_secret_schema_name(schema_name)):
             self.add(
                 "DSOL-003",
                 "CRITICAL",
@@ -152,7 +171,7 @@ class DataverseArtifactValidator:
                     continue
                 sname = str(env_var.get("SchemaName", ""))
                 val = str(env_var.get("Value", ""))
-                if val and not val.startswith(("#{", "${", "{{", "/subscriptions/")) and SECRET_NAME_RE.search(sname):
+                if val and not val.startswith(("#{", "${", "{{", "/subscriptions/")) and _is_secret_schema_name(sname):
                     self.add(
                         "DSOL-003",
                         "CRITICAL",
@@ -214,12 +233,11 @@ def _run_self_test() -> int:
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
 
-        # 1. Valid Solution.xml + Valid Virtual PCF ControlManifest.Input.xml
         good_dir = root / "good"
         good_dir.mkdir()
         (good_dir / "Solution.xml").write_text(
             """<?xml version="1.0" encoding="utf-8"?>
-<ImportExportXml version="9.2">
+<ImportExportXml version="9.2" xmlns="http://schemas.microsoft.com/crm/2021/solution">
   <SolutionManifest>
     <UniqueName>ContosoCore</UniqueName>
     <Version>1.2.0.0</Version>
@@ -230,6 +248,10 @@ def _run_self_test() -> int:
     </Publisher>
   </SolutionManifest>
 </ImportExportXml>""",
+            encoding="utf-8",
+        )
+        (good_dir / "environmentvariabledefinition.xml").write_text(
+            """<environmentvariabledefinition schemaname="contoso_ExportFilePath"><type>100000000</type><defaultvalue>/exports/daily</defaultvalue></environmentvariabledefinition>""",
             encoding="utf-8",
         )
         (good_dir / "ControlManifest.Input.xml").write_text(
@@ -250,7 +272,6 @@ def _run_self_test() -> int:
         assert v_good.validate_paths([good_dir]), f"Expected good_dir to pass: {v_good.findings}"
         assert v_good.findings == []
 
-        # 2. Broken Solution.xml (`new` prefix) + secret env var + broken virtual PCF
         bad_dir = root / "bad"
         bad_dir.mkdir()
         (bad_dir / "Solution.xml").write_text(

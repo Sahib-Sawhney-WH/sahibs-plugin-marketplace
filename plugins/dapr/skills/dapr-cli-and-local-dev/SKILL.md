@@ -11,7 +11,7 @@ Guides installation, prerequisite verification, `dapr init` (containerized and D
 
 1. **Run Environment Check (Cross-Platform)** - Execute [`scripts/check_dapr_env.py`](./scripts/check_dapr_env.py) to inspect Dapr CLI, local `~/.dapr` runtime initialization, Docker/Podman containers (`dapr_redis`, `dapr_placement`, `dapr_scheduler`, `dapr_zipkin`), language runtimes, and port availability:
    ```bash
-   python skills/dapr-cli-and-local-dev/scripts/check_dapr_env.py
+   python "${CLAUDE_SKILL_DIR}/scripts/check_dapr_env.py"
    ```
    *(Add `--json` for structured output or `--k8s` to also inspect `dapr status -k`.)*
 2. **Install or Initialize Dapr** - If missing or uninitialized, consult [`references/installation-and-slim-mode.md`](./references/installation-and-slim-mode.md) for OS-specific install commands (Windows `winget`/PowerShell, macOS Homebrew, Linux) and `dapr init` vs `dapr init --slim`.

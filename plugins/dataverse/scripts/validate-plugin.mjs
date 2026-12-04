@@ -203,8 +203,8 @@ if (existsSync(agentsDir)) {
   for (const f of readdirSync(agentsDir).filter((x) => x.endsWith('.md'))) {
     const fm = parseFrontmatter(readFileSync(join(agentsDir, f), 'utf8'));
     const expectedAgent = f.replace(/\.md$/, '');
-    if (!fm || fm.name !== expectedAgent || !fm.description) {
-      cmdAgentErrors.push(`agents/${f}: must have YAML frontmatter name="${expectedAgent}" and description`);
+    if (!fm || fm.name !== expectedAgent || !fm.description || !fm.tools) {
+      cmdAgentErrors.push(`agents/${f}: must have YAML frontmatter name="${expectedAgent}", description, and tools`);
     }
   }
 }
@@ -292,5 +292,18 @@ for (const sf of styleFiles) {
   }
 }
 check(`zero em dashes across ${styleFiles.length} plugin files`, emDashErrors);
+
+const portablePathErrors = [];
+const bareScriptRe = /\b(?:python3?|node)\s+(?:skills|scripts)\//;
+for (const mdFile of [
+  ...skillMdFiles,
+  ...(existsSync(commandsDir) ? walkMd(commandsDir) : []),
+  ...(existsSync(agentsDir) ? walkMd(agentsDir) : []),
+]) {
+  if (bareScriptRe.test(readFileSync(mdFile, 'utf8'))) {
+    portablePathErrors.push(`${mdFile}: contains non-portable relative script path (use \${CLAUDE_SKILL_DIR} or \${CLAUDE_PLUGIN_ROOT})`);
+  }
+}
+check('portable ${CLAUDE_SKILL_DIR} / ${CLAUDE_PLUGIN_ROOT} script paths across skills, commands & agents', portablePathErrors);
 
 process.exit(failures === 0 ? 0 : 1);

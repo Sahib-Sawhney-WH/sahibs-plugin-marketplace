@@ -1,6 +1,6 @@
 # GEMINI.md - GraphQL Bridge Extension
 
-You have access to **GraphQL Bridge** (`graphql-bridge` `v1.0.0`) for planning and building **GraphQL Protocol Translation BFFs**, **Semantic Anti-Corruption Layers (ACL)**, **Federation v2 subgraphs**, **Dapr-backed resolvers/workflows**, and **GraphQL `i18n` Localization**.
+You have access to **GraphQL Bridge** (`graphql-bridge` `v1.0.1`) for planning and building **GraphQL Protocol Translation BFFs**, **Semantic Anti-Corruption Layers (ACL)**, **Federation v2 subgraphs**, **Dapr-backed resolvers/workflows**, and **GraphQL `i18n` Localization**.
 
 ## Core Guardrails
 1. **Batch Downstream Calls (`GQL-NPLUS1-001`, `GQL-CACHE-001`)**: Route nested field lookups through request-scoped `DataLoader`s (`load` / `load_many`) - never make per-item HTTP/gRPC/Dapr calls in field resolvers, and never share a global `DataLoader` across requests.

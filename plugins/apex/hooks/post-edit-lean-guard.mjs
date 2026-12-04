@@ -8,10 +8,10 @@
  * - Flags truncation stubs (`SLOP-002`), silent swallowed exceptions (`SLOP-003`),
  *   and leftover debug traps (`SLOP-004`) on code edits.
  * - Flags missing task structure, file paths, proof commands, or vague placeholders
- *   (`PLAN-001..004`) on `docs/apex/plans/*.md` edits.
+ *   (`PLAN-001..004`) strictly on `docs/apex/plans/*.md` and `.apex/plans/*.md` edits.
  */
 
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { basename, extname, join } from 'node:path';
 
 function resolveActivationMode() {
@@ -53,7 +53,13 @@ const filePath = toolInput.file_path || toolInput.path || '';
 if (!filePath || !existsSync(filePath)) process.exit(0);
 
 const base = basename(filePath);
-if (base === 'lean_diff_check.py' || base === 'post-edit-lean-guard.mjs') {
+if (base === 'lean_diff_check.py' || base === 'post-edit-lean-guard.mjs' || base === 'test_apex_suite.py') {
+  process.exit(0);
+}
+
+try {
+  if (statSync(filePath).size > 2 * 1024 * 1024) process.exit(0);
+} catch {
   process.exit(0);
 }
 
@@ -68,16 +74,16 @@ const TRUNCATION_STUB_RE =
 const DEBUG_ARTIFACT_RE =
   /(?:\bdebugger\s*;|\bbreakpoint\s*\(\s*\)|\bconsole\.log\s*\(\s*["'`]DEBUG\b|\bprint\s*\(\s*[f"']*DEBUG\b)/;
 
-const EMPTY_JS_CATCH_RE = /\bcatch\s*(?:\([^)]*\))?\s*\{\s*(?:\/\/[^\n]*\s*)?\}/gm;
+const EMPTY_JS_CATCH_RE = /\bcatch\s*(?:\([^)]*\))?\s*\{(?:\s|\/\/[^\n]*|\/\*[\s\S]*?\*\/)*\}/gm;
 const INLINE_PY_EXCEPT_PASS_RE =
-  /^(\s*)except(?:\s+(?:Exception|BaseException)(?:\s+as\s+[A-Za-z_]\w*)?)?\s*:\s*pass\s*(?:#.*)?$/;
+  /^(\s*)except(?:\s+(?:Exception|BaseException|\([^)]*\b(?:Exception|BaseException)\b[^)]*\))(?:\s+as\s+[A-Za-z_]\w*)?)?\s*:\s*(?:pass|\.\.\.)\s*(?:#.*)?$/;
 const BLOCK_PY_EXCEPT_RE =
-  /^(\s*)except(?:\s+(?:Exception|BaseException)(?:\s+as\s+[A-Za-z_]\w*)?)?\s*:\s*(?:#.*)?$/;
+  /^(\s*)except(?:\s+(?:Exception|BaseException|\([^)]*\b(?:Exception|BaseException)\b[^)]*\))(?:\s+as\s+[A-Za-z_]\w*)?)?\s*:\s*(?:#.*)?$/;
 
 const TASK_HEADER_RE = /^#{2,4}\s+(?:Task|Step|Slice)\s+\d+/gim;
 const CHECKBOX_RE = /^\s*-\s*\[[ xX]\]\s+/m;
 const FILE_PATH_RE = /(?:\bFiles?\s*:|`[A-Za-z0-9_./\\-]+\.[a-zA-Z0-9]{1,6}`)/i;
-const VERIFY_CMD_RE = /(?:\b(?:Verify|Verification|Proof|Test\s+Command)\s*:|```(?:bash|sh|powershell|cmd))/i;
+const VERIFY_CMD_RE = /(?:\b(?:Verify|Verification|Proof|Test\s+Command)\s*:\s*\S+|```(?:bash|sh|powershell|cmd)\s*\r?\n\s*\S+)/i;
 const VAGUE_PHRASE_RE =
   /\b(?:TBD|TODO:\s*fill\s+in|update\s+as\s+needed|handle\s+edge\s+cases\s+appropriately|adjust\s+accordingly|etc\.\s+as\s+necessary)\b/i;
 
@@ -105,7 +111,7 @@ function scanPythonSwallowedExcept(lines, label, out) {
       if (indent <= exceptIndent) break;
       bodyLines.push(trimmed.replace(/\s+#.*$/, ''));
     }
-    if (bodyLines.length === 1 && bodyLines[0] === 'pass') {
+    if (bodyLines.length === 1 && (bodyLines[0] === 'pass' || bodyLines[0] === '...')) {
       out.push({
         code: 'SLOP-003',
         severity: 'CRITICAL',
@@ -148,7 +154,10 @@ function scanCodeText(text, label, extension) {
     EMPTY_JS_CATCH_RE.lastIndex = 0;
     let m;
     while ((m = EMPTY_JS_CATCH_RE.exec(text)) !== null) {
-      const lineno = text.slice(0, m.index).split('\n').length;
+      const prefix = text.slice(0, m.index);
+      const currentLine = prefix.slice(prefix.lastIndexOf('\n') + 1);
+      if (/^\s*\/\//.test(currentLine)) continue;
+      const lineno = prefix.split('\n').length;
       out.push({
         code: 'SLOP-003',
         severity: 'CRITICAL',
@@ -232,7 +241,10 @@ try {
 }
 
 let findings = [];
-if (normalized.includes('/plans/') && ext === '.md') {
+const isApexPlan =
+  ext === '.md' &&
+  (normalized.includes('/docs/apex/plans/') || normalized.includes('/.apex/plans/'));
+if (isApexPlan) {
   findings = scanPlanText(text, base);
 } else if (codeExts.has(ext)) {
   findings = scanCodeText(text, base, ext);
@@ -243,10 +255,19 @@ if (findings.length === 0) process.exit(0);
 const lines = findings.slice(0, 5).map(
   (f) => `- [${f.code}] (${f.severity}) ${f.location}: ${f.message} -> Fix: ${f.fix}`,
 );
-const out = {
-  hookSpecificOutput: {
-    hookEventName: 'PostToolUse',
-    additionalContext: `Apex edit check flagged ${findings.length} issue(s) in ${base}:\n${lines.join('\n')}`,
-  },
-};
-process.stdout.write(JSON.stringify(out));
+const msg = `Apex edit check flagged ${findings.length} issue(s) in ${base}:\n${lines.join('\n')}`;
+
+if (process.env.CURSOR_PLUGIN_ROOT && !process.env.CLAUDE_PLUGIN_ROOT) {
+  process.stdout.write(JSON.stringify({ additional_context: msg }));
+} else if (process.env.COPILOT_CLI) {
+  process.stdout.write(JSON.stringify({ additionalContext: msg }));
+} else {
+  process.stdout.write(
+    JSON.stringify({
+      hookSpecificOutput: {
+        hookEventName: 'PostToolUse',
+        additionalContext: msg,
+      },
+    }),
+  );
+}

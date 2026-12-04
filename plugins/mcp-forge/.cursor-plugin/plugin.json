@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "mcp-forge",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Production MCP server builder (Streamable HTTP 2025-06-18+ & stdio), OAuth 2.1 security, token-budget optimizer, Skills-over-MCP packaging, conformance probe CLI, and live guardrails.",
   "author": {
     "name": "Sahib Sawhney",

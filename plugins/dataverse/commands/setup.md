@@ -15,5 +15,5 @@ Configure authentication and environment settings for Microsoft Dataverse.
    - `certificate` / `client_secret` (Service Principal Application User - never commit secrets to Git!)
    - Optional `DATAVERSE_READ_ONLY=true` toggle when auditing production environments.
 3. **Verify Live Connectivity**:
-   - Run `python scripts/check-dataverse-env.py` to check local SDK & `pac` / `az` CLIs.
+   - Run `python "${CLAUDE_PLUGIN_ROOT}/scripts/check-dataverse-env.py"` to check local SDK & `pac` / `az` CLIs.
    - Invoke `dataverse_connect` + `dataverse_whoami` MCP tools to confirm `UserId`, `BusinessUnitId`, `OrganizationId`, and Service Protection rate-limit telemetry (`x-ms-dop-hint`). If `0x80072560` occurs, walk the user through registering the Application User in Power Platform Admin Center.

@@ -8,8 +8,9 @@ import { existsSync, readFileSync } from 'node:fs';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const pluginRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const pluginRoot = process.env.CLAUDE_PLUGIN_ROOT || resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const k8sValidator = join(pluginRoot, 'skills', 'k8s-platform-review-and-validate', 'scripts', 'validate_k8s_platform.py');
+const pyCandidates = process.platform === 'win32' ? ['python', 'python3'] : ['python3', 'python'];
 
 let rawStdin = '';
 try {
@@ -42,12 +43,13 @@ try {
 if (!content.includes('apiVersion:') || !content.includes('kind:')) process.exit(0);
 
 let report = null;
-for (const pyCmd of ['python3', 'python']) {
+for (const pyCmd of pyCandidates) {
   const res = spawnSync(pyCmd, [k8sValidator, filePath, '--json'], {
     encoding: 'utf8',
-    timeout: 8000,
+    timeout: 4500,
   });
-  if (!res.error && res.stdout) {
+  if (res.error) continue;
+  if (res.stdout) {
     try {
       report = JSON.parse(res.stdout);
       break;
@@ -63,11 +65,19 @@ if (findings.length === 0) process.exit(0);
 const summaryLines = findings.slice(0, 6).map(
   (f) => `- [${f.code}] (${f.severity}) ${f.location}: ${f.message} -> Fix: ${f.fix}`,
 );
-process.stdout.write(
-  JSON.stringify({
-    hookSpecificOutput: {
-      hookEventName: 'PostToolUse',
-      additionalContext: `K8s Platform Guardrail detected ${findings.length} issue(s) in ${basename(filePath)}:\n${summaryLines.join('\n')}`,
-    },
-  }),
-);
+const msg = `K8s Platform Guardrail detected ${findings.length} issue(s) in ${basename(filePath)}:\n${summaryLines.join('\n')}`;
+
+if (process.env.CURSOR_PLUGIN_ROOT && !process.env.CLAUDE_PLUGIN_ROOT) {
+  process.stdout.write(JSON.stringify({ additional_context: msg }));
+} else if (process.env.COPILOT_CLI) {
+  process.stdout.write(JSON.stringify({ additionalContext: msg }));
+} else {
+  process.stdout.write(
+    JSON.stringify({
+      hookSpecificOutput: {
+        hookEventName: 'PostToolUse',
+        additionalContext: msg,
+      },
+    }),
+  );
+}

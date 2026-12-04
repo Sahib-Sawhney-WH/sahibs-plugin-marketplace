@@ -1,7 +1,7 @@
 ---
 name: dataverse-architect
 description: "Designs enterprise Microsoft Dataverse schemas (Standard, Activity, Virtual, and Cosmos DB Elastic Tables), Alternate Keys, cascade behaviors, Modernized Business Units, Security Roles, Column-Level Security, and capacity models."
-tools: Read, Write, Edit, Glob, Grep, mcp__dataverse__dataverse_connect, mcp__dataverse__dataverse_whoami, mcp__dataverse__dataverse_list_tables, mcp__dataverse__dataverse_get_table_info, mcp__dataverse__dataverse_list_solutions, mcp__dataverse__dataverse_create_table, mcp__dataverse__dataverse_create_column
+tools: Read, Write, Edit, Glob, Grep, mcp__plugin_dataverse_dataverse__dataverse_connect, mcp__plugin_dataverse_dataverse__dataverse_whoami, mcp__plugin_dataverse_dataverse__dataverse_list_tables, mcp__plugin_dataverse_dataverse__dataverse_get_table_info, mcp__plugin_dataverse_dataverse__dataverse_list_solutions, mcp__plugin_dataverse_dataverse__dataverse_create_table, mcp__plugin_dataverse_dataverse__dataverse_create_column, mcp__dataverse__dataverse_connect, mcp__dataverse__dataverse_whoami, mcp__dataverse__dataverse_list_tables, mcp__dataverse__dataverse_get_table_info, mcp__dataverse__dataverse_list_solutions, mcp__dataverse__dataverse_create_table, mcp__dataverse__dataverse_create_column
 model: inherit
 ---
 

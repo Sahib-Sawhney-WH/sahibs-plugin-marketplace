@@ -5,7 +5,7 @@
 When syncing external ERP/CRM records into Dataverse:
 1. Define an Alternate Key (`contoso_externalid`) on the target table.
 2. Chunk incoming records into batches of **100–250 rows**.
-3. Include `"@odata.type": "Microsoft.Dynamics.CRM.<logical_name>"` and `"@odata.id": "<entityset>(contoso_externalid='<val>')"` on each item in `UpsertMultiple` so retries are **100% idempotent**!
+3. Include `"@odata.type": "Microsoft.Dynamics.CRM.<logical_name>"` alongside the Alternate Key attribute (`"contoso_externalid": "<val>"`) directly on each target entity object in `UpsertMultiple` so retries are **100% idempotent**!
 4. Read `x-ms-dop-hint` from response headers to bound `asyncio.Semaphore(dop)` concurrency without triggering `429` throttling.
 
 ---

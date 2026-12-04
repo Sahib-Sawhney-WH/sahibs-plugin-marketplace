@@ -1,6 +1,7 @@
 ---
 name: logging-hygiene-auditor
 description: "Polyglot structured logging specialist that eliminates print()/interpolated log templates, lost stack traces, log-and-rethrow storms, secret leaks, and hot-loop spam"
+tools: Read, Glob, Grep, Bash
 model: inherit
 ---
 

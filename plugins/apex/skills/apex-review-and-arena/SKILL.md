@@ -26,7 +26,7 @@ When stress-testing a critical diff or contested design:
 
 When a non-trivial design or implementation admits multiple valid shapes and picking one upfront risks local-optimum lock-in ([references/interrogate-and-arena-protocol.md](./references/interrogate-and-arena-protocol.md)):
 1. **Frame**: Write one identical task prompt + a hidden 3–6 criterion grading rubric.
-2. **Fan Out**: Spawn 2–3 parallel `slice-builder` candidates in isolated output dirs or opt-in git worktrees (`.worktrees/arena-1`, `.worktrees/arena-2`).
+2. **Fan Out**: Spawn 2-3 parallel `slice-builder` candidates in isolated output dirs or opt-in git worktrees (`.apex/worktrees/arena-1`, `.apex/worktrees/arena-2`).
 3. **Cross-Judge**: Have an independent `adversarial-judge` score each candidate criterion-by-criterion (never holistic vibes!).
 4. **Pick & Graft**: Select the cleanest extensible base (smallest API / clearest ownership wins ties), then **manually graft** the 1–2 best ideas/tests from the losing candidates so the result reads as one coherent mental model.
 5. **Verify**: Prove the grafted artifact via `verify_evidence.py` and clean up scratch worktrees.

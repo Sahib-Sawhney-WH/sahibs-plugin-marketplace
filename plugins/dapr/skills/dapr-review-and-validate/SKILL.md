@@ -19,17 +19,17 @@ Performs read-only static code/configuration reviews across Dapr projects AND pr
 1. **Run Automated YAML / Manifest & Code Validation** - Whenever YAML manifests (`components/`, `resources/`, `dapr.yaml`, Helm charts, Kubernetes `Deployment`s, or ACA Dapr YAML/JSON) or application code exist in scope, run [`scripts/validate_dapr.py`](./scripts/validate_dapr.py) and [`scripts/validate_dapr_code.py`](./scripts/validate_dapr_code.py):
    ```bash
    # Auto-detects K8s vs local dapr.yaml vs Helm templates vs ACA manifests (scoped per folder/namespace):
-   python skills/dapr-review-and-validate/scripts/validate_dapr.py <file-or-directory> --mode auto
+   python "${CLAUDE_SKILL_DIR}/scripts/validate_dapr.py" <file-or-directory> --mode auto
 
    # Force strict Kubernetes production checks (or pipe rendered Helm templates via '-' stdin!):
-   python skills/dapr-review-and-validate/scripts/validate_dapr.py ./k8s --mode k8s
-   helm template ./chart | python skills/dapr-review-and-validate/scripts/validate_dapr.py - --mode k8s
+   python "${CLAUDE_SKILL_DIR}/scripts/validate_dapr.py" ./k8s --mode k8s
+   helm template ./chart | python "${CLAUDE_SKILL_DIR}/scripts/validate_dapr.py" - --mode k8s
 
    # Validate local dapr run setup (allows localhost/Compose empty passwords & envRef):
-   python skills/dapr-review-and-validate/scripts/validate_dapr.py . --mode local
+   python "${CLAUDE_SKILL_DIR}/scripts/validate_dapr.py" . --mode local
 
    # Run version-aware AST & polyglot application-code determinism / SDK / dependency validator:
-   python skills/dapr-review-and-validate/scripts/validate_dapr_code.py .
+   python "${CLAUDE_SKILL_DIR}/scripts/validate_dapr_code.py" .
    ```
 2. **Load Targeted Code-Review Rule Checklists** - Based on what exists in the repository, read only the relevant checklist(s):
    - Workflows (`DWF-DET-*`, `DWF-ACT-*`, `DWF-MGT-*`) & Pub/Sub (`DPS-PUB-*`, `DPS-SUB-*`, `DPS-CFG-*`) -> [`references/workflow-and-pubsub-rules.md`](./references/workflow-and-pubsub-rules.md)
@@ -42,7 +42,7 @@ Performs read-only static code/configuration reviews across Dapr projects AND pr
 
 When the user asks to generate a validated Dapr Component, Subscription, Resiliency policy, Configuration, `MCPServer`, `HTTPEndpoint`, or Azure Container Apps Dapr component:
 ```bash
-python skills/dapr-review-and-validate/scripts/generate_resource.py \
+python "${CLAUDE_SKILL_DIR}/scripts/generate_resource.py" \
   --kind statestore-postgres --name statestore --target k8s --namespace production --app-id orders-api --output ./k8s/statestore.yaml
 ```
 *(Run `--list` to see all built-in templates across `--target k8s | local | aca`.)*

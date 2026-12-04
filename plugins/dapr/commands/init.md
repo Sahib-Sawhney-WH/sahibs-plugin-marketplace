@@ -13,13 +13,13 @@ Scaffold a production-ready, 100% open-source CNCF Dapr 1.19+ service using the 
    - **Workload Type**: `microservice` (State + Pub/Sub + Service Invocation), `workflow` (Durable Workflow), `actor` (Virtual Actor), or `agent` (`dapr-agents` `DurableAgent` + `AgentRunner`).
    - **Deployment Target**: Local (`dapr.yaml`), Kubernetes, Azure Container Apps, AWS EKS/ECS, or GCP GKE/Cloud Run.
 2. **Verify Local Prerequisites**:
-   - Run `python skills/dapr-cli-and-local-dev/scripts/check_dapr_env.py` to check Dapr CLI and runtime initialization.
+   - Run `python "${CLAUDE_PLUGIN_ROOT}/skills/dapr-cli-and-local-dev/scripts/check_dapr_env.py"` to check Dapr CLI and runtime initialization.
 3. **Scaffold Project**:
    - Follow language rules in `skills/dapr-building-blocks/SKILL.md` (e.g., Python async routes MUST import `from dapr.aio.clients import DaprClient`, never hallucinated `dapr.clients.aio` or retired `dapr-ext-*` packages on Dapr `1.19+`).
    - Generate collision-free `dapr.yaml` (`appID`, `appPort`, `daprHTTPPort`, `daprGRPCPort`, `metricsPort`, `common.logLevel: info`) and `./resources/` manifests with **root-level** `scopes:` and `auth:`.
    - Include `/healthz` readiness/liveness endpoints and multi-stage `Dockerfile` running as a non-root user.
 4. **Verify**:
-   - Run language build/compile check and `python skills/dapr-review-and-validate/scripts/validate_dapr.py . --mode local`.
+   - Run language build/compile check and `python "${CLAUDE_PLUGIN_ROOT}/skills/dapr-review-and-validate/scripts/validate_dapr.py" . --mode local`.
 
 ## Examples
 

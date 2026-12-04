@@ -15,12 +15,12 @@ Designs complete, zero-lock-in Dapr 1.19+ and `dapr-agents` 1.x solution archite
    - **Constraints**: Scale-to-zero desires, multi-cloud portability (`--portable`), compliance/zero-trust mTLS, and existing databases/brokers.
 2. **Generate Tailored Blueprint via CLI Planner**:
    ```bash
-   python skills/dapr-solution-planner/scripts/plan_dapr_solution.py \
+   python "${CLAUDE_SKILL_DIR}/scripts/plan_dapr_solution.py" \
      --cloud aws-eks \
      --workloads api,pubsub,workflow,agents,blobs \
      --portable
    ```
-   Pass `--emit-dir ./resources` to scaffold starter Dapr YAMLs for the recommended components, then validate with `python skills/dapr-review-and-validate/scripts/validate_dapr.py ./resources`.
+   Pass `--emit-dir ./resources` to scaffold starter Dapr YAMLs for the recommended components, then validate with `python "${CLAUDE_SKILL_DIR}/../dapr-review-and-validate/scripts/validate_dapr.py" ./resources`.
 3. **Load Reference Matrices as Needed**:
    - Cloud-by-cloud managed resource -> Dapr `Component` mapping, State Store capability matrix (Actors / Outbox / Query / ETag), Compute trade-offs, and Keyless IAM roles -> [`references/cloud-resource-matrix.md`](./references/cloud-resource-matrix.md)
    - End-to-end solution blueprints, SaaS `HTTPEndpoint` + inbound webhook patterns, Kafka/Debezium CDC, CNCF Drasi change-driven agents, and API Gateway integration -> [`references/enterprise-integrations-and-topologies.md`](./references/enterprise-integrations-and-topologies.md)

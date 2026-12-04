@@ -155,7 +155,7 @@ builder.Services.AddDaprChatClient("llm-provider");
 #pragma warning restore DAPR_CONVERSATION
 ```
 
-*(Also available in `dotnet-sdk` `1.19+` / `net8.0`-`net10.0`: source-generated `[StateStore]` in `Dapr.StateManagement`, `Dapr.SecretsManagement`, `Dapr.BinaryStore` for large payload offloading, `Dapr.Search`, `Dapr.Vector`, `Dapr.AI.A2a`, AOT-ready `Dapr.Actors.Next`, and `Dapr.Testcontainers`.)*
+*(Also available in `dotnet-sdk` `1.19+` / `net8.0`-`net10.0`: source-generated `[StateStore]` in `Dapr.StateManagement`, `Dapr.SecretsManagement`, `Dapr.BinaryStore` for large payload offloading, `Dapr.Search`, `Dapr.Vector`, `Dapr.AI.A2A`, AOT-ready `Dapr.Actors.Next`, and `Dapr.Testcontainers`.)*
 
 ---
 

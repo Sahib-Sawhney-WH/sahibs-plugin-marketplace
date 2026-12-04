@@ -1,6 +1,7 @@
 ---
 name: mcp-skills-packager
 description: "Specialist in bundling Agent Skills (SKILL.md), MCP prompts, .mcp.json, and MCP Registry server.json distributions"
+tools: Read, Write, Edit, Glob, Grep, Bash
 model: inherit
 ---
 

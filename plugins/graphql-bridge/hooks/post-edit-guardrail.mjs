@@ -4,11 +4,11 @@
  */
 
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const pluginRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const pluginRoot = process.env.CLAUDE_PLUGIN_ROOT || resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const gqlValidator = join(pluginRoot, 'skills', 'graphql-review-and-validate', 'scripts', 'validate_graphql_bff.py');
 
 let rawStdin = '';
@@ -30,8 +30,14 @@ const toolInput = event?.tool_input || {};
 const filePath = toolInput.file_path || toolInput.path || '';
 if (!filePath || !existsSync(filePath)) process.exit(0);
 
+try {
+  if (statSync(filePath).size > 2 * 1024 * 1024) process.exit(0);
+} catch {
+  process.exit(0);
+}
+
 const ext = extname(filePath).toLowerCase();
-if (!['.graphql', '.gql', '.py', '.ts', '.tsx', '.js', '.cs'].includes(ext)) process.exit(0);
+if (!['.graphql', '.gql', '.py', '.ts', '.tsx', '.js', '.cs', '.go'].includes(ext)) process.exit(0);
 
 if (!['.graphql', '.gql'].includes(ext)) {
   let content = '';
@@ -46,15 +52,18 @@ if (!['.graphql', '.gql'].includes(ext)) {
     content.includes('ApolloServer') ||
     content.includes('AddGraphQLServer') ||
     content.includes('HotChocolate') ||
-    content.includes('GraphQLRouter');
+    content.includes('GraphQLRouter') ||
+    content.includes('gqlgen') ||
+    content.includes('dataloadgen');
   if (!looksLikeGql) process.exit(0);
 }
 
+const pyCommands = process.platform === 'win32' ? ['python', 'python3'] : ['python3', 'python'];
 let report = null;
-for (const pyCmd of ['python3', 'python']) {
+for (const pyCmd of pyCommands) {
   const res = spawnSync(pyCmd, [gqlValidator, filePath, '--json'], {
     encoding: 'utf8',
-    timeout: 8000,
+    timeout: 4500,
   });
   if (!res.error && res.stdout) {
     try {

@@ -4,4 +4,4 @@ description: "Plan a GraphQL Protocol Translation BFF, Semantic Anti-Corruption 
 
 # `/graphql-bridge:plan` - Plan GraphQL Translation & ACL Architecture
 
-Run `python skills/graphql-translation-planner/scripts/plan_graphql_translation.py --sources <domain:proto,...> --runtime <stack> --dapr --i18n --emit-dir ./graphql-plan` to generate a full topology recommendation, canonical-to-downstream ACL mapping matrix, and validated starter `.graphql` SDL.
+Run `python "${CLAUDE_PLUGIN_ROOT}/skills/graphql-translation-planner/scripts/plan_graphql_translation.py" --sources <domain:proto,...> --runtime <stack> --dapr --i18n --emit-dir ./graphql-plan` to generate a full topology recommendation, canonical-to-downstream ACL mapping matrix, and validated starter `.graphql` SDL.

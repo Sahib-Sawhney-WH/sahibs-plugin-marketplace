@@ -1,7 +1,7 @@
 {
   "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
   "name": "sahibs-plugin-marketplace",
-  "version": "2.9.0",
+  "version": "2.10.0",
   "description": "Nine production engineering plugins for Claude Code, Antigravity, Cursor, Gemini CLI, Codex, and Copilot: Apex, CNCF Dapr & Dapr Agents, Microsoft Dataverse, OpenTelemetry & Structured Logging, MCP Forge, Cloud IaC, Kubernetes Platform, Zero-Trust Auth, and GraphQL Bridge (Protocol/ACL Translation & i18n)",
   "owner": {
     "name": "Sahib Sawhney",
@@ -11,7 +11,7 @@
     {
       "name": "apex",
       "description": "Scales spec and verification rigor to task size, with multi-model routing, anti-slop code checks, PR shipping/babysitting, and an opt-in autopilot that logs every decision. Includes 10 skills, 21 /apex:* commands, 6 subagents, and Node hooks.",
-      "version": "1.2.0",
+      "version": "1.2.1",
       "author": {
         "name": "Sahib Sawhney",
         "email": "sahibsawhneyprofessional@gmail.com"
@@ -22,7 +22,7 @@
     {
       "name": "dapr",
       "description": "100% open-source CNCF Dapr (v1.19+) and Dapr Agents (v1.x) master plugin across Python, .NET, TypeScript, Go, and Java. Includes 11 skills, 20 slash commands, 11 subagents, multi-cloud solution planner, 1.19 upgrade readiness scanner, live PostToolUse YAML & AST code guardrails, ClaudeAgentExecutor, multi-app workflows, BinaryStore/Vector/RAG, Testcontainers, MCP, SVG/PNG diagrams, and multi-cloud deployments (Kubernetes, Azure Container Apps/AKS, AWS EKS/ECS, GCP GKE/Cloud Run).",
-      "version": "3.4.0",
+      "version": "3.4.1",
       "author": {
         "name": "Sahib Sawhney",
         "email": "sahibsawhneyprofessional@gmail.com"
@@ -32,8 +32,8 @@
     },
     {
       "name": "dataverse",
-      "description": "Microsoft Dataverse (Web API v9.2), Dynamics 365 & Power Platform master plugin across Python (PowerPlatform-Dataverse-Client v1.x), .NET (ServiceClient & IPlugin), TypeScript (Xrm.WebApi & PCF Virtual React controls), and pac CLI ALM. Includes a 22-tool resilient MCP server, 11 skills, 12 slash commands, 6 subagents, and live PostToolUse OData/IPlugin/PCF/Solution XML guardrails.",
-      "version": "2.0.1",
+      "description": "Microsoft Dataverse (Web API v9.2), Dynamics 365 & Power Platform master plugin across Python (PowerPlatform-Dataverse-Client v1.0 GA), .NET (ServiceClient & IPlugin), TypeScript (Xrm.WebApi & PCF Virtual React controls), and pac CLI ALM. Includes a hardened 22-tool resilient MCP server, 11 skills, 12 slash commands, 6 subagents, and live PostToolUse OData/IPlugin/PCF/Solution XML guardrails.",
+      "version": "2.1.0",
       "author": {
         "name": "Sahib Sawhney",
         "email": "sahibsawhneyprofessional@gmail.com"
@@ -44,7 +44,7 @@
     {
       "name": "otel",
       "description": "OpenTelemetry (SemConv v1.29+ & GenAI), polyglot structured logging hygiene, trace-log correlation, PII/secret redaction, OTel Collector pipelines, and burn-rate SLO alerts across Python, .NET, TypeScript, Go, and Java. Includes 9 skills, 12 slash commands, 6 subagents, SLO generator CLI, and live PostToolUse code & Collector guardrails.",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "author": {
         "name": "Sahib Sawhney",
         "email": "sahibsawhneyprofessional@gmail.com"
@@ -54,8 +54,8 @@
     },
     {
       "name": "mcp-forge",
-      "description": "Build, harden, package, and fuzz-test production MCP servers (Streamable HTTP 2025-06-18+ & stdio) across Python, TypeScript, C#, and Go. Includes 8 skills, 10 slash commands, 5 subagents, live stdio conformance & token-budget probe CLI, and PostToolUse security guardrails.",
-      "version": "1.0.0",
+      "description": "Build, harden, package, and fuzz-test production MCP servers (Streamable HTTP 2025-11-25 & stdio) across Python, TypeScript, C#, and Go. Includes 8 skills, 10 slash commands, 5 subagents, live stdio conformance & token-budget probe CLI, and PostToolUse security guardrails.",
+      "version": "1.0.1",
       "author": {
         "name": "Sahib Sawhney",
         "email": "sahibsawhneyprofessional@gmail.com"
@@ -66,7 +66,7 @@
     {
       "name": "cloud-iac",
       "description": "Zero-trust Azure Bicep (AVM), OpenTofu, and Terraform plugin across Azure, AWS, and GCP. Includes 8 skills, 10 slash commands, 5 subagents, VNet/VPC CIDR & Private DNS planner CLI, and live PostToolUse IaC security & networking guardrails.",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "author": {
         "name": "Sahib Sawhney",
         "email": "sahibsawhneyprofessional@gmail.com"
@@ -77,7 +77,7 @@
     {
       "name": "k8s-platform",
       "description": "Modern Kubernetes platform engineering plugin for Gateway API v1, Argo CD ApplicationSets, KEDA, Karpenter v1, External Secrets Operator, Cert-Manager, Pod Security Standards, and Kyverno/CEL. Includes 8 skills, 10 slash commands, 5 subagents, Ingress-to-Gateway converter CLI, and live PostToolUse CRD guardrails.",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "author": {
         "name": "Sahib Sawhney",
         "email": "sahibsawhneyprofessional@gmail.com"
@@ -88,7 +88,7 @@
     {
       "name": "auth-zerotrust",
       "description": "Zero-Trust Identity & Authorization plugin for OAuth 2.1 + PKCE, OIDC, Microsoft Entra ID v2.0 & OBO, Workload Identity, Passkeys, and Fine-Grained AuthZ (OpenFGA, SpiceDB, OPA Rego v1, Cedar). Includes 8 skills, 10 slash commands, 5 subagents, policy model verifier CLI, and live PostToolUse auth guardrails.",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "author": {
         "name": "Sahib Sawhney",
         "email": "sahibsawhneyprofessional@gmail.com"
@@ -99,7 +99,7 @@
     {
       "name": "graphql-bridge",
       "description": "Plan and build GraphQL Protocol Translation BFFs, Semantic Anti-Corruption Layers (ACL), Federation v2 subgraphs, Dapr-backed resolvers/workflows, and i18n Localization across Python, .NET, TypeScript, and Go. Includes 9 skills, 10 slash commands, 5 subagents, translation planner CLI, and live PostToolUse N+1 & SDL guardrails.",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "author": {
         "name": "Sahib Sawhney",
         "email": "sahibsawhneyprofessional@gmail.com"

@@ -53,6 +53,49 @@ class TestCloudIacValidator:
         assert v.validate_paths([temp_dir])
         assert v.findings == []
 
+        # Single-file validation (as invoked by PostToolUse hook) must also see sibling dns.bicep!
+        v_single = val_mod.CloudIacValidator()
+        assert v_single.validate_paths([temp_dir / "pe.bicep"])
+        assert v_single.findings == []
+
+    def test_egress_0000_with_private_db_ingress_and_deny_scp_have_zero_false_positives(self, temp_dir):
+        tf = temp_dir / "rds.tf"
+        tf.write_text(
+            """
+terraform { required_version = ">= 1.11.0" }
+resource "aws_security_group" "rds" {
+  ingress {
+    from_port = 5432
+    to_port = 5432
+    cidr_blocks = ["10.20.0.0/16"]
+  }
+  egress {
+    from_port = 0
+    to_port = 0
+    protocol = "-1"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+}
+data "aws_iam_policy_document" "scp" {
+  statement {
+    effect = "Deny"
+    actions = ["*"]
+    resources = ["*"]
+  }
+}
+""",
+            encoding="utf-8",
+        )
+        bp = temp_dir / "prod.bicepparam"
+        bp.write_text("using './main.bicep'\nparam sqlPassword = 'PlaintextProdPassword!'\n", encoding="utf-8")
+
+        v_ok = val_mod.CloudIacValidator()
+        assert v_ok.validate_paths([tf]) and v_ok.findings == []
+
+        v_bp = val_mod.CloudIacValidator()
+        assert not v_bp.validate_paths([bp])
+        assert "IAC-SEC-001" in {f.code for f in v_bp.findings}
+
     def test_catches_bicep_and_terraform_security_and_network_bugs(self, temp_dir):
         bicep = temp_dir / "broken.bicep"
         bicep.write_text(

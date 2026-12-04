@@ -9,8 +9,8 @@ Validate local setup and run single-service (`dapr run`) or multi-app (`dapr run
 ## Workflow
 
 1. **Pre-Flight Check**:
-   - Execute `python skills/dapr-cli-and-local-dev/scripts/check_dapr_env.py` to verify Dapr CLI, `~/.dapr` initialization (`dapr_redis`, `dapr_placement`, `dapr_scheduler`, `dapr_zipkin` or `--slim`), and port availability.
-   - Run `python skills/dapr-review-and-validate/scripts/validate_dapr.py . --mode local` on `dapr.yaml` and `./resources` / `./components`.
+   - Execute `python "${CLAUDE_PLUGIN_ROOT}/skills/dapr-cli-and-local-dev/scripts/check_dapr_env.py"` to verify Dapr CLI, `~/.dapr` initialization (`dapr_redis`, `dapr_placement`, `dapr_scheduler`, `dapr_zipkin` or `--slim`), and port availability.
+   - Run `python "${CLAUDE_PLUGIN_ROOT}/skills/dapr-review-and-validate/scripts/validate_dapr.py" . --mode local` on `dapr.yaml` and `./resources` / `./components`.
 2. **Launch Mode Selection**:
    - **Multi-App Run** (`dapr.yaml` present):
      ```bash

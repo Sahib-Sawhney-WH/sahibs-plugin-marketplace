@@ -1,4 +1,4 @@
-# Contributing to Auth Zero-Trust (`v1.0.0`)
+# Contributing to Auth Zero-Trust (`v1.0.1`)
 
 ## Required Pre-PR Checks
 

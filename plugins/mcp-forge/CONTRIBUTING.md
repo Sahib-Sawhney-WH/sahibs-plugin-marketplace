@@ -1,4 +1,4 @@
-# Contributing to MCP Forge (`v1.0.0`)
+# Contributing to MCP Forge (`v1.0.1`)
 
 ## Required Pre-PR Checks
 

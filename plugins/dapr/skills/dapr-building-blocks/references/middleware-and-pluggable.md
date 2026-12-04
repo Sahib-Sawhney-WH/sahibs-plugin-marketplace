@@ -139,9 +139,13 @@ if __name__ == "__main__":
     serve()
 ```
 
-### Kubernetes Pod Injection for Pluggable Components
+### Kubernetes Pod Configuration for Pluggable Components
 
-Use `dapr.io/inject-pluggable-components: "true"` (Dapr operator automatically mounts `/tmp/dapr-components-sockets` `emptyDir` between `daprd` and pluggable containers annotated with `dapr.io/component-container: "true"`):
+Dapr supports two Kubernetes wiring modes for Unix-socket pluggable components:
+1. **Manual Container in Pod Spec (`dapr.io/pluggable-components`)**: Declare the pluggable container inside `spec.template.spec.containers` and list its container name on `dapr.io/pluggable-components: "custom-ledger"` (`dapr-sidecar-injector` automatically mounts the shared `/tmp/dapr-components-sockets` `emptyDir` volume into both `daprd` and `custom-ledger`).
+2. **Automatic Operator Injection (`dapr.io/inject-pluggable-components: "true"`)**: Annotate the `kind: Component` manifest with `dapr.io/component-container: '{"image":"ghcr.io/org/custom-ledger-component:1.0.0"}'` and set `dapr.io/inject-pluggable-components: "true"` on the Pod.
+
+Example using explicit container declaration (`dapr.io/pluggable-components`):
 
 ```yaml
 apiVersion: apps/v1
@@ -156,7 +160,7 @@ spec:
         dapr.io/enabled: "true"
         dapr.io/app-id: "ledger-service"
         dapr.io/app-port: "8080"
-        dapr.io/inject-pluggable-components: "true"
+        dapr.io/pluggable-components: "custom-ledger"
         dapr.io/sidecar-cpu-request: "100m"
         dapr.io/sidecar-memory-request: "128Mi"
         dapr.io/sidecar-cpu-limit: "500m"

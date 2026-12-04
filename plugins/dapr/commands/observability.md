@@ -19,7 +19,7 @@ Scaffold production observability for Dapr 1.19+ and `dapr-agents` 1.x using `sk
    - Generate `PrometheusRule` alerts (sidecar 5xx rate, DLQ/PubSub ingress failures, workflow failure rate, Scheduler readiness/etcd quota).
    - Enable `--set dapr_scheduler.etcdMetrics=extensive` when importing the official Dapr 1.19 Workflow & Scheduler Grafana dashboards.
 4. **Verify**:
-   - Validate all generated manifests with `python skills/dapr-review-and-validate/scripts/validate_dapr.py <path> --mode k8s`.
+   - Validate all generated manifests with `python "${CLAUDE_PLUGIN_ROOT}/skills/dapr-review-and-validate/scripts/validate_dapr.py" <path> --mode k8s`.
 
 ## Examples
 

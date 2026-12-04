@@ -73,7 +73,7 @@ func main() {
 		}
 		jobData, _ := anypb.New(wrapperspb.String(string(in.Data)))
 		job := daprClient.NewJob("audit-latest-order", daprClient.WithJobDueTime("1m"), daprClient.WithJobData(jobData))
-		_ = daprClient.ScheduleJobAlpha1(ctx, job)
+		_ = daprClient.ScheduleJob(ctx, job) // GA `/v1.0/jobs` in Dapr 1.18+ (`ScheduleJobAlpha1` on older SDKs)
 
 		out, _ := json.Marshal(map[string]string{"status": "saved"})
 		return &common.Content{Data: out, ContentType: "application/json"}, nil

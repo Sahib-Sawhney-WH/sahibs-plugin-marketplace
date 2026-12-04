@@ -1,4 +1,4 @@
-# GraphQL Bridge - Protocol Translation, Semantic ACL, Dapr BFF & i18n Plugin (`v1.0.0`)
+# GraphQL Bridge - Protocol Translation, Semantic ACL, Dapr BFF & i18n Plugin (`v1.0.1`)
 
 [![Validate Plugins](https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace/actions/workflows/ci.yml/badge.svg)](https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace/actions/workflows/ci.yml)
 
@@ -15,7 +15,7 @@ Covers all three pillars of GraphQL translation in microservices:
 
 ```bash
 /plugin marketplace add Sahib-Sawhney-WH/sahibs-plugin-marketplace
-/plugin install graphql-bridge
+/plugin install graphql-bridge@sahibs-plugin-marketplace
 
 # Or via Universal Skills CLI
 npx skills add Sahib-Sawhney-WH/sahibs-plugin-marketplace/plugins/graphql-bridge
@@ -23,7 +23,7 @@ npx skills add Sahib-Sawhney-WH/sahibs-plugin-marketplace/plugins/graphql-bridge
 
 ---
 
-## What's Inside (`v1.0.0`)
+## What's Inside (`v1.0.1`)
 
 - **9 Modular Skills**: `graphql-translation-planner`, `graphql-protocol-and-dapr-bff`, `graphql-semantic-acl-and-mutations`, `graphql-dataloader-and-performance`, `graphql-federation-and-evolution`, `graphql-i18n-localization`, `graphql-security-and-governance`, `graphql-review-and-validate`, and `graphql-bridge-shared`.
 - **10 Slash Commands**: `/graphql-bridge:plan`, `/graphql-bridge:schema`, `/graphql-bridge:acl`, `/graphql-bridge:dapr`, `/graphql-bridge:dataloader`, `/graphql-bridge:federation`, `/graphql-bridge:i18n`, `/graphql-bridge:security`, `/graphql-bridge:audit`, `/graphql-bridge:strangler`.

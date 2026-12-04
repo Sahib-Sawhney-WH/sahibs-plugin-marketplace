@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "cloud-iac",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Zero-trust Azure Bicep, OpenTofu, and Terraform skills, Private DNS & CIDR planner CLI, OIDC federation patterns, and live PostToolUse security guardrails.",
   "author": {
     "name": "Sahib Sawhney",

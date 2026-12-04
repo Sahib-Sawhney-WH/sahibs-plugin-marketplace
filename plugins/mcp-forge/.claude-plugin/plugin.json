@@ -1,7 +1,7 @@
 {
   "name": "mcp-forge",
   "displayName": "MCP Forge - Production MCP Server, Security & Conformance Plugin",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Build, harden, package, and fuzz-test production MCP servers (Streamable HTTP 2025-06-18+ & stdio) across Python, TypeScript, C#, and Go. Includes 8 skills, 10 slash commands, 5 subagents, live stdio conformance & token-budget probe CLI, and PostToolUse security guardrails.",
   "author": {
     "name": "Sahib Sawhney",

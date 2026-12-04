@@ -18,11 +18,11 @@ Draws publication-grade Dapr and Dapr Agents architecture diagrams in the offici
 
 ## `docs.dapr.io` SVG Engine Workflow
 
-`<skill dir>` is the directory containing this `SKILL.md`. Relative paths below (`scripts/setup.mjs`, [`REFERENCE.md`](REFERENCE.md), [`API.md`](API.md)) resolve from `<skill dir>`. Run commands from the user's project root.
+`<skill dir>` (`${CLAUDE_SKILL_DIR}`) is the directory containing this `SKILL.md`. Relative paths below (`scripts/setup.mjs`, [`REFERENCE.md`](REFERENCE.md), [`API.md`](API.md)) resolve from `${CLAUDE_SKILL_DIR}`. Run commands from the user's project root.
 
 ### 1. Set Up `<diagramsDir>` (Default `diagrams`)
 1. Check `node --version` (requires Node.js `22+`).
-2. Run `node "<skill dir>/scripts/setup.mjs" <diagramsDir>` and act on exit code:
+2. Run `node "${CLAUDE_SKILL_DIR}/scripts/setup.mjs" <diagramsDir>` and act on exit code:
    - `0`: Ready (or restored missing scaffold files).
    - `2`: Newer engine available -> ask user once whether to refresh (`--refresh`).
    - `3`: Folder belongs to something else -> ask for another folder name.

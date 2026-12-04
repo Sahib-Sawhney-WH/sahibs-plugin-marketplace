@@ -1,6 +1,7 @@
 ---
 name: k8s-security-auditor
 description: "Restricted Pod Security Standards, External Secrets, Cert-Manager, NetworkPolicy, and drain-safe PDB auditor"
+tools: Read, Glob, Grep, Bash
 model: inherit
 ---
 

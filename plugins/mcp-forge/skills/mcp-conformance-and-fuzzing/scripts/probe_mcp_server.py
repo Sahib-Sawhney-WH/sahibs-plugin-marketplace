@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """
-MCP Forge Live `stdio` Conformance, Token-Budget & Fuzz Probe (v1.0)
-Spawns a local `stdio` MCP server command, performs JSON-RPC 2.0 `initialize`,
-inspects `tools/list`, `resources/list`, and `prompts/list`, verifies zero `stdout`
-frame corruption, calculates exact tool-schema token cost, and fuzz-probes unknown tool calls.
+MCP Forge Live `stdio` Conformance, Token-Budget & Fuzz Probe (v1.0.1)
+Spawns a local `stdio` MCP server command, performs JSON-RPC 2.0 `initialize` (`2025-11-25`),
+drains `stderr` asynchronously to prevent OS pipe deadlocks, enforces per-RPC wall-clock timeouts,
+inspects `tools/list`, `resources/list`, and `prompts/list`, verifies `inputSchema.type == "object"`,
+calculates exact tool-schema token cost, and fuzz-probes unknown tools & malformed arguments.
 """
 
 from __future__ import annotations
@@ -11,9 +12,11 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import queue
 import subprocess
 import sys
 import tempfile
+import threading
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List, Sequence
@@ -47,25 +50,44 @@ def _estimate_tokens(obj: Any) -> int:
 
 def probe_stdio_server(cmd: Sequence[str], max_tokens: int = 4000, timeout_sec: float = 8.0) -> ProbeReport:
     report = ProbeReport(passed=True)
+    stderr_spool = tempfile.TemporaryFile(mode="w+b")
     proc = subprocess.Popen(
         list(cmd),
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
+        stderr=stderr_spool,
         text=True,
         encoding="utf-8",
     )
 
+    stdout_queue: queue.Queue[str | None] = queue.Queue()
+
+    def _stdout_reader() -> None:
+        assert proc.stdout is not None
+        try:
+            for line in proc.stdout:
+                stdout_queue.put(line)
+        except Exception:  # noqa: BLE001
+            pass
+        finally:
+            stdout_queue.put(None)
+
+    reader_thread = threading.Thread(target=_stdout_reader, daemon=True)
+    reader_thread.start()
+
     def rpc(req_id: int, method: str, params: Dict[str, Any] | None = None) -> Dict[str, Any]:
-        assert proc.stdin and proc.stdout
+        assert proc.stdin is not None
         payload: Dict[str, Any] = {"jsonrpc": "2.0", "id": req_id, "method": method}
         if params is not None:
             payload["params"] = params
         proc.stdin.write(json.dumps(payload) + "\n")
         proc.stdin.flush()
         while True:
-            raw_line = proc.stdout.readline()
-            if not raw_line:
+            try:
+                raw_line = stdout_queue.get(timeout=timeout_sec)
+            except queue.Empty as exc:
+                raise TimeoutError(f"Timed out after {timeout_sec}s awaiting `{method}` response") from exc
+            if raw_line is None:
                 raise RuntimeError(f"Server closed stdout while awaiting response to `{method}`")
             stripped = raw_line.strip()
             if not stripped:
@@ -76,8 +98,15 @@ def probe_stdio_server(cmd: Sequence[str], max_tokens: int = 4000, timeout_sec: 
                 report.issues.append(f"CRITICAL: Non-JSON stdout pollution before `{method}` response: {stripped[:120]!r}")
                 report.passed = False
                 raise RuntimeError("stdout frame corruption") from exc
-            if "id" not in parsed:
-                # Server notification; continue reading until matching response id
+            if not isinstance(parsed, dict):
+                continue
+            # Ignore notifications (`id` absent) and respond cleanly to server-initiated `ping` requests
+            if "method" in parsed:
+                if parsed.get("method") == "ping" and "id" in parsed:
+                    proc.stdin.write(json.dumps({"jsonrpc": "2.0", "id": parsed["id"], "result": {}}) + "\n")
+                    proc.stdin.flush()
+                continue
+            if parsed.get("id") != req_id:
                 continue
             return parsed
 
@@ -86,9 +115,9 @@ def probe_stdio_server(cmd: Sequence[str], max_tokens: int = 4000, timeout_sec: 
             1,
             "initialize",
             {
-                "protocolVersion": "2025-06-18",
+                "protocolVersion": "2025-11-25",
                 "capabilities": {},
-                "clientInfo": {"name": "mcp-forge-probe", "version": "1.0.0"},
+                "clientInfo": {"name": "mcp-forge-probe", "version": "1.0.1"},
             },
         )
         result = init_res.get("result") or {}
@@ -102,31 +131,36 @@ def probe_stdio_server(cmd: Sequence[str], max_tokens: int = 4000, timeout_sec: 
         proc.stdin.write(json.dumps({"jsonrpc": "2.0", "method": "notifications/initialized"}) + "\n")
         proc.stdin.flush()
 
-        tools_res = rpc(2, "tools/list", {})
-        raw_tools = ((tools_res.get("result") or {}).get("tools")) or []
-        report.tool_count = len(raw_tools)
-
-        for t in raw_tools:
-            tname = str(t.get("name", "<unnamed>"))
-            tok = _estimate_tokens(t)
-            has_desc = bool(str(t.get("description") or "").strip())
-            has_ann = bool(t.get("annotations"))
-            report.total_schema_tokens += tok
-            report.tools.append(ToolMetric(tname, tok, has_desc, has_ann))
-            if not has_desc:
-                report.issues.append(f"WARNING: Tool `{tname}` has an empty description.")
-            if not has_ann:
-                report.issues.append(f"WARNING: Tool `{tname}` omits `annotations` (`readOnlyHint`/`destructiveHint`).")
-            if tok > 450:
-                report.issues.append(f"WARNING: Tool `{tname}` schema costs ~{tok} tokens (>450 token per-tool target).")
-
-        if report.total_schema_tokens > max_tokens:
-            report.issues.append(
-                f"CRITICAL: Total `tools/list` schema cost (~{report.total_schema_tokens} tokens) exceeds budget ({max_tokens} tokens)."
-            )
-            report.passed = False
-
         caps = result.get("capabilities") or {}
+        raw_tools: List[Dict[str, Any]] = []
+        if not caps or "tools" in caps:
+            tools_res = rpc(2, "tools/list", {})
+            raw_tools = ((tools_res.get("result") or {}).get("tools")) or []
+            report.tool_count = len(raw_tools)
+
+            for t in raw_tools:
+                tname = str(t.get("name", "<unnamed>"))
+                tok = _estimate_tokens(t)
+                has_desc = bool(str(t.get("description") or "").strip())
+                has_ann = bool(t.get("annotations"))
+                schema = t.get("inputSchema") if isinstance(t.get("inputSchema"), dict) else {}
+                report.total_schema_tokens += tok
+                report.tools.append(ToolMetric(tname, tok, has_desc, has_ann))
+                if not has_desc:
+                    report.issues.append(f"WARNING: Tool `{tname}` has an empty description.")
+                if not has_ann:
+                    report.issues.append(f"WARNING: Tool `{tname}` omits `annotations` (`readOnlyHint`/`destructiveHint`).")
+                if schema.get("type") != "object":
+                    report.issues.append(f"WARNING: Tool `{tname}` `inputSchema.type` should be `'object'` (got {schema.get('type')!r}).")
+                if tok > 400:
+                    report.issues.append(f"WARNING: Tool `{tname}` schema costs ~{tok} tokens (>400 token per-tool target).")
+
+            if report.total_schema_tokens > max_tokens:
+                report.issues.append(
+                    f"CRITICAL: Total `tools/list` schema cost (~{report.total_schema_tokens} tokens) exceeds budget ({max_tokens} tokens)."
+                )
+                report.passed = False
+
         if "resources" in caps:
             res_list = rpc(3, "resources/list", {})
             report.resource_count = len(((res_list.get("result") or {}).get("resources")) or [])
@@ -134,10 +168,10 @@ def probe_stdio_server(cmd: Sequence[str], max_tokens: int = 4000, timeout_sec: 
             prm_list = rpc(4, "prompts/list", {})
             report.prompt_count = len(((prm_list.get("result") or {}).get("prompts")) or [])
 
-        # Negative fuzz probe: call an unknown tool and verify server stays alive and returns clean JSON-RPC error or isError
-        fuzz_res = rpc(5, "tools/call", {"name": "__mcp_forge_unknown_tool__", "arguments": {}})
-        if "error" not in fuzz_res and not ((fuzz_res.get("result") or {}).get("isError")):
-            report.issues.append("WARNING: Unknown tool call neither returned JSON-RPC `error` nor `result.isError=true`.")
+        if not caps or "tools" in caps:
+            fuzz_res = rpc(5, "tools/call", {"name": "__mcp_forge_unknown_tool__", "arguments": {}})
+            if "error" not in fuzz_res and not ((fuzz_res.get("result") or {}).get("isError")):
+                report.issues.append("WARNING: Unknown tool call neither returned JSON-RPC `error` nor `result.isError=true`.")
     except Exception as exc:  # noqa: BLE001
         if report.passed:
             report.issues.append(f"CRITICAL: Probe failed: {exc}")
@@ -147,9 +181,11 @@ def probe_stdio_server(cmd: Sequence[str], max_tokens: int = 4000, timeout_sec: 
             if proc.stdin:
                 proc.stdin.close()
             proc.terminate()
-            proc.wait(timeout=timeout_sec)
+            proc.wait(timeout=min(timeout_sec, 3.0))
         except Exception:  # noqa: BLE001
             proc.kill()
+        finally:
+            stderr_spool.close()
 
     return report
 
@@ -165,9 +201,9 @@ for raw in sys.stdin:
         continue
     if method == "initialize":
         res = {
-            "protocolVersion": "2025-06-18",
+            "protocolVersion": "2025-11-25",
             "capabilities": {"tools": {}, "resources": {}, "prompts": {}},
-            "serverInfo": {"name": "demo-mcp", "version": "1.0.0"},
+            "serverInfo": {"name": "demo-mcp", "version": "1.0.1"},
         }
         sys.stdout.write(json.dumps({"jsonrpc": "2.0", "id": mid, "result": res}) + "\\n")
     elif method == "tools/list":
@@ -194,6 +230,7 @@ def run_self_test() -> int:
         srv_file.write_text(MINIMAL_STDIO_SERVER, encoding="utf-8")
         rep = probe_stdio_server([sys.executable, str(srv_file)], max_tokens=2000)
         assert rep.passed, f"Expected clean MCP server to pass probe: {rep}"
+        assert rep.protocol_version == "2025-11-25"
         assert rep.tool_count == 1 and rep.resource_count == 1 and rep.prompt_count == 1
         assert rep.total_schema_tokens < 200
 
@@ -203,13 +240,14 @@ def run_self_test() -> int:
         assert not noisy_rep.passed
         assert any("Non-JSON stdout pollution" in i for i in noisy_rep.issues)
 
-    print("PASS  probe_mcp_server.py self-test (stdio handshake, token-budget accounting, stdout purity & fuzz probe verified)")
+    print("PASS  probe_mcp_server.py self-test (2025-11-25 handshake, timeout/stderr safety, token accounting & fuzz probe verified)")
     return 0
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Probe a local stdio MCP server for conformance and token budget.")
     parser.add_argument("--max-tokens", type=int, default=4000, help="Max allowed total tool-schema token budget")
+    parser.add_argument("--timeout", type=float, default=8.0, help="Per-RPC timeout in seconds")
     parser.add_argument("--json", action="store_true", help="Output JSON report")
     parser.add_argument("--self-test", action="store_true", help="Run built-in unit self-test")
     parser.add_argument("cmd", nargs=argparse.REMAINDER, help="Command after `--` to launch the stdio MCP server")
@@ -225,7 +263,7 @@ def main() -> int:
         parser.print_help()
         return 1
 
-    rep = probe_stdio_server(cmd, max_tokens=args.max_tokens)
+    rep = probe_stdio_server(cmd, max_tokens=args.max_tokens, timeout_sec=args.timeout)
     if args.json:
         print(json.dumps(asdict(rep), indent=2))
     else:

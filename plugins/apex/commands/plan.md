@@ -11,5 +11,5 @@ Create an unambiguous, subagent-ready implementation plan (`skills/apex-spec-and
 2. Break work into independent right-sized tasks, each declaring `Files`, `Interfaces (Consumes / Produces)`, fail-first test assertions, and an exact runnable `Verify:` command.
 3. Save to `docs/apex/plans/YYYY-MM-DD-<slug>.md` and validate structure via:
    ```bash
-   python skills/apex-spec-and-plan/scripts/validate_plan.py docs/apex/plans/YYYY-MM-DD-<slug>.md
+   python "${CLAUDE_PLUGIN_ROOT}/skills/apex-spec-and-plan/scripts/validate_plan.py" docs/apex/plans/YYYY-MM-DD-<slug>.md
    ```

@@ -1,6 +1,6 @@
 {
   "name": "cloud-iac",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Zero-trust Azure Bicep, OpenTofu/Terraform, Private Endpoint/DNS planner, and OIDC CI/CD extension.",
   "contextFileName": "GEMINI.md"
 }

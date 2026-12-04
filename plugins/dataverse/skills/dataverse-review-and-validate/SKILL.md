@@ -14,10 +14,10 @@ Performs read-only static reviews across Microsoft Dataverse & Dynamics 365 proj
 1. **Run Automated Code & Solution XML Validators**:
    ```bash
    # Scan Python, C# (IPlugin & ServiceClient), OData, and JS/TS (Xrm.WebApi) files:
-   python skills/dataverse-review-and-validate/scripts/validate_dataverse_code.py .
+   python "${CLAUDE_SKILL_DIR}/scripts/validate_dataverse_code.py" .
 
    # Scan unpacked Solution.xml, Environment Variables, Deployment Settings JSON & PCF manifests:
-   python skills/dataverse-review-and-validate/scripts/validate_dataverse_xml.py .
+   python "${CLAUDE_SKILL_DIR}/scripts/validate_dataverse_xml.py" .
    ```
 2. **Load Targeted Audit Rules & Error Catalog**:
    - Consult [references/audit-rules.md](./references/audit-rules.md) (`DDV-AUTH-*`, `DDV-PY-*`, `DDV-ODATA-*`, `DDV-PLG-*`, `DDV-JS-*`, `DSOL-*`, `DPCF-*`) and [../dataverse-shared/error-codes.md](../dataverse-shared/error-codes.md).

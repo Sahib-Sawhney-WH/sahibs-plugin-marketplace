@@ -32,5 +32,5 @@ type document
 
 Validate `.fga` type and relation integrity locally with:
 ```bash
-python skills/auth-abac-opa-and-cedar/scripts/check_authz_model.py model.fga
+python "${CLAUDE_SKILL_DIR}/../auth-abac-opa-and-cedar/scripts/check_authz_model.py" model.fga
 ```

@@ -4,4 +4,4 @@ description: "Audit Kubernetes and CNCF platform manifests for retired apiVersio
 
 # `/k8s-platform:audit` - Multi-CRD Platform Audit
 
-Run `python skills/k8s-platform-review-and-validate/scripts/validate_k8s_platform.py .` and remediate all `KPLAT-*` findings.
+Run `python "${CLAUDE_PLUGIN_ROOT}/skills/k8s-platform-review-and-validate/scripts/validate_k8s_platform.py" .` and remediate all `KPLAT-*` findings.

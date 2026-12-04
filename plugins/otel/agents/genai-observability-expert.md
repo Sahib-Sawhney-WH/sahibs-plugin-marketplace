@@ -1,6 +1,7 @@
 ---
 name: genai-observability-expert
 description: "GenAI, RAG, MCP, and multi-agent OpenTelemetry specialist using gen_ai.* Semantic Conventions and OpenInference"
+tools: Read, Write, Edit, Glob, Grep, Bash
 model: inherit
 ---
 

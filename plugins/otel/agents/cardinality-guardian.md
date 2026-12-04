@@ -1,6 +1,7 @@
 ---
 name: cardinality-guardian
 description: "OpenTelemetry metric design, histogram bucket View, Exemplar, and Prometheus/Mimir cardinality protection specialist"
+tools: Read, Glob, Grep, Bash
 model: inherit
 ---
 

@@ -29,7 +29,7 @@ Your first mental model of a feature is usually thinner than it feels. On `Archi
 
 Write plans for a skilled engineer who has **zero** memory of your chat history (`docs/apex/plans/YYYY-MM-DD-<topic>.md`). Run `scripts/validate_plan.py` on every saved plan:
 ```bash
-python skills/apex-spec-and-plan/scripts/validate_plan.py docs/apex/plans/YYYY-MM-DD-<topic>.md
+python "${CLAUDE_SKILL_DIR}/scripts/validate_plan.py" docs/apex/plans/YYYY-MM-DD-<topic>.md
 ```
 
 ### Mandatory Plan Anatomy ([references/spec-and-plan-templates.md](./references/spec-and-plan-templates.md))

@@ -1,6 +1,6 @@
 {
   "name": "mcp-forge",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Production MCP server builder, OAuth 2.1 security validator, schema token-budget analyzer, and live stdio conformance extension.",
   "contextFileName": "GEMINI.md"
 }

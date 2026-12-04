@@ -41,9 +41,12 @@ class TestMultiCloudSolutionPlanner:
         written = planner_mod.emit_starter_manifests(plan, out_dir, app_id="order-agent", namespace="prod")
         assert len(written) >= 4
 
-        mode = "aca" if cloud == "azure-aca" else ("local" if cloud == "local" else "k8s")
+        mode = "aca" if cloud == "azure-aca" else ("local" if cloud in {"local", "aws-ecs", "gcp-cloud-run"} else "k8s")
         validator = validate_mod.DaprProjectValidator(mode=mode)
         assert validator.validate_paths([out_dir]), f"{cloud} failed validation: {validator.findings}"
+        if cloud in {"aws-ecs", "gcp-cloud-run"}:
+            for mf in out_dir.glob("*.yaml"):
+                assert "namespace:" not in mf.read_text(encoding="utf-8")
 
     def test_portable_flag_selects_cloud_neutral_cncf_backends(self):
         plan = planner_mod.build_solution_plan(

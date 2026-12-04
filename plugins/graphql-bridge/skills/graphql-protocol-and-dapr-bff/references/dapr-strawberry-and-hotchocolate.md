@@ -5,14 +5,15 @@
 ```python
 from __future__ import annotations
 
+from contextlib import asynccontextmanager
 from decimal import Decimal
 import json
-from typing import List, Optional
+from typing import AsyncIterator, List, Optional
 import strawberry
 from fastapi import FastAPI, Request
 from strawberry.dataloader import DataLoader
 from strawberry.extensions import MaxAliasesLimiter, MaxTokensLimiter, QueryDepthLimiter
-from strawberry.fastapi import GraphQLRouter
+from strawberry.fastapi import BaseContext, GraphQLRouter
 from dapr.aio.clients import DaprClient
 from dapr.ext.workflow.aio import DaprWorkflowClient
 
@@ -57,19 +58,29 @@ async def batch_load_balances_via_dapr(client_ids: List[str]) -> List[Money]:
     return [map_legacy_billing_to_money(by_payer.get(rk, {})) for rk in raw_keys]
 
 
-class BffContext:
-    def __init__(self, request: Request, wf_client: DaprWorkflowClient) -> None:
-        self.request = request
+class BffContext(BaseContext):
+    def __init__(self, wf_client: DaprWorkflowClient) -> None:
+        super().__init__()
         self.wf_client = wf_client
         # CRITICAL: Request-scoped DataLoader prevents cross-tenant cache leaks!
         self.balance_loader = DataLoader(load_fn=batch_load_balances_via_dapr)
 
 
-wf_singleton = DaprWorkflowClient()
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    app.state.wf_client = DaprWorkflowClient()
+    try:
+        yield
+    finally:
+        close_fn = getattr(app.state.wf_client, "close", None)
+        if callable(close_fn):
+            res = close_fn()
+            if hasattr(res, "__await__"):
+                await res
 
 
 async def get_bff_context(request: Request) -> BffContext:
-    return BffContext(request=request, wf_client=wf_singleton)
+    return BffContext(wf_client=request.app.state.wf_client)
 
 
 @strawberry.type
@@ -162,7 +173,7 @@ schema = strawberry.Schema(
     ],
 )
 
-app = FastAPI()
+app = FastAPI(lifespan=lifespan)
 app.include_router(GraphQLRouter(schema, context_getter=get_bff_context), prefix="/graphql")
 ```
 
@@ -200,9 +211,14 @@ public static class BillingDataLoaders
     }
 }
 
-// Program.cs:
+// Program.cs (HotChocolate 15 cost & depth governance):
 // builder.Services.AddGraphQLServer()
 //     .AddQueryType<Query>()
 //     .AddMaxExecutionDepthRule(8)
-//     .ModifyRequestOptions(o => o.Complexity.Enable = true);
+//     .ModifyCostOptions(o =>
+//     {
+//         o.EnforceCostLimits = true;
+//         o.MaxFieldCost = 2000;
+//         o.MaxTypeCost = 2000;
+//     });
 ```

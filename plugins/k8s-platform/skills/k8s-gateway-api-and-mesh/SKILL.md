@@ -13,7 +13,7 @@ Migrate away from retiring `ingress-nginx` annotations to portable, role-oriente
 ## Automated `Ingress` -> `Gateway` + `HTTPRoute` Converter CLI
 
 ```bash
-python skills/k8s-gateway-api-and-mesh/scripts/migrate_ingress_to_gateway.py legacy-ingress.yaml --gateway-namespace infra-gateway
+python "${CLAUDE_SKILL_DIR}/scripts/migrate_ingress_to_gateway.py" legacy-ingress.yaml --gateway-namespace infra-gateway
 ```
 
 ## Cross-Namespace `ReferenceGrant` Pattern (`KPLAT-GW-001`)

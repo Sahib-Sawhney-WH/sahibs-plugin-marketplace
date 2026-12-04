@@ -75,7 +75,7 @@ DEBUG_ARTIFACT_RE = re.compile(
     """
 )
 
-EMPTY_JS_CATCH_RE = re.compile(r"\bcatch\s*(?:\([^)]*\))?\s*\{\s*(?://[^\n]*\s*)?\}", re.MULTILINE)
+EMPTY_JS_CATCH_RE = re.compile(r"\bcatch\s*(?:\([^)]*\))?\s*\{(?:\s|//[^\n]*|/\*[\s\S]*?\*/)*\}", re.MULTILINE)
 
 
 @dataclass
@@ -158,7 +158,11 @@ class LeanDiffScanner:
             self._scan_python_ast(filepath, text)
         elif suffix in {".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".cs", ".java"}:
             for m in EMPTY_JS_CATCH_RE.finditer(text):
-                lineno = text[: m.start()].count("\n") + 1
+                prefix = text[: m.start()]
+                cur_line = prefix[prefix.rfind("\n") + 1 :]
+                if cur_line.lstrip().startswith("//"):
+                    continue
+                lineno = prefix.count("\n") + 1
                 self.add(
                     "SLOP-003",
                     "CRITICAL",
@@ -177,8 +181,18 @@ class LeanDiffScanner:
 
         for node in ast.walk(tree):
             if isinstance(node, ast.ExceptHandler):
-                is_broad = node.type is None or (isinstance(node.type, ast.Name) and node.type.id in {"Exception", "BaseException"})
-                is_noop = len(node.body) == 1 and isinstance(node.body[0], ast.Pass)
+                is_broad = (
+                    node.type is None
+                    or (isinstance(node.type, ast.Name) and node.type.id in {"Exception", "BaseException"})
+                    or (
+                        isinstance(node.type, ast.Tuple)
+                        and any(isinstance(el, ast.Name) and el.id in {"Exception", "BaseException"} for el in node.type.elts)
+                    )
+                )
+                is_noop = len(node.body) == 1 and (
+                    isinstance(node.body[0], ast.Pass)
+                    or (isinstance(node.body[0], ast.Expr) and isinstance(node.body[0].value, ast.Constant) and node.body[0].value.value is Ellipsis)
+                )
                 if is_broad and is_noop:
                     self.add(
                         "SLOP-003",
@@ -205,23 +219,34 @@ class LeanDiffScanner:
 def git_diff_stats(cwd: Path) -> dict:
     try:
         proc = subprocess.run(
-            ["git", "-C", str(cwd), "diff", "--numstat", "HEAD"],
+            ["git", "-C", str(cwd), "diff", "--no-renames", "--numstat", "HEAD"],
             capture_output=True,
             text=True,
             timeout=5,
             check=False,
         )
-        if proc.returncode != 0:
-            return {"added": 0, "removed": 0, "files": []}
         added = 0
         removed = 0
         changed_files: List[str] = []
-        for line in proc.stdout.strip().splitlines():
-            parts = line.split("\t")
-            if len(parts) == 3 and parts[0].isdigit() and parts[1].isdigit():
-                added += int(parts[0])
-                removed += int(parts[1])
-                changed_files.append(parts[2])
+        if proc.returncode == 0:
+            for line in proc.stdout.strip().splitlines():
+                parts = line.split("\t")
+                if len(parts) == 3 and parts[0].isdigit() and parts[1].isdigit():
+                    added += int(parts[0])
+                    removed += int(parts[1])
+                    changed_files.append(parts[2])
+        untracked = subprocess.run(
+            ["git", "-C", str(cwd), "ls-files", "--others", "--exclude-standard"],
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=False,
+        )
+        if untracked.returncode == 0:
+            for rel in untracked.stdout.strip().splitlines():
+                rel_clean = rel.strip()
+                if rel_clean and rel_clean not in changed_files:
+                    changed_files.append(rel_clean)
         return {"added": added, "removed": removed, "net_delta": added - removed, "files": changed_files}
     except Exception:  # noqa: BLE001
         return {"added": 0, "removed": 0, "net_delta": 0, "files": []}

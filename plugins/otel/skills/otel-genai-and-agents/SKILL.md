@@ -51,10 +51,10 @@ duration_histogram = meter.create_histogram(
 )
 
 
-async def traced_chat_call(system: str, model: str, call_coro):
+async def traced_chat_call(provider: str, model: str, call_coro):
     base_attrs = {
         "gen_ai.operation.name": "chat",
-        "gen_ai.system": system,
+        "gen_ai.provider.name": provider,
         "gen_ai.request.model": model,
     }
     start = time.perf_counter()

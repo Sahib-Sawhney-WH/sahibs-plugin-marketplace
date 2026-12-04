@@ -10,8 +10,8 @@ Scaffold or execute fast unit tests, Testcontainers / Dapr sidecar integration t
 
 1. **Manifest, Code & Security Gate (Always Fast, Zero Containers)**:
    ```bash
-   python skills/dapr-review-and-validate/scripts/validate_dapr.py . --mode auto
-   python skills/dapr-review-and-validate/scripts/validate_dapr_code.py .
+   python "${CLAUDE_PLUGIN_ROOT}/skills/dapr-review-and-validate/scripts/validate_dapr.py" . --mode auto
+   python "${CLAUDE_PLUGIN_ROOT}/skills/dapr-review-and-validate/scripts/validate_dapr_code.py" .
    ```
 2. **Unit & Offline Workflow Replay Tests (Mocked Dapr SDK / Activities / Tools)**:
    - **Python**: Mock `dapr.aio.clients.DaprClient` with `unittest.mock.AsyncMock` (`__aenter__` returning mock client); unwrap `@wfr.activity` zero-arg wrappers via `my_activity()(mock_ctx, inp)` (or `my_activity.__wrapped__(mock_ctx, inp)`); run the offline generator replay harness (`ReplaySimulator`) to assert workflow determinism across replays; mock `DaprChatClient` for deterministic `DurableAgent` tests.

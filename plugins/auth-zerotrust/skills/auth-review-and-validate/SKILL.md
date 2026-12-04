@@ -11,6 +11,6 @@ Run static security analyzers across application auth code and `.fga` / `.rego` 
 - **Complete `AUTH-*` rule catalog**: [claims-and-rule-catalog.md](../auth-zerotrust-shared/references/claims-and-rule-catalog.md)
 
 ```bash
-python skills/auth-review-and-validate/scripts/validate_auth.py <src-dir>
-python skills/auth-abac-opa-and-cedar/scripts/check_authz_model.py <policies-dir>
+python "${CLAUDE_SKILL_DIR}/scripts/validate_auth.py" <src-dir>
+python "${CLAUDE_SKILL_DIR}/../auth-abac-opa-and-cedar/scripts/check_authz_model.py" <policies-dir>
 ```

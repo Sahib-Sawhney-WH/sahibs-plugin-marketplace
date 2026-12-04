@@ -115,6 +115,10 @@ def build_solution_plan(
             plan.guardrails.append(
                 "ACA VERSION NOTE: Verify the ACA managed Dapr runtime version before relying on Dapr 1.19-only CRDs (`MCPServer`, `WorkflowAccessPolicy`); choose AKS when full 1.19 CRD control is required."
             )
+        if {"blobs", "rag"} & wset:
+            plan.guardrails.append(
+                "ACA 1.19 ALPHA COMPONENT NOTE: `binarystore.*`, `vector.*`, and `search.*` require Dapr 1.19+ and may not yet be enabled on ACA's managed Dapr extension; deploy to AKS or self-hosted sidecars if required immediately."
+            )
     if cloud in {"gcp-gke", "gcp-cloud-run"} and ({"workflow", "actors", "agents"} & wset):
         plan.guardrails.append(
             "GCP STATE STORE RULE: Never use `state.gcp.firestore` for Workflows, Actors, or DurableAgent (Firestore lacks Dapr actor/transaction support). Use Cloud SQL / AlloyDB (`state.postgresql` v2) or Memorystore (`state.redis`)."
@@ -126,7 +130,7 @@ def build_solution_plan(
 
     # 1. State Store (Actor/Workflow capable when needed)
     if needs_kv_state:
-        store_name = "agent-workflow" if ("agents" in wset and "workflow" not in wset and "actors" not in wset) else "statestore"
+        store_name = "agent-workflow" if "agents" in wset else "statestore"
         if cloud == "local":
             plan.components.append(
                 ComponentChoice(store_name, "state.sqlite", "v1", "Local SQLite WAL file (or state.redis)", "None (local file)", "Set actorStateStore: \"true\" when running Workflows/Actors/Agents.")
@@ -245,7 +249,7 @@ def emit_starter_manifests(plan: SolutionPlan, out_dir: Path, app_id: str, names
     out_dir.mkdir(parents=True, exist_ok=True)
     written: List[Path] = []
     is_aca = plan.cloud == "azure-aca"
-    is_k8s = plan.cloud not in {"local", "azure-aca"}
+    is_k8s = plan.cloud in {"k8s", "azure-aks", "aws-eks", "gcp-gke", "multi-cloud"}
 
     for comp in plan.components:
         if comp.dapr_type.startswith("HTTPEndpoint"):
@@ -274,10 +278,12 @@ scopes:
 
         if comp.dapr_type == "state.sqlite":
             meta_lines.insert(0, '    - name: connectionString\n      value: "file:./.dapr-state.db"')
+        elif comp.dapr_type == "state.redis":
+            meta_lines.insert(0, '    - name: redisHost\n      value: "localhost:6379"')
         elif comp.dapr_type == "state.postgresql":
             if is_aca:
                 meta_lines.insert(0, "    - name: connectionString\n      secretRef: pg-conn")
-            elif is_k8s:
+            elif plan.cloud != "local":
                 meta_lines.insert(0, "    - name: connectionString\n      secretKeyRef:\n        name: app-secrets\n        key: pg-connection-string")
             else:
                 meta_lines.insert(0, '    - name: connectionString\n      value: "host=localhost user=postgres password=postgres dbname=dapr port=5432 sslmode=disable"')
@@ -301,6 +307,16 @@ scopes:
             meta_lines.insert(0, '    - name: accountName\n      value: "mystorageaccount"\n    - name: containerName\n      value: "blobs"')
         elif comp.dapr_type == "binarystore.gcp.bucket":
             meta_lines.insert(0, '    - name: bucket\n      value: "app-blobs"')
+        elif comp.dapr_type == "vector.meilisearch":
+            meta_lines.insert(0, '    - name: host\n      value: "http://meilisearch:7700"\n    - name: indexUid\n      value: "documents"')
+        elif comp.dapr_type == "secretstores.azure.keyvault":
+            meta_lines.insert(0, '    - name: vaultName\n      value: "my-keyvault"')
+        elif comp.dapr_type == "secretstores.aws.secretmanager":
+            meta_lines.insert(0, '    - name: region\n      value: "us-east-1"')
+        elif comp.dapr_type == "secretstores.gcp.secretmanager":
+            meta_lines.insert(0, '    - name: project_id\n      value: "my-gcp-project"')
+        elif comp.dapr_type == "secretstores.hashicorp.vault":
+            meta_lines.insert(0, '    - name: vaultAddr\n      value: "https://vault.internal:8200"')
         elif comp.dapr_type == "conversation.ollama":
             meta_lines.insert(0, '    - name: model\n      value: "qwen2.5:7b"\n    - name: endpoint\n      value: "http://localhost:11434"')
         elif comp.dapr_type.startswith("conversation."):
@@ -320,7 +336,8 @@ scopes:
             p = out_dir / f"{comp.logical_name}.aca.yaml"
         else:
             ns_line = f"\n  namespace: {namespace}" if is_k8s else ""
-            auth_block = "\nauth:\n  secretStore: kubernetes" if "secretKeyRef:" in meta_block else ""
+            sec_store = "kubernetes" if is_k8s else "secretstore"
+            auth_block = f"\nauth:\n  secretStore: {sec_store}" if "secretKeyRef:" in meta_block else ""
             content = f"""apiVersion: dapr.io/v1alpha1
 kind: Component
 metadata:

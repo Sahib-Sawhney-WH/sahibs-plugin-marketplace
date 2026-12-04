@@ -14,7 +14,7 @@ Zero secrets to rotate! Works on Azure Container Apps, AKS (Workload Identity), 
 ```python
 import os
 from azure.identity import DefaultAzureCredential, ManagedIdentityCredential
-from PowerPlatform.Dataverse import DataverseClient
+from PowerPlatform.Dataverse.client import DataverseClient
 
 # User-Assigned Managed Identity (pass AZURE_CLIENT_ID) or System-Assigned MI:
 uami_client_id = os.environ.get("AZURE_CLIENT_ID")

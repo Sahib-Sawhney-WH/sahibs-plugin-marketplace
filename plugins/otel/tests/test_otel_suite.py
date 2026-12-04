@@ -276,3 +276,69 @@ class TestOtelPostToolUseHook:
         )
         assert proc_md.returncode == 0
         assert proc_md.stdout.strip() == ""
+
+        math_js = temp_dir / "math_util.js"
+        math_js.write_text("export const score = (x) => Math.log(x) + blog.slug.length;\n", encoding="utf-8")
+        proc_js = subprocess.run(
+            ["node", str(HOOK_PATH)],
+            input=json.dumps({"tool_name": "Write", "tool_input": {"file_path": str(math_js)}}),
+            text=True,
+            capture_output=True,
+            timeout=10,
+            check=False,
+        )
+        assert proc_js.returncode == 0
+        assert proc_js.stdout.strip() == ""
+
+    def test_genai_system_retired_and_connector_and_main_guard_regressions(self, temp_dir):
+        svc = temp_dir / "main.py"
+        svc.write_text(
+            """
+import logging
+logger = logging.getLogger(__name__)
+
+def route(items: list, secret_name: str):
+    print("bad route print")
+    logger.info("ok", extra={"secret_name": secret_name})
+    for it in items:
+        logger.info("item %s", it)
+    span.set_attribute("gen_ai.system", "openai")
+
+if __name__ == "__main__":
+    print("cli entrypoint allowed")
+""",
+            encoding="utf-8",
+        )
+        v = code_mod.OTelCodeValidator()
+        v.validate_paths([svc])
+        codes = [f.code for f in v.findings]
+        assert "OLOG-001" in codes
+        assert "OLOG-007" in codes
+        assert "OTEL-004" in codes
+        assert "OLOG-006" not in codes
+
+        bad_col = temp_dir / "col.yaml"
+        bad_col.write_text(
+            """
+receivers:
+  otlp: {}
+processors:
+  memory_limiter: {}
+  batch: {}
+connectors:
+  spanmetrics: {}
+exporters:
+  logging: {}
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [logging, spanmetrics]
+""",
+            encoding="utf-8",
+        )
+        vc = cfg_mod.OTelConfigValidator()
+        assert not vc.validate_paths([bad_col])
+        ccodes = {f.code for f in vc.findings}
+        assert "OCOL-001" in ccodes and "OCOL-005" in ccodes

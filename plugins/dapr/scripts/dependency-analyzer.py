@@ -125,8 +125,13 @@ class DependencyAnalyzer:
                 if not isinstance(content, dict):
                     continue
                 kind = content.get("kind")
-                if kind == "Deployment":
-                    t_meta = (((content.get("spec") or {}).get("template") or {}).get("metadata") or {})
+                if kind in {"Deployment", "StatefulSet", "DaemonSet", "Job", "CronJob", "Pod", "ReplicaSet"}:
+                    if kind == "Pod":
+                        t_meta = content.get("metadata") or {}
+                    elif kind == "CronJob":
+                        t_meta = ((((content.get("spec") or {}).get("jobTemplate") or {}).get("spec") or {}).get("template") or {}).get("metadata") or {}
+                    else:
+                        t_meta = (((content.get("spec") or {}).get("template") or {}).get("metadata") or {})
                     ann = t_meta.get("annotations") or {}
                     if str(ann.get("dapr.io/enabled", "")).lower() == "true" and ann.get("dapr.io/app-id"):
                         aid = str(ann["dapr.io/app-id"])

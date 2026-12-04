@@ -1,4 +1,4 @@
-# OpenTelemetry, Structured Logging & SRE Master Plugin (`v1.0.0`)
+# OpenTelemetry, Structured Logging & SRE Master Plugin (`v1.0.1`)
 
 [![Validate Plugins](https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace/actions/workflows/ci.yml/badge.svg)](https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace/actions/workflows/ci.yml)
 
@@ -13,7 +13,7 @@ Eliminates unstructured `print()` / f-string / `$"..."` log soup, swallowed stac
 ```bash
 # Claude Code Marketplace
 /plugin marketplace add Sahib-Sawhney-WH/sahibs-plugin-marketplace
-/plugin install otel
+/plugin install otel@sahibs-plugin-marketplace
 
 # Universal Skills CLI
 npx skills add Sahib-Sawhney-WH/sahibs-plugin-marketplace/plugins/otel
@@ -21,7 +21,7 @@ npx skills add Sahib-Sawhney-WH/sahibs-plugin-marketplace/plugins/otel
 
 ---
 
-## What's Inside (`v1.0.0`)
+## What's Inside (`v1.0.1`)
 
 ### 1. 9 Modular Skills (`skills/`)
 

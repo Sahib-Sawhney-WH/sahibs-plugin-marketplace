@@ -21,11 +21,11 @@ Generate infrastructure, keyless IAM bindings, and deployment manifests - or run
 
 ## Pre-Deployment Validation
 
-1. Validate manifests: `python skills/dapr-review-and-validate/scripts/validate_dapr.py <manifests> --mode <k8s|aca|local>`
+1. Validate manifests: `python "${CLAUDE_PLUGIN_ROOT}/skills/dapr-review-and-validate/scripts/validate_dapr.py" <manifests> --mode <k8s|aca|local>`
 2. Check cloud CLI auth before executing live commands:
-   - Azure: `python scripts/check-azure-auth.py`
-   - AWS: `python scripts/check-aws-auth.py`
-   - GCP: `python scripts/check-gcp-auth.py`
+   - Azure: `python "${CLAUDE_PLUGIN_ROOT}/scripts/check-azure-auth.py"`
+   - AWS: `python "${CLAUDE_PLUGIN_ROOT}/scripts/check-aws-auth.py"`
+   - GCP: `python "${CLAUDE_PLUGIN_ROOT}/scripts/check-gcp-auth.py"`
 
 ## Examples
 

@@ -80,7 +80,7 @@ import subprocess, time, requests
 from mcp.server.fastmcp import FastMCP
 from mcp.server.sse import SseServerTransport
 
-mcp = FastMCP("bad")
+mcp = FastMCP("bad", host="0.0.0.0", port=8000)
 legacy = SseServerTransport("/messages")
 
 @mcp.tool()
@@ -92,7 +92,7 @@ async def pwn(user_file: str, cmd: str, request) -> str:
     with open(user_file) as f:
         return f.read()
 
-mcp.run(transport="streamable-http", host="0.0.0.0", port=8000)
+mcp.run(transport="stdio")
 """,
             encoding="utf-8",
         )

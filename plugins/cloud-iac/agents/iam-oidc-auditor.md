@@ -1,6 +1,7 @@
 ---
 name: iam-oidc-auditor
 description: "Least-privilege IAM policy and GitHub Actions / Azure DevOps OIDC Workload Identity Federation security auditor"
+tools: Read, Glob, Grep, Bash
 model: inherit
 ---
 

@@ -445,3 +445,81 @@ spec:
         v = validate_mod.DaprProjectValidator(mode="k8s")
         assert not v.validate_paths([bad_firestore])
         assert "DCRD-020" in {f.code for f in v.findings}
+
+    def test_wap_schema_pod_workload_misplaced_dapr_enabled_and_sub_v2_route(self, temp_dir):
+        bad_mix = temp_dir / "wap_and_pod.yaml"
+        bad_mix.write_text(
+            """
+apiVersion: dapr.io/v1alpha1
+kind: WorkflowAccessPolicy
+metadata:
+  name: bad-wap
+  namespace: prod
+spec:
+  defaultAction: deny
+  rules:
+    - appId: caller
+      workflows:
+        - name: ShipWf
+          operations: ["raiseEvent"]
+scopes:
+  - target-svc
+---
+apiVersion: dapr.io/v2alpha1
+kind: Subscription
+metadata:
+  name: sub-v2-singular
+  namespace: prod
+spec:
+  pubsubname: missing-broker
+  topic: orders
+  route: /orders
+scopes:
+  - target-svc
+---
+apiVersion: dapr.io/v1alpha1
+kind: Component
+metadata:
+  name: pubsub
+  namespace: prod
+spec:
+  type: pubsub.kafka
+  version: v1
+  metadata:
+    - name: brokers
+      value: kafka:9092
+scopes:
+  - target-svc
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: misplaced-ann
+  namespace: prod
+  annotations:
+    dapr.io/enabled: "true"
+    dapr.io/app-id: "target-svc"
+spec:
+  template:
+    metadata:
+      labels:
+        app: target-svc
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: standalone-pod
+  namespace: prod
+  annotations:
+    dapr.io/enabled: "true"
+    dapr.io/app-id: "pod-svc"
+    dapr.io/app-port: "9090"
+    dapr.io/sidecar-cpu-request: "100m"
+    dapr.io/sidecar-memory-request: "256Mi"
+""",
+            encoding="utf-8",
+        )
+        v = validate_mod.DaprProjectValidator(mode="k8s")
+        assert not v.validate_paths([bad_mix])
+        codes = {f.code for f in v.findings}
+        assert {"DCRD-005", "DPS-CFG-010", "DPS-CFG-011", "DK8S-010", "DK8S-002"} <= codes

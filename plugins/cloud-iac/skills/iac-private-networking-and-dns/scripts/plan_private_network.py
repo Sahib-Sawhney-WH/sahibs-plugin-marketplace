@@ -18,11 +18,22 @@ AZURE_PE_CATALOG: Dict[str, Tuple[str, str, str]] = {
     "keyvault": ("Microsoft.KeyVault/vaults", "vault", "privatelink.vaultcore.azure.net"),
     "postgres": ("Microsoft.DBforPostgreSQL/flexibleServers", "postgresqlServer", "privatelink.postgres.database.azure.com"),
     "blob": ("Microsoft.Storage/storageAccounts", "blob", "privatelink.blob.core.windows.net"),
+    "queue": ("Microsoft.Storage/storageAccounts", "queue", "privatelink.queue.core.windows.net"),
     "servicebus": ("Microsoft.ServiceBus/namespaces", "namespace", "privatelink.servicebus.windows.net"),
     "cosmos": ("Microsoft.DocumentDB/databaseAccounts", "Sql", "privatelink.documents.azure.com"),
     "acr": ("Microsoft.ContainerRegistry/registries", "registry", "privatelink.azurecr.io"),
-    "openai": ("Microsoft.CognitiveServices/accounts", "account", "privatelink.openai.azure.com"),
+    "openai": (
+        "Microsoft.CognitiveServices/accounts",
+        "account",
+        "privatelink.openai.azure.com, privatelink.cognitiveservices.azure.com, privatelink.services.ai.azure.com",
+    ),
+    "foundry": (
+        "Microsoft.CognitiveServices/accounts",
+        "account",
+        "privatelink.openai.azure.com, privatelink.cognitiveservices.azure.com, privatelink.services.ai.azure.com",
+    ),
     "redis": ("Microsoft.Cache/redis", "redisCache", "privatelink.redis.cache.windows.net"),
+    "redis-enterprise": ("Microsoft.Cache/redisEnterprise", "redisEnterprise", "privatelink.redisenterprise.cache.azure.net"),
 }
 
 AWS_EP_CATALOG: Dict[str, Tuple[str, str]] = {

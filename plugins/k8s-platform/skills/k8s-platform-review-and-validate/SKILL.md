@@ -11,5 +11,5 @@ Run `scripts/validate_k8s_platform.py` across manifests, Kustomize overlays, or 
 - **Complete `KPLAT-*` rule catalog**: [crd-matrix-and-rule-catalog.md](../k8s-platform-shared/references/crd-matrix-and-rule-catalog.md)
 
 ```bash
-python skills/k8s-platform-review-and-validate/scripts/validate_k8s_platform.py <manifests-dir>
+python "${CLAUDE_SKILL_DIR}/scripts/validate_k8s_platform.py" <manifests-dir>
 ```

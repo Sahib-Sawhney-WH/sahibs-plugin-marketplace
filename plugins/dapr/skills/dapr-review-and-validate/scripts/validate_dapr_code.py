@@ -269,6 +269,7 @@ class DaprCodeValidator:
             self._check_dotnet_deps(filepath, text)
             return
         if name_low == "package.json":
+            self._check_js_deps(filepath, text)
             return
 
         if suffix == ".py":
@@ -283,6 +284,41 @@ class DaprCodeValidator:
     # -------------------------------------------------------------------------
     # Dependency Manifest Checks
     # -------------------------------------------------------------------------
+
+    def _check_js_deps(self, filepath: Path, text: str) -> None:
+        try:
+            pkg_doc = json.loads(text)
+        except Exception:  # noqa: BLE001
+            return
+        if not isinstance(pkg_doc, dict):
+            return
+        all_deps: Dict[str, str] = {}
+        for section in ("dependencies", "devDependencies"):
+            sec_obj = pkg_doc.get(section)
+            if isinstance(sec_obj, dict):
+                for k, v in sec_obj.items():
+                    all_deps[str(k)] = str(v)
+        dapr_js_ver = all_deps.get("@dapr/dapr", "")
+        is_modern_dapr_js = bool(re.search(r"\b3\.(?:19|[2-9]\d)\b", dapr_js_ver))
+        for dep_name in all_deps:
+            if dep_name == "@dapr/durabletask-js":
+                self.add(
+                    "DPKG-001",
+                    "CRITICAL" if is_modern_dapr_js else "WARNING",
+                    f"{filepath}:1",
+                    "`@dapr/durabletask-js` is retired in `@dapr/dapr` >= 3.19.0",
+                    "`@dapr/dapr` 3.19+ ships a native built-in workflow runtime and removed `@dapr/durabletask-js`.",
+                    "Remove `@dapr/durabletask-js` and use `WorkflowRuntime` / `DaprWorkflowClient` from `@dapr/dapr >= 3.19.0`.",
+                )
+            elif dep_name.startswith("@diagrid/"):
+                self.add(
+                    "DPKG-002",
+                    "WARNING",
+                    f"{filepath}:1",
+                    f"Proprietary `{dep_name}` dependency detected in `package.json`",
+                    "Introduces vendor lock-in when open-source CNCF `@dapr/dapr` provides native APIs.",
+                    "Use official open-source `@dapr/dapr` packages.",
+                )
 
     def _check_python_deps(self, filepath: Path, text: str) -> None:
         pinned_minor: Optional[int] = None
@@ -1092,7 +1128,7 @@ class DaprCodeValidator:
                     f"{filepath}:{lineno}",
                     "`.WithBinaryStorePayloads(...)` omits `PayloadWritePreference.PreferReference`",
                     "In `Dapr.Workflow` 1.19+, `BinaryStorePayloadOptions.WritePreference` defaults to `PayloadWritePreference.Preserve`, which performs zero automatic large-payload offloading unless `PreferReference` is configured.",
-                    "Set `options.WritePreference = PayloadWritePreference.PreferReference` inside `.WithBinaryStorePayloads(storeName, options => ...)`.",
+                    "Set `options.WritePreference = PayloadWritePreference.PreferReference` inside `.WithBinaryStorePayloads(options => { options.StoreName = \"blobstore\"; options.WritePreference = PayloadWritePreference.PreferReference; })`.",
                 )
 
         # Scope determinism & constructor DI (`DAPR1305`) checks strictly to `Workflow<,>` class bodies
@@ -1168,29 +1204,55 @@ class DaprCodeValidator:
                             )
 
     def _check_go_or_java(self, filepath: Path, text: str, suffix: str) -> None:
-        is_wf = (suffix == ".go" and "WorkflowContext" in text) or (
-            suffix == ".java" and ("implements Workflow" in text or "WorkflowContext" in text)
-        )
-        if not is_wf:
-            return
-        patterns = (
-            [
+        if suffix == ".go":
+            if "WorkflowContext" not in text:
+                return
+            patterns = [
                 (r"\btime\.Now\s*\(", "DWF-DET-001", "Use `ctx.CurrentUTCDateTime()`."),
                 (r"\btime\.Sleep\s*\(", "DWF-DET-002", "Use `ctx.CreateTimer(...)`."),
                 (r"\buuid\.New\s*\(", "DWF-DET-001", "Generate UUIDs inside an activity."),
             ]
-            if suffix == ".go"
-            else [
+            # Scope strictly to Go functions accepting `*workflow.WorkflowContext` (or `WorkflowContext`) so Activity functions in the same file pass cleanly
+            fn_re = re.compile(r"\bfunc\b[^{]*\([^)]*\bWorkflowContext\b[^)]*\)[^{]*\{")
+        else:
+            if "implements Workflow" not in text and "WorkflowContext" not in text:
+                return
+            patterns = [
                 (r"\b(?:Instant|LocalDateTime)\.now\s*\(", "DWF-DET-001", "Use `ctx.getCurrentInstant()`."),
                 (r"\bUUID\.randomUUID\s*\(", "DWF-DET-001", "Generate UUIDs inside a `WorkflowActivity`."),
                 (r"\bThread\.sleep\s*\(", "DWF-DET-002", "Use `ctx.createTimer(...)`."),
             ]
-        )
-        for idx, line in enumerate(text.splitlines(), start=1):
-            stripped = line.split("//", 1)[0]
-            for bad, code, fix in patterns:
-                if re.search(bad, stripped):
-                    self.add(code, "CRITICAL", f"{filepath}:{idx}", "Non-deterministic call inside Dapr Workflow", "Breaks workflow replay determinism.", fix)
+            # Scope strictly to Java classes implementing `Workflow` (not `WorkflowActivity`) or methods taking `WorkflowContext` (not `WorkflowActivityContext`)
+            fn_re = re.compile(
+                r"(?:\bclass\s+[A-Za-z0-9_]+\s+implements\s+(?:[A-Za-z0-9_.]+\.)?Workflow\b(?!Activity)[^{]*\{|\([ \t]*(?:final[ \t]+)?(?:[A-Za-z0-9_.]+\.)?WorkflowContext\b[ \t]+[A-Za-z0-9_]+[^)]*\)[^{]*\{)"
+            )
+
+        for m in fn_re.finditer(text):
+            open_idx = m.end() - 1
+            base_line = text[:open_idx].count("\n") + 1
+            depth = 0
+            end_idx = len(text)
+            for idx in range(open_idx, len(text)):
+                if text[idx] == "{":
+                    depth += 1
+                elif text[idx] == "}":
+                    depth -= 1
+                    if depth == 0:
+                        end_idx = idx + 1
+                        break
+            body = text[open_idx:end_idx]
+            for offset, line in enumerate(body.splitlines(), start=0):
+                stripped = re.sub(r"(?<!:)//.*", "", line)
+                for bad, code, fix in patterns:
+                    if re.search(bad, stripped):
+                        self.add(
+                            code,
+                            "CRITICAL",
+                            f"{filepath}:{base_line + offset}",
+                            "Non-deterministic call inside Dapr Workflow",
+                            "Breaks workflow replay determinism.",
+                            fix,
+                        )
 
 
 def _iter_csharp_workflow_classes(text: str) -> List[Tuple[str, str, int, str]]:

@@ -17,10 +17,10 @@ Run compiler-style static checks across application code (`Python`, `.NET`, `Typ
 
 ```bash
 # 1. Scan application source code for logging, exception, secret, SDK & cardinality anti-patterns
-python skills/otel-review-and-validate/scripts/validate_otel_code.py <src-path>
+python "${CLAUDE_SKILL_DIR}/scripts/validate_otel_code.py" <src-path>
 
 # 2. Scan OpenTelemetry Collector configs, Operator CRDs & PrometheusRule alerts
-python skills/otel-review-and-validate/scripts/validate_otel_config.py <config-or-k8s-dir>
+python "${CLAUDE_SKILL_DIR}/scripts/validate_otel_config.py" <config-or-k8s-dir>
 ```
 
 ## Review Severity Rubric

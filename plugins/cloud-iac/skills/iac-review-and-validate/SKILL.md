@@ -11,5 +11,5 @@ Run `scripts/validate_iac.py` on any Bicep, OpenTofu, or Terraform directory.
 - **Complete `IAC-*` rule table**: [private-dns-and-rule-catalog.md](../cloud-iac-shared/references/private-dns-and-rule-catalog.md)
 
 ```bash
-python skills/iac-review-and-validate/scripts/validate_iac.py <infra-dir>
+python "${CLAUDE_SKILL_DIR}/scripts/validate_iac.py" <infra-dir>
 ```

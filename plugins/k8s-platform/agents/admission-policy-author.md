@@ -1,6 +1,7 @@
 ---
 name: admission-policy-author
 description: "Kyverno ClusterPolicy and native Kubernetes CEL ValidatingAdmissionPolicy specialist"
+tools: Read, Write, Edit, Glob, Grep, Bash
 model: inherit
 ---
 

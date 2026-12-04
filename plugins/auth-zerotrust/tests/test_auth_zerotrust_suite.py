@@ -98,6 +98,39 @@ def handle(tok: str):
             "AUTH-FGA-001",
         } <= codes
 
+    def test_false_positive_immunity_and_advanced_policy_semantics(self, temp_dir):
+        # 1. Ordinary dict with "none", Rego test/deny files, Cedar block comments, OpenFGA conditions & split files
+        clean_py = temp_dir / "billing.py"
+        clean_py.write_text('PLANS = {"tier": "none", "algorithm": "none"}\n', encoding="utf-8")
+        rego_test = temp_dir / "orders_test.rego"
+        rego_test.write_text("package orders\ntest_allow if { true }\n", encoding="utf-8")
+        rego_deny = temp_dir / "guard.rego"
+        rego_deny.write_text('package guard\ndeny contains msg if { msg := "blocked" }\n', encoding="utf-8")
+        fga_core = temp_dir / "core.fga"
+        fga_core.write_text("model\n  schema 1.1\ntype user\n", encoding="utf-8")
+        fga_doc = temp_dir / "doc.fga"
+        fga_doc.write_text(
+            "type doc\n  relations\n    define viewer: [user with non_expired]\n"
+            "condition non_expired(now: timestamp, exp: timestamp) {\n  now < exp\n}\n",
+            encoding="utf-8",
+        )
+        v = val_mod.AuthZeroTrustValidator()
+        assert v.validate_paths([clean_py, rego_test, rego_deny, fga_doc])
+        assert v.findings == []
+
+        # 2. verify_iss=False and Cedar vacuous when { true } must be caught
+        bad_iss = temp_dir / "bad_iss.py"
+        bad_iss.write_text(
+            'import jwt\njwt.decode(t, k, algorithms=["RS256"], options={"verify_iss": False})\n',
+            encoding="utf-8",
+        )
+        bad_cedar = temp_dir / "vacuous.cedar"
+        bad_cedar.write_text("/* header */\npermit(principal, action, resource) when { true };\n", encoding="utf-8")
+        v2 = val_mod.AuthZeroTrustValidator()
+        assert not v2.validate_paths([bad_iss, bad_cedar])
+        codes2 = {f.code for f in v2.findings}
+        assert {"AUTH-JWT-001", "AUTH-POL-001"} <= codes2
+
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="Node.js required for hook test")
 class TestAuthZeroTrustHook:

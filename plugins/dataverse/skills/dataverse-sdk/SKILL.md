@@ -23,7 +23,7 @@ pip install "PowerPlatform-Dataverse-Client[async]>=1.0.0" "azure-identity>=1.19
 ### Sync & Async Quick Start (Keyless `DefaultAzureCredential`)
 ```python
 from azure.identity import DefaultAzureCredential
-from PowerPlatform.Dataverse import DataverseClient
+from PowerPlatform.Dataverse.client import DataverseClient
 
 credential = DefaultAzureCredential()
 
@@ -40,7 +40,7 @@ with DataverseClient("https://contoso.crm.dynamics.com", credential) as client:
 ### Async FastAPI / Microservice Pattern (`AsyncDataverseClient`)
 ```python
 from azure.identity.aio import DefaultAzureCredential
-from PowerPlatform.Dataverse import AsyncDataverseClient
+from PowerPlatform.Dataverse.aio import AsyncDataverseClient
 
 async def fetch_active_accounts() -> list[dict]:
     async with DefaultAzureCredential() as cred:
@@ -55,7 +55,7 @@ async def fetch_active_accounts() -> list[dict]:
 
 ### Python v1.x Namespace Cheat Sheet
 - `client.records`: `create`, `retrieve`, `update`, `delete`, `list`, `list_pages`, plus bulk `CreateMultiple` / `UpdateMultiple` / `UpsertMultiple`
-- `client.query`: Fluent `QueryBuilder` (`col("revenue") > 100_000`), read-only SQL, and FetchXML execution
+- `client.query`: Fluent `QueryBuilder` (`col("revenue") > 100_000`) and read-only SQL execution (use Web API `?fetchXml=` or MCP `dataverse_query_fetchxml` for FetchXML)
 - `client.tables`: `list`, `get`, `create`, `add_columns`, `delete_columns`, and `1:N` / `N:N` relationships
 - `client.files`: Upload/download to Dataverse File & Image columns with automatic `>120 MB` block chunking
 - `client.batch`: Group multiple requests and atomic transactional changesets into a single `$batch` HTTP call

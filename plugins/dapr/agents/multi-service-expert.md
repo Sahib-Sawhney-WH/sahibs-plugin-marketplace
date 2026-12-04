@@ -32,6 +32,6 @@ You design, scaffold, and debug multi-service Dapr topologies across local Multi
    - Scope every shared `Component`, `Subscription`, and `Resiliency` resource using **root-level** `scopes:` listing only the `appID`s that need it (`DK8S-005`).
    - Enforce per-app `accessControl` (`defaultAction: deny`) inside `kind: Configuration` with `mtls.enabled: true`.
 4. **End-to-End Trace Propagation**:
-   - Configure OpenTelemetry OTLP or Zipkin in `Configuration.spec.tracing` (`samplingRate: "1"` in dev, `"0.05"`–`"0.1"` in prod) so W3C `traceparent` spans link gateways, pub/sub brokers, workflows, and agents automatically.
+   - Configure OpenTelemetry OTLP or Zipkin in `Configuration.spec.tracing` (`samplingRate: "1"` in dev, `"0.05"`-`"0.1"` in prod) so W3C `traceparent` spans link gateways, pub/sub brokers, workflows, and agents automatically.
 5. **Cross-File Verification**:
-   - Run `python skills/dapr-review-and-validate/scripts/validate_dapr.py .` and `python scripts/dependency-analyzer.py --path .`.
+   - Run `python "${CLAUDE_PLUGIN_ROOT}/skills/dapr-review-and-validate/scripts/validate_dapr.py" .` and `python "${CLAUDE_PLUGIN_ROOT}/scripts/dependency-analyzer.py" --path .`.

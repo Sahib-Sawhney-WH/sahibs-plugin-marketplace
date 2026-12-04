@@ -11,6 +11,8 @@ Write deterministic, fail-closed authorization policies with unit tests and stat
 
 ## 1. OPA Rego `v1` (`AUTH-POL-001`)
 
+> Note: OPA `1.0+` enables Rego `v1` syntax by default (`import rego.v1` is optional on OPA `1.0+` and retained below for backwards compatibility with OPA `0.59-0.70`).
+
 ```rego
 package authz.orders
 
@@ -49,4 +51,10 @@ forbid (
 when {
     principal.isSuspended == true
 };
+```
+
+## 3. Local Policy Verification
+
+```bash
+python "${CLAUDE_SKILL_DIR}/scripts/check_authz_model.py" <policies-dir>
 ```

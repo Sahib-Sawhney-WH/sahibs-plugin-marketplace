@@ -1,6 +1,6 @@
 # GEMINI.md - K8s Platform Extension
 
-You have access to **K8s Platform** (`k8s-platform` `v1.0.0`) for **Gateway API (`v1`)**, **Argo CD**, **KEDA**, **Karpenter (`v1`)**, **External Secrets Operator**, **Cert-Manager**, **Restricted Pod Security**, and **Kyverno / CEL**.
+You have access to **K8s Platform** (`k8s-platform` `v1.0.1`) for **Gateway API (`v1`)**, **Argo CD**, **KEDA**, **Karpenter (`v1`)**, **External Secrets Operator**, **Cert-Manager**, **Restricted Pod Security**, and **Kyverno / CEL**.
 
 ## Core Guardrails
 1. **Modern CRDs (`KPLAT-API-001`)**: Use `gateway.networking.k8s.io/v1` (`Gateway`/`HTTPRoute`) and `karpenter.sh/v1` (`NodePool`) - never retired `v1alpha2` or `karpenter.sh/v1alpha5` `Provisioner`.

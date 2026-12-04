@@ -19,7 +19,7 @@ Generate and audit Dapr `middleware.http.*` components and `Configuration` pipel
 2. **No Plaintext Credentials**: `clientId`, `clientSecret`, and `signingKey` MUST use `secretKeyRef` + root-level `auth: { secretStore: ... }`.
 3. **HTTPS Only**: All IdP URLs (`authURL`, `tokenURL`, `issuer`, `jwksURL`) must use `https://`.
 4. **Default Deny**: Every OPA Rego policy must declare `default allow = false`.
-5. **Validate**: Run `python skills/dapr-review-and-validate/scripts/validate_dapr.py <files>` after generating manifests.
+5. **Validate**: Run `python "${CLAUDE_PLUGIN_ROOT}/skills/dapr-review-and-validate/scripts/validate_dapr.py" <files>` after generating manifests.
 
 ## Examples
 

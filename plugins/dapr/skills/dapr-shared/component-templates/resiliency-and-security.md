@@ -47,6 +47,8 @@ metadata:
 spec:
   mtls:
     enabled: true
+    controlPlaneTrustDomain: "cluster.local"
+    sentryAddress: "dapr-sentry.dapr-system.svc.cluster.local:443"
     workloadCertTTL: "24h"
     allowedClockSkew: "15m"
   accessControl:

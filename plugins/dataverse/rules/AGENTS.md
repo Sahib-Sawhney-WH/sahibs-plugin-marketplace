@@ -9,8 +9,8 @@ Follow these production invariants whenever writing, querying, modeling, packagi
 
 ## 2. SDK & Web API v9.2 Correctness
 - **Python (`PowerPlatform-Dataverse-Client >= 1.0.0` GA)**:
-  - Canonical import: `from PowerPlatform.Dataverse import DataverseClient, AsyncDataverseClient`.
-  - Use explicit v1.x namespaces: `client.records` (`create`, `retrieve`, `update`, `delete`, `list`), `client.query` (`builder`, `sql`, `fetchxml`), `client.tables` (`create`, `get`, `list`, `add_columns`), `client.files`, `client.batch`, and `client.dataframe`. (Only use flat v0 beta methods when a repo explicitly pins `PowerPlatform-Dataverse-Client<1.0`).
+  - Canonical imports: `from PowerPlatform.Dataverse.client import DataverseClient` (sync) and `from PowerPlatform.Dataverse.aio import AsyncDataverseClient` (async).
+  - Use explicit v1.x namespaces: `client.records` (`create`, `retrieve`, `update`, `delete`, `list`), `client.query` (`builder`, `sql`), `client.tables` (`create`, `get`, `list`, `add_columns`), `client.files`, `client.batch`, and `client.dataframe`. (Only use flat v0 beta methods when a repo explicitly pins `PowerPlatform-Dataverse-Client<1.0`).
   - Inside `async def` routes (FastAPI/MCP), use `AsyncDataverseClient` (`PowerPlatform-Dataverse-Client[async]`) or `await asyncio.to_thread(...)`.
 - **.NET (`Microsoft.PowerPlatform.Dataverse.Client` `1.2.x+`)**:
   - Inject `ServiceClient` / `IOrganizationServiceAsync2` as a singleton (reuse connection & `Clone()` for multi-threaded throughput; never `new ServiceClient` per request). Generate early-bound models with `pac modelbuilder build`.

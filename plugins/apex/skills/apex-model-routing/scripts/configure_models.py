@@ -152,7 +152,7 @@ def write_routing_config(
 
     if emit_harness_rules:
         md_body = render_markdown_rule(cfg)
-        claude_rule = workspace / ".claude" / "apex-models.md"
+        claude_rule = workspace / ".claude" / "rules" / "apex-models.md"
         claude_rule.parent.mkdir(parents=True, exist_ok=True)
         claude_rule.write_text(md_body, encoding="utf-8")
 
@@ -179,7 +179,7 @@ def _run_self_test() -> int:
                     assert parsed["autonomy"] == mode
                     assert parsed["activation"] == act
                     assert {"scout", "builder", "judge"} == set(parsed["roles"].keys())
-                    md_text = (ws / ".claude" / "apex-models.md").read_text(encoding="utf-8")
+                    md_text = (ws / ".claude" / "rules" / "apex-models.md").read_text(encoding="utf-8")
                     assert f"Autonomy Gear (`{mode}`)" in md_text
                     assert f"Activation Mode (`{act}`)" in md_text
                     mdc_text = (ws / ".cursor" / "rules" / "apex-models.mdc").read_text(encoding="utf-8")

@@ -4,4 +4,4 @@ description: "Audit .graphql/.gql SDL schemas and Python/TS/C#/Go resolvers for 
 
 # `/graphql-bridge:audit` - Static GraphQL Schema & Resolver Audit
 
-Run `python skills/graphql-review-and-validate/scripts/validate_graphql_bff.py .` and remediate all `GQL-*` findings.
+Run `python "${CLAUDE_PLUGIN_ROOT}/skills/graphql-review-and-validate/scripts/validate_graphql_bff.py" .` and remediate all `GQL-*` findings.

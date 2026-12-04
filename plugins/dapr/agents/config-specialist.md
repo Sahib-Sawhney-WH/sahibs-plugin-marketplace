@@ -13,7 +13,7 @@ You author, review, and troubleshoot all 7 Dapr CRDs (`Component`, `Subscription
 
 1. **Root-Level `scopes:` and `auth:` (`DCRD-001`)**:
    - On `Component`, `Subscription`, `Resiliency`, `HTTPEndpoint`, `MCPServer`, and `WorkflowAccessPolicy`, `scopes:` sits at the **document root** (sibling of `metadata:` and `spec:`), **NEVER** inside `spec:` or `metadata:`! Nesting `spec.scopes` causes Kubernetes to silently strip scoping and expose the resource to every pod in the namespace.
-   - Root-level `auth:` (`auth.secretStore`) is valid on `Component`, `Subscription`, and `HTTPEndpoint`. On `MCPServer`, `auth` lives under `spec.endpoint.{streamableHTTP,sse}.auth` (not root!).
+   - Root-level `auth:` (`auth.secretStore`) is valid on `Component` and `HTTPEndpoint` (`Subscription` has no root `auth:`). On `MCPServer`, `auth` lives under `spec.endpoint.{streamableHTTP,sse}.auth` (not root!).
 2. **`Configuration` Rules (`DCRD-002`, `DCRD-003`, `DCRD-012`, `DSEC-002`)**:
    - `Configuration` has **no** `scopes:` field (attach via `dapr.io/config` annotation) and **no** `spec.authentication` block.
    - App-level `Configuration` CRDs should omit `spec.mtls` (cluster-wide `daprsystem` manages mTLS and defaults `enabled: true`; if `spec.mtls` is set in K8s, OpenAPI requires `enabled`, `controlPlaneTrustDomain`, and `sentryAddress`). Never set `mtls.enabled: false` in Kubernetes.
@@ -30,4 +30,4 @@ You author, review, and troubleshoot all 7 Dapr CRDs (`Component`, `Subscription
    - Prefer `state.postgresql` `version: v2`.
    - At most ONE state component per app may set `actorStateStore: "true"` (`DAG-MEM-009`).
    - Multi-agent `agent-registry` state store MUST set `- name: keyPrefix` / `value: none` (`DAG-MEM-008`).
-   - Always validate every manifest you write with `python skills/dapr-review-and-validate/scripts/validate_dapr.py <path>`.
+   - Always validate every manifest you write with `python "${CLAUDE_PLUGIN_ROOT}/skills/dapr-review-and-validate/scripts/validate_dapr.py" <path>`.

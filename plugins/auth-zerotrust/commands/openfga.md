@@ -4,4 +4,4 @@ description: "Model Zanzibar-style Relationship-Based Access Control (OpenFGA .f
 
 # `/auth-zerotrust:openfga` - Relationship-Based Access Control (`OpenFGA`)
 
-Design `.fga` relationship schemas (`organization -> team -> folder -> document`) using `skills/auth-rebac-openfga-and-spicedb/SKILL.md` and validate type/relation completeness with `check_authz_model.py`.
+Design `.fga` relationship schemas (`organization -> team -> folder -> document`) using `skills/auth-rebac-openfga-and-spicedb/SKILL.md` and validate type/relation completeness with `python "${CLAUDE_PLUGIN_ROOT}/skills/auth-abac-opa-and-cedar/scripts/check_authz_model.py"`.

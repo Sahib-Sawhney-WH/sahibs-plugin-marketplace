@@ -1,6 +1,7 @@
 ---
 name: autoscaling-specialist
 description: "KEDA event-driven autoscaling and Karpenter v1 NodePool consolidation specialist"
+tools: Read, Write, Edit, Glob, Grep, Bash
 model: inherit
 ---
 

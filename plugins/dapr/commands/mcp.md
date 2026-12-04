@@ -15,7 +15,7 @@ Configure or scaffold **Model Context Protocol (MCP)** integrations with Dapr us
 2. **Declare Sidecar `kind: MCPServer` (`dapr.io/v1alpha1`, Dapr 1.19+)**:
    - Auto-discovered by `DurableAgent` (`dapr-agents>=1.0.4`) and callable from Python via `from dapr.ext.workflow.aio import DaprMCPClient`.
    - Configure **exactly one** transport (`streamableHTTP`, `sse`, or `stdio`), transport-level `auth` (`secretStore`, `oauth2`, or `spiffe` JWT), root `scopes:`, and optional durable workflow middleware (`beforeCallTool`, `afterCallTool`, `afterListTools` with `mutate: true`).
-   - Validate generated YAML with `python skills/dapr-review-and-validate/scripts/validate_dapr.py <file>`.
+   - Validate generated YAML with `python "${CLAUDE_PLUGIN_ROOT}/skills/dapr-review-and-validate/scripts/validate_dapr.py" <file>`.
 
 ## Examples
 

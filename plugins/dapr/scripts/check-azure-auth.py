@@ -146,7 +146,7 @@ def check_resource_group_access(resource_group: Optional[str] = None) -> Dict[st
     return {"access": True}
 
 
-def validate_for_container_apps() -> Dict[str, Any]:
+def validate_for_container_apps(resource_group: Optional[str] = None) -> Dict[str, Any]:
     """Validate environment for Azure Container Apps deployment."""
     results = {
         "valid": True,
@@ -179,10 +179,14 @@ def validate_for_container_apps() -> Dict[str, Any]:
         results["warnings"].append(ext_check.get("fix", "Run: az extension add --name containerapp"))
 
     # Check resource group access
-    rg_check = check_resource_group_access()
+    rg_check = check_resource_group_access(resource_group=resource_group)
     results["checks"].append({"name": "Resource Group Access", "result": rg_check})
     if not rg_check.get("access"):
-        results["warnings"].append(rg_check.get("error", "Limited resource group access"))
+        if resource_group:
+            results["valid"] = False
+            results["errors"].append(rg_check.get("error", f"Cannot access resource group: {resource_group}"))
+        else:
+            results["warnings"].append(rg_check.get("error", "Limited resource group access"))
 
     return results
 
@@ -213,7 +217,7 @@ def main():
     args = parser.parse_args()
 
     # Run validation
-    results = validate_for_container_apps()
+    results = validate_for_container_apps(resource_group=args.resource_group)
 
     if args.json:
         print(json.dumps(results, indent=2))

@@ -12,7 +12,7 @@ NO COMPLETION CLAIMS WITHOUT FRESH, NON-VACUOUS RUNTIME EVIDENCE IN THIS TURN.
 Never say *"should work"*, *"looks good"*, or trust a previous run or a subagent's unverified claim. Run [`./scripts/verify_evidence.py`](./scripts/verify_evidence.py) (or execute the full commands directly and inspect exit code + test counts):
 
 ```bash
-python skills/apex-verify-and-prove/scripts/verify_evidence.py --cmd "pytest -q" --cmd "python app.py --healthcheck"
+python "${CLAUDE_SKILL_DIR}/scripts/verify_evidence.py" --cmd "pytest -q" --cmd "python app.py --healthcheck"
 ```
 
 ### What Counts vs What Fails

@@ -3,7 +3,7 @@
 ## 1. Single-Record CRUD (`PowerPlatform-Dataverse-Client >= 1.0.0`)
 
 ```python
-from PowerPlatform.Dataverse import DataverseClient
+from PowerPlatform.Dataverse.client import DataverseClient
 
 with DataverseClient(base_url, credential) as client:
     # Create

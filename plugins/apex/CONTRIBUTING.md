@@ -1,4 +1,4 @@
-# Contributing to Apex (`v1.2.0`)
+# Contributing to Apex (`v1.2.1`)
 
 Every change to Apex applies its own rules: subtract before adding, prove changes work, and encode recurring fixes in validators or tests.
 

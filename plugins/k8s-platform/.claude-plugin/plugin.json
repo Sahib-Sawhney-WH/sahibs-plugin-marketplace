@@ -1,7 +1,7 @@
 {
   "name": "k8s-platform",
   "displayName": "K8s Platform - Gateway API, Argo CD, KEDA, External Secrets & Kyverno Plugin",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Modern Kubernetes platform engineering plugin for Gateway API v1, Argo CD ApplicationSets, KEDA, Karpenter v1, External Secrets Operator, Cert-Manager, Pod Security Standards, and Kyverno/CEL. Includes 8 skills, 10 slash commands, 5 subagents, Ingress-to-Gateway converter CLI, and live PostToolUse CRD guardrails.",
   "author": {
     "name": "Sahib Sawhney",

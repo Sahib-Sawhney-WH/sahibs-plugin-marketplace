@@ -1,4 +1,4 @@
-# Microsoft Dataverse & Power Platform Master Plugin (`v2.0.1`)
+# Microsoft Dataverse & Power Platform Master Plugin (`v2.1.0`)
 
 [![Validate Plugins](https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace/actions/workflows/ci.yml/badge.svg)](https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace/actions/workflows/ci.yml)
 
@@ -13,7 +13,7 @@ Covers **22 resilient MCP tools** (auto-connect, keyless `DefaultAzureCredential
 ### Claude Code (Marketplace)
 ```bash
 /plugin marketplace add Sahib-Sawhney-WH/sahibs-plugin-marketplace
-/plugin install dataverse
+/plugin install dataverse@sahibs-plugin-marketplace
 ```
 
 ### Universal Skills CLI (Claude Code, Cursor, Codex, Antigravity, Windsurf, Cline, Copilot, OpenCode)
@@ -32,7 +32,7 @@ pip install -r plugins/dataverse/mcp/requirements.txt
 
 ---
 
-## What's Inside (`v2.0.1`)
+## What's Inside (`v2.1.0`)
 
 ### 1. 22-Tool Resilient Dataverse MCP Server (`mcp/dataverse_server.py`)
 

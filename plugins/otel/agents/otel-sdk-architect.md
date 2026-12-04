@@ -1,6 +1,7 @@
 ---
 name: otel-sdk-architect
 description: "OpenTelemetry SDK and W3C context propagation architect for Python, .NET, TypeScript, Go, and Java"
+tools: Read, Write, Edit, Glob, Grep, Bash
 model: inherit
 ---
 

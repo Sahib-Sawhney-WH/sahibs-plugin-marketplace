@@ -141,6 +141,82 @@ spec:
         codes = {f.code for f in v.findings}
         assert {"KPLAT-API-001", "KPLAT-SEC-001", "KPLAT-PDB-001", "KPLAT-KEDA-001", "KPLAT-GW-001"} <= codes
 
+    def test_catches_privileged_cronjob_bare_pod_initcontainer_and_single_replica_pdb(self, temp_dir):
+        cron_and_pod = temp_dir / "cron_pod.yaml"
+        cron_and_pod.write_text(
+            """
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: nightly
+spec:
+  schedule: "0 2 * * *"
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          hostNetwork: true
+          containers:
+            - name: c
+              image: alpine:latest
+              securityContext:
+                privileged: true
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: debug-pod
+spec:
+  initContainers:
+    - name: init
+      image: busybox
+  containers:
+    - name: app
+      image: ghcr.io/acme/app:1.0.0
+      securityContext:
+        runAsNonRoot: true
+        allowPrivilegeEscalation: false
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: solo
+  namespace: apps
+spec:
+  replicas: 1
+  template:
+    metadata:
+      labels:
+        app: solo
+    spec:
+      securityContext:
+        runAsNonRoot: true
+      containers:
+        - name: app
+          image: ghcr.io/acme/solo:1.0.0
+          securityContext:
+            allowPrivilegeEscalation: false
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: solo-pdb
+  namespace: apps
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: solo
+""",
+            encoding="utf-8",
+        )
+        v = val_mod.K8sPlatformValidator()
+        assert not v.validate_paths([cron_and_pod])
+        msgs = "\n".join(f.message for f in v.findings)
+        assert "CronJob" in msgs
+        assert "Pod" in msgs
+        assert "replicas: 1" in msgs
+
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="Node.js required for hook test")
 class TestK8sPlatformHook:

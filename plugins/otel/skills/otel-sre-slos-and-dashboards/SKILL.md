@@ -12,9 +12,11 @@ Replace noisy static-threshold pager spam with Google SRE multi-window, multi-bu
 Generate verified `PrometheusRule` multi-burn-rate YAML and Grafana correlation datasource snippets for any service:
 
 ```bash
-python skills/otel-sre-slos-and-dashboards/scripts/generate_slo_alerts.py \
+python "${CLAUDE_SKILL_DIR}/scripts/generate_slo_alerts.py" \
   --service orders-api --slo 99.9 --metric-type http --emit-dir ./monitoring
 ```
+
+> **Resource Label Note**: By default, OTLP -> Prometheus/Mimir maps `service.name` (`service.namespace`/`service.name`) onto the `job` label (`--service-label job`). Pass `--service-label service_name` when Collector `resource_to_telemetry_conversion.enabled: true` or Mimir `promote_resource_attributes: [service.name]` is enabled.
 
 ---
 
@@ -27,9 +29,9 @@ For a 30-day error budget (`1 - SLO`, e.g. `0.001` for `99.9%`):
 
 ## 2. Collector Self-Monitoring Alerts (Never Fly Blind)
 
-Always alert on the Collector itself (`otelcol_*` metrics):
-- `rate(otelcol_processor_refused_spans_total[5m]) > 0` (`memory_limiter` shedding load - scale Collector pods).
-- `rate(otelcol_exporter_send_failed_spans_total[5m]) > 0` or `rate(otelcol_exporter_send_failed_log_records_total[5m]) > 0` (backend auth/network failure).
+Always alert on the Collector itself (`otelcol_*` metrics; note `otelcol-contrib >= 0.114` omits `_total` by default unless `without_type_suffix: false` is set):
+- `rate({__name__=~"otelcol_processor_refused_spans(_total)?"}[5m]) > 0` (`memory_limiter` shedding load - scale Collector pods).
+- `rate({__name__=~"otelcol_exporter_(send|enqueue)_failed_spans(_total)?"}[5m]) > 0` or `rate({__name__=~"otelcol_exporter_(send|enqueue)_failed_log_records(_total)?"}[5m]) > 0` (backend auth/network failure or full `sending_queue`).
 - `otelcol_exporter_queue_size / otelcol_exporter_queue_capacity > 0.85` (queue nearing drop threshold).
 
 ## 3. Grafana `Metrics <-> Traces <-> Logs` Correlation

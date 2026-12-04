@@ -29,7 +29,7 @@ pac solution export --name ContosoCore --path ./out/ContosoCore_managed.zip --ma
 pac solution unpack --zipfile ./out/ContosoCore.zip --folder ./src/ContosoCore --packagetype Both --allowDelete true
 
 # 4. Run static Power Apps Solution Checker + local XML validator
-python skills/dataverse-review-and-validate/scripts/validate_dataverse_xml.py ./src/ContosoCore
+python "${CLAUDE_SKILL_DIR}/../dataverse-review-and-validate/scripts/validate_dataverse_xml.py" ./src/ContosoCore
 pac solution check --path ./out/ContosoCore_managed.zip --geo UnitedStates
 
 # 5. Generate & populate target Deployment Settings JSON (Connection References + Env Vars)

@@ -1,6 +1,7 @@
 ---
 name: finops-iac-reviewer
 description: "Cloud IaC FinOps specialist for free Gateway Endpoints, NAT Gateway savings, tagging, and SKU right-sizing"
+tools: Read, Glob, Grep, Bash
 model: inherit
 ---
 

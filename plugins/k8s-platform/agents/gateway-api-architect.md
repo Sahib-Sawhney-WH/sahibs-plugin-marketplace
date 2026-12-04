@@ -1,6 +1,7 @@
 ---
 name: gateway-api-architect
 description: "Kubernetes Gateway API v1 (Gateway, HTTPRoute, GRPCRoute, ReferenceGrant) and Ingress migration specialist"
+tools: Read, Write, Edit, Glob, Grep, Bash
 model: inherit
 ---
 

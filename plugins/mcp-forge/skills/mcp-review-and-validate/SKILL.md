@@ -12,5 +12,5 @@ Run `scripts/validate_mcp_server.py` across MCP server source code and `.mcp.jso
 
 ## Automated Audit Command
 ```bash
-python skills/mcp-review-and-validate/scripts/validate_mcp_server.py <target-dir>
+python "${CLAUDE_SKILL_DIR}/scripts/validate_mcp_server.py" <target-dir>
 ```

@@ -4,4 +4,4 @@ description: "Audit .bicep, .bicepparam, and .tf files for missing Private DNS Z
 
 # `/cloud-iac:audit` - Static IaC Security & Networking Audit
 
-Run `python skills/iac-review-and-validate/scripts/validate_iac.py .` and remediate all `IAC-SEC-*`, `IAC-NET-*`, `IAC-OIDC-*`, `IAC-TF-*`, and `IAC-DATA-*` findings.
+Run `python "${CLAUDE_PLUGIN_ROOT}/skills/iac-review-and-validate/scripts/validate_iac.py" .` and remediate all `IAC-SEC-*`, `IAC-NET-*`, `IAC-OIDC-*`, `IAC-TF-*`, and `IAC-DATA-*` findings.

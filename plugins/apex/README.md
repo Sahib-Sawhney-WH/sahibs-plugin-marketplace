@@ -1,4 +1,4 @@
-# Apex (`v1.2.0`)
+# Apex (`v1.2.1`)
 
 [![Validate Plugins](https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace/actions/workflows/ci.yml/badge.svg)](https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace/actions/workflows/ci.yml)
 
@@ -13,7 +13,7 @@ Built from [`obra/superpowers`](https://github.com/obra/superpowers) and [`curso
 ```bash
 # Claude Code Marketplace
 /plugin marketplace add Sahib-Sawhney-WH/sahibs-plugin-marketplace
-/plugin install apex
+/plugin install apex@sahibs-plugin-marketplace
 
 # Universal Skills CLI (Claude Code, Cursor, Codex, Antigravity, Copilot, Windsurf, Cline, OpenCode)
 npx skills add Sahib-Sawhney-WH/sahibs-plugin-marketplace/plugins/apex
@@ -28,7 +28,7 @@ For Cursor marketplace installs, add `Sahib-Sawhney-WH/sahibs-plugin-marketplace
 
 ---
 
-## How It Works (`v1.2.0`)
+## How It Works (`v1.2.1`)
 
 Small changes should not get stuck in a 20-minute spec loop, and large changes should not start coding on a guess. By default (`adaptive`), Apex sizes the workflow to the task:
 

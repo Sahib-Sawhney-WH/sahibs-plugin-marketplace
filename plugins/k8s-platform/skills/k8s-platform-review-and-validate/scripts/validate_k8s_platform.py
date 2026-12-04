@@ -1,42 +1,50 @@
 #!/usr/bin/env python3
 """
-Kubernetes Platform Engineering Multi-CRD Validator (v1.0)
-Validates Gateway API v1, Argo CD, KEDA, Karpenter v1, External Secrets, Cert-Manager,
-Restricted Pod Security Standards, PodDisruptionBudgets, and Kyverno / Admission policies.
+Kubernetes Platform Engineering Multi-CRD Validator (v1.0.1)
+Validates Gateway API v1, Argo CD, KEDA, Karpenter v1, External Secrets v1, Cert-Manager v1,
+Restricted Pod Security Standards (across Pod, CronJob, Deployment, StatefulSet, DaemonSet, Job,
+ReplicaSet, initContainers, and ephemeralContainers), PodDisruptionBudgets, and Admission policies.
 
 Enforces:
-  - KPLAT-API-001:  Retired `apiVersion` or removed `kind` (`karpenter.sh/v1alpha5` `Provisioner`, `gateway.networking.k8s.io/v1alpha2`, `external-secrets.io/v1alpha1`, `networking.k8s.io/v1beta1` `Ingress`)
-  - KPLAT-SEC-001:  `privileged: true`, `hostNetwork: true`, `:latest` image tag, or missing `runAsNonRoot` / `allowPrivilegeEscalation: false`
-  - KPLAT-PDB-001:  Node-drain deadlock `PodDisruptionBudget` (`maxUnavailable: 0` / `"0%"` or `minAvailable: "100%"`)
-  - KPLAT-GW-001:   Cross-namespace `HTTPRoute` / `GRPCRoute` `backendRefs` without matching `ReferenceGrant` in target namespace
+  - KPLAT-API-001:  Retired/invalid `apiVersion` or removed `kind` (`karpenter.sh/v1alpha5` `Provisioner`, `EC2NodeClass` under `karpenter.sh/v1`, ESO `v1alpha1`/`v1beta1`, `networking.k8s.io/v1beta1` `Ingress`)
+  - KPLAT-SEC-001:  `privileged: true`, `hostNetwork`/`hostPID`/`hostIPC: true`, `:latest`/untagged image, or missing `runAsNonRoot` / `allowPrivilegeEscalation: false`
+  - KPLAT-PDB-001:  Node-drain deadlock `PodDisruptionBudget` (`maxUnavailable: 0`/`"0%"`, `minAvailable: "100%"`, both fields set, or `minAvailable >= replicas`)
+  - KPLAT-GW-001:   Cross-namespace `HTTPRoute`/`GRPCRoute` `backendRefs` or `Gateway` `certificateRefs` without matching `ReferenceGrant` in target namespace
   - KPLAT-KEDA-001: Both `HorizontalPodAutoscaler` and KEDA `ScaledObject` targeting the same workload
-  - KPLAT-ARGO-001: Argo CD `Application` syncing CRD paths without `ServerSideApply=true`
-  - KPLAT-ESO-001:  `ExternalSecret` missing `secretStoreRef` or setting `refreshInterval: "0"`
-  - KPLAT-ADM-001:  `ValidatingWebhookConfiguration` / Kyverno `ClusterPolicy` with `failurePolicy: Fail` missing `kube-system` exclusion
+  - KPLAT-ARGO-001: Argo CD `Application` / `ApplicationSet` syncing CRD paths without `ServerSideApply=true`
+  - KPLAT-ESO-001:  `ExternalSecret` missing `secretStoreRef.name` or setting `refreshInterval: "0"` without `CreatedOnce`/`OnChange`
+  - KPLAT-ADM-001:  `ValidatingWebhookConfiguration` / `MutatingWebhookConfiguration` / Kyverno `ClusterPolicy` with `failurePolicy: Fail` missing `kube-system` exclusion
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Set, Tuple
+from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 import yaml
 
 SKIP_DIRS = {".git", ".venv", "venv", "node_modules", "__pycache__", "dist", "build"}
+HELM_CONTROL_RE = re.compile(r"\{\{-?\s*(?:if|range|with|define|include|template)\b")
 RETIRED_API_VERSIONS: Dict[str, str] = {
     "gateway.networking.k8s.io/v1alpha2": "gateway.networking.k8s.io/v1 (or v1beta1 for ReferenceGrant)",
     "karpenter.sh/v1alpha5": "karpenter.sh/v1 (NodePool)",
+    "karpenter.sh/v1beta1": "karpenter.sh/v1 (NodePool)",
     "karpenter.k8s.aws/v1alpha1": "karpenter.k8s.aws/v1 (EC2NodeClass)",
-    "external-secrets.io/v1alpha1": "external-secrets.io/v1beta1 or external-secrets.io/v1",
-    "kubernetes-client.io/v1": "external-secrets.io/v1beta1 (ExternalSecret)",
+    "karpenter.k8s.aws/v1beta1": "karpenter.k8s.aws/v1 (EC2NodeClass)",
+    "kubernetes-client.io/v1": "external-secrets.io/v1 (ExternalSecret)",
     "certmanager.k8s.io/v1alpha1": "cert-manager.io/v1",
     "cert-manager.io/v1alpha2": "cert-manager.io/v1",
     "networking.k8s.io/v1beta1": "gateway.networking.k8s.io/v1 (HTTPRoute) or networking.k8s.io/v1",
     "extensions/v1beta1": "apps/v1 or gateway.networking.k8s.io/v1",
+    "policy/v1beta1": "policy/v1 (PodDisruptionBudget)",
+    "autoscaling/v2beta1": "autoscaling/v2 (HorizontalPodAutoscaler)",
+    "autoscaling/v2beta2": "autoscaling/v2 (HorizontalPodAutoscaler)",
+    "batch/v1beta1": "batch/v1 (CronJob)",
 }
 
 
@@ -53,10 +61,16 @@ class K8sFinding:
 class K8sPlatformValidator:
     def __init__(self) -> None:
         self.findings: List[K8sFinding] = []
-        self._hpa_targets: Dict[Tuple[str, str], str] = {}
-        self._keda_targets: Dict[Tuple[str, str], str] = {}
-        self._cross_ns_backends: List[Tuple[str, str, str, str]] = []  # (from_ns, to_ns, kind, loc)
-        self._ref_grants: Set[Tuple[str, str]] = set()  # (from_ns, target_ns)
+        self._hpa_targets: Dict[Tuple[str, str, str], str] = {}
+        self._keda_targets: Dict[Tuple[str, str, str], str] = {}
+        # (from_ns, from_kind, to_ns, to_kind, to_name, loc)
+        self._cross_ns_refs: List[Tuple[str, str, str, str, str, str]] = []
+        # list of (from_ns, from_kind, target_ns, to_kind, optional_to_name)
+        self._ref_grants: List[Tuple[str, str, str, str, str]] = []
+        # (ns, labels_tuple, replicas)
+        self._workloads: List[Tuple[str, Dict[str, str], int]] = []
+        # (ns, match_labels, min_avail_int, pdb_name, loc)
+        self._pdbs: List[Tuple[str, Dict[str, str], int, str, str]] = []
 
     def add(self, code: str, severity: str, location: str, message: str, why: str, fix: str) -> None:
         self.findings.append(K8sFinding(code, severity, location, message, why, fix))
@@ -76,8 +90,10 @@ class K8sPlatformValidator:
 
         self._hpa_targets.clear()
         self._keda_targets.clear()
-        self._cross_ns_backends.clear()
+        self._cross_ns_refs.clear()
         self._ref_grants.clear()
+        self._workloads.clear()
+        self._pdbs.clear()
 
         for f in files:
             self._validate_file(f)
@@ -90,11 +106,11 @@ class K8sPlatformValidator:
             raw = filepath.read_text(encoding="utf-8")
         except Exception:  # noqa: BLE001
             return
-        if "{{" in raw:
-            return
         try:
             docs = list(yaml.safe_load_all(raw))
         except Exception as exc:  # noqa: BLE001
+            if HELM_CONTROL_RE.search(raw):
+                return
             self.add("PARSE-001", "CRITICAL", str(filepath), f"YAML parse error: {exc}", "Invalid YAML.", "Fix syntax.")
             return
 
@@ -120,67 +136,154 @@ class K8sPlatformValidator:
                 "Removed or deprecated API versions are rejected by modern Kubernetes clusters.",
                 f"Upgrade to `{RETIRED_API_VERSIONS[api]}`.",
             )
-        if kind == "Provisioner" and "karpenter" in api:
+        elif kind in {"Provisioner", "AWSNodeTemplate"} and "karpenter" in api:
             self.add(
                 "KPLAT-API-001",
                 "CRITICAL",
                 loc,
-                f"Removed Karpenter `Provisioner` `{name}` used",
-                "Karpenter v1 replaced `Provisioner` with `karpenter.sh/v1` `NodePool`.",
-                "Migrate to `apiVersion: karpenter.sh/v1` `kind: NodePool`.",
+                f"Removed Karpenter `{kind}` `{name}` used",
+                "Karpenter v1 replaced `Provisioner` / `AWSNodeTemplate` with `karpenter.sh/v1` `NodePool` and `karpenter.k8s.aws/v1` `EC2NodeClass`.",
+                "Migrate to `apiVersion: karpenter.sh/v1` `kind: NodePool` and provider `*NodeClass`.",
+            )
+        elif kind == "EC2NodeClass" and api == "karpenter.sh/v1":
+            self.add(
+                "KPLAT-API-001",
+                "CRITICAL",
+                loc,
+                f"`EC2NodeClass` `{name}` uses wrong group `karpenter.sh/v1`",
+                "Provider NodeClasses live in provider API groups, not core `karpenter.sh/v1`.",
+                "Set `apiVersion: karpenter.k8s.aws/v1`.",
+            )
+        elif kind == "AKSNodeClass" and api == "karpenter.sh/v1":
+            self.add(
+                "KPLAT-API-001",
+                "CRITICAL",
+                loc,
+                f"`AKSNodeClass` `{name}` uses wrong group `karpenter.sh/v1`",
+                "Azure Karpenter `AKSNodeClass` lives in `karpenter.azure.com`, not `karpenter.sh/v1`.",
+                "Set `apiVersion: karpenter.azure.com/v1beta1`.",
+            )
+        elif kind in {"Gateway", "GatewayClass", "HTTPRoute"} and api == "gateway.networking.k8s.io/v1beta1":
+            self.add(
+                "KPLAT-API-001",
+                "CRITICAL",
+                loc,
+                f"`{kind}` `{name}` uses legacy `gateway.networking.k8s.io/v1beta1`",
+                f"`{kind}` graduated to `gateway.networking.k8s.io/v1`.",
+                "Upgrade `apiVersion` to `gateway.networking.k8s.io/v1`.",
+            )
+        elif kind == "ReferenceGrant" and api == "gateway.networking.k8s.io/v1":
+            self.add(
+                "KPLAT-API-001",
+                "CRITICAL",
+                loc,
+                f"`ReferenceGrant` `{name}` uses non-existent `gateway.networking.k8s.io/v1`",
+                "`ReferenceGrant` is served under `gateway.networking.k8s.io/v1beta1` in Gateway API Standard.",
+                "Set `apiVersion: gateway.networking.k8s.io/v1beta1`.",
+            )
+        elif kind in {"ExternalSecret", "SecretStore", "ClusterSecretStore"} and api == "external-secrets.io/v1alpha1":
+            self.add(
+                "KPLAT-API-001",
+                "CRITICAL",
+                loc,
+                f"`{kind}` `{name}` uses removed `external-secrets.io/v1alpha1`",
+                "External Secrets Operator removed `v1alpha1` for ExternalSecret and SecretStore.",
+                "Upgrade to `apiVersion: external-secrets.io/v1`.",
+            )
+        elif kind in {"ExternalSecret", "SecretStore", "ClusterSecretStore"} and api == "external-secrets.io/v1beta1":
+            self.add(
+                "KPLAT-API-001",
+                "WARNING",
+                loc,
+                f"`{kind}` `{name}` uses `external-secrets.io/v1beta1` (removed in ESO v0.17+)",
+                "External Secrets Operator v0.17.0+ stopped serving `v1beta1` in favor of `external-secrets.io/v1`.",
+                "Upgrade `apiVersion` to `external-secrets.io/v1`.",
             )
 
-        if kind in {"Deployment", "StatefulSet", "DaemonSet", "Job"}:
-            self._check_workload_security(kind, name, spec, loc)
+        if kind in {"Deployment", "StatefulSet", "DaemonSet", "Job", "ReplicaSet", "Pod", "CronJob"}:
+            self._check_workload_security(kind, name, ns, spec, loc)
         elif kind == "PodDisruptionBudget":
-            self._check_pdb(name, spec, loc)
+            self._check_pdb(name, ns, spec, loc)
+        elif kind == "Gateway":
+            self._check_gateway(name, ns, spec, loc)
         elif kind in {"HTTPRoute", "GRPCRoute"}:
             self._check_route(kind, name, ns, spec, loc)
         elif kind == "ReferenceGrant":
             self._record_reference_grant(ns, spec)
         elif kind == "HorizontalPodAutoscaler":
-            tgt = (spec.get("scaleTargetRef") or {}).get("name")
+            ref = spec.get("scaleTargetRef") if isinstance(spec.get("scaleTargetRef"), dict) else {}
+            tgt = ref.get("name")
+            tkind = str(ref.get("kind", "Deployment"))
             if tgt:
-                self._hpa_targets[(ns, str(tgt))] = loc
+                self._hpa_targets[(ns, tkind, str(tgt))] = loc
         elif kind == "ScaledObject":
-            tgt = (spec.get("scaleTargetRef") or {}).get("name")
+            ref = spec.get("scaleTargetRef") if isinstance(spec.get("scaleTargetRef"), dict) else {}
+            tgt = ref.get("name")
+            tkind = str(ref.get("kind", "Deployment"))
             if tgt:
-                self._keda_targets[(ns, str(tgt))] = loc
-        elif kind == "Application" and api.startswith("argoproj.io/"):
-            self._check_argo_app(name, spec, loc)
+                self._keda_targets[(ns, tkind, str(tgt))] = loc
+        elif kind in {"Application", "ApplicationSet"} and api.startswith("argoproj.io/"):
+            self._check_argo_app(kind, name, spec, loc)
         elif kind == "ExternalSecret":
             self._check_external_secret(name, spec, loc)
-        elif kind in {"ValidatingWebhookConfiguration", "ClusterPolicy"}:
+        elif kind in {"ValidatingWebhookConfiguration", "MutatingWebhookConfiguration", "ClusterPolicy"}:
             self._check_admission(kind, name, doc, spec, loc)
 
-    def _check_workload_security(self, kind: str, name: str, spec: Dict[str, Any], loc: str) -> None:
-        tpl_spec = ((spec.get("template") or {}).get("spec")) if isinstance(spec.get("template"), dict) else {}
+    def _extract_pod_spec_and_labels(self, kind: str, spec: Dict[str, Any]) -> Tuple[Optional[Dict[str, Any]], Dict[str, str]]:
+        if kind == "Pod":
+            return spec, {}
+        if kind == "CronJob":
+            jt = spec.get("jobTemplate") if isinstance(spec.get("jobTemplate"), dict) else {}
+            jt_spec = jt.get("spec") if isinstance(jt.get("spec"), dict) else {}
+            tpl = jt_spec.get("template") if isinstance(jt_spec.get("template"), dict) else {}
+            pod_spec = tpl.get("spec") if isinstance(tpl.get("spec"), dict) else None
+            tpl_meta = tpl.get("metadata") if isinstance(tpl.get("metadata"), dict) else {}
+            labels = tpl_meta.get("labels") if isinstance(tpl_meta.get("labels"), dict) else {}
+            return pod_spec, {str(k): str(v) for k, v in labels.items()}
+        tpl = spec.get("template") if isinstance(spec.get("template"), dict) else {}
+        pod_spec = tpl.get("spec") if isinstance(tpl.get("spec"), dict) else None
+        tpl_meta = tpl.get("metadata") if isinstance(tpl.get("metadata"), dict) else {}
+        labels = tpl_meta.get("labels") if isinstance(tpl_meta.get("labels"), dict) else {}
+        return pod_spec, {str(k): str(v) for k, v in labels.items()}
+
+    def _check_workload_security(self, kind: str, name: str, ns: str, spec: Dict[str, Any], loc: str) -> None:
+        tpl_spec, pod_labels = self._extract_pod_spec_and_labels(kind, spec)
+        if kind in {"Deployment", "StatefulSet", "ReplicaSet"} and pod_labels:
+            raw_rep = spec.get("replicas", 1)
+            replicas = int(raw_rep) if isinstance(raw_rep, int) else 1
+            self._workloads.append((ns, pod_labels, replicas))
+
         if not isinstance(tpl_spec, dict):
             return
-        if tpl_spec.get("hostNetwork") is True or tpl_spec.get("hostPID") is True:
+        if tpl_spec.get("hostNetwork") is True or tpl_spec.get("hostPID") is True or tpl_spec.get("hostIPC") is True:
             self.add(
                 "KPLAT-SEC-001",
                 "CRITICAL",
-                f"{loc}:spec.template.spec",
-                f"`{kind}` `{name}` enables `hostNetwork` or `hostPID`",
-                "Breaks pod network/process namespace isolation and fails Restricted Pod Security Standards.",
-                "Remove `hostNetwork: true` / `hostPID: true` on application workloads.",
+                f"{loc}:podSpec",
+                f"`{kind}` `{name}` enables `hostNetwork`, `hostPID`, or `hostIPC`",
+                "Breaks pod network/process/IPC namespace isolation and fails Restricted Pod Security Standards.",
+                "Remove `hostNetwork: true`, `hostPID: true`, and `hostIPC: true` on application workloads.",
             )
         pod_sc = tpl_spec.get("securityContext") if isinstance(tpl_spec.get("securityContext"), dict) else {}
         pod_non_root = pod_sc.get("runAsNonRoot") is True
 
-        for c in tpl_spec.get("containers") or []:
-            if not isinstance(c, dict):
-                continue
+        all_containers: List[Dict[str, Any]] = []
+        for field_name in ("containers", "initContainers", "ephemeralContainers"):
+            items = tpl_spec.get(field_name)
+            if isinstance(items, list):
+                all_containers.extend(c for c in items if isinstance(c, dict))
+
+        for c in all_containers:
             cname = str(c.get("name", "app"))
-            img = str(c.get("image", ""))
-            if img.endswith(":latest") or (img and ":" not in img and "@" not in img):
+            img = str(c.get("image", "")).strip()
+            last_seg = img.rsplit("/", 1)[-1] if img else ""
+            if img and (img.endswith(":latest") or (":" not in last_seg and "@" not in img)):
                 self.add(
                     "KPLAT-SEC-001",
                     "CRITICAL",
                     f"{loc}:container.{cname}.image",
-                    f"Container `{cname}` in `{name}` uses mutable image tag `{img}`",
-                    "Mutable `:latest` tags break reproducible rollbacks and supply-chain verification.",
+                    f"Container `{cname}` in `{kind}` `{name}` uses mutable or untagged image `{img}`",
+                    "Mutable `:latest` or untagged images break reproducible rollbacks and supply-chain verification.",
                     "Pin an immutable semantic version tag or `@sha256:...` digest.",
                 )
             csc = c.get("securityContext") if isinstance(c.get("securityContext"), dict) else {}
@@ -189,23 +292,37 @@ class K8sPlatformValidator:
                     "KPLAT-SEC-001",
                     "CRITICAL",
                     f"{loc}:container.{cname}.securityContext",
-                    f"Container `{cname}` in `{name}` runs with `privileged: true`",
+                    f"Container `{cname}` in `{kind}` `{name}` runs with `privileged: true`",
                     "Grants full host root capabilities and trivial container escape.",
                     "Set `privileged: false`, `allowPrivilegeEscalation: false`, and `capabilities.drop: [\"ALL\"]`.",
                 )
-            if csc.get("allowPrivilegeEscalation") is not False or not (pod_non_root or csc.get("runAsNonRoot") is True):
+            effective_non_root = (
+                (csc.get("runAsNonRoot") is True or (pod_non_root and csc.get("runAsNonRoot") is not False))
+                and csc.get("runAsUser") != 0
+                and pod_sc.get("runAsUser") != 0
+            )
+            if csc.get("allowPrivilegeEscalation") is not False or not effective_non_root:
                 self.add(
                     "KPLAT-SEC-001",
                     "CRITICAL",
                     f"{loc}:container.{cname}.securityContext",
-                    f"Container `{cname}` in `{name}` omits `runAsNonRoot: true` or `allowPrivilegeEscalation: false`",
+                    f"Container `{cname}` in `{kind}` `{name}` violates Restricted PSS (`runAsNonRoot: true` / `allowPrivilegeEscalation: false`)",
                     "Violates Kubernetes Restricted Pod Security Standards (`pod-security.kubernetes.io/enforce: restricted`).",
-                    "Set `runAsNonRoot: true` and `allowPrivilegeEscalation: false`.",
+                    "Set `runAsNonRoot: true` (non-zero `runAsUser`) and `allowPrivilegeEscalation: false`.",
                 )
 
-    def _check_pdb(self, name: str, spec: Dict[str, Any], loc: str) -> None:
+    def _check_pdb(self, name: str, ns: str, spec: Dict[str, Any], loc: str) -> None:
         max_unavail = spec.get("maxUnavailable")
         min_avail = spec.get("minAvailable")
+        if max_unavail is not None and min_avail is not None:
+            self.add(
+                "KPLAT-PDB-001",
+                "CRITICAL",
+                loc,
+                f"`PodDisruptionBudget` `{name}` sets both `minAvailable` and `maxUnavailable`",
+                "Kubernetes rejects PodDisruptionBudgets specifying both fields simultaneously.",
+                "Specify only `maxUnavailable: 1` (recommended) or `minAvailable`, never both.",
+            )
         if max_unavail in (0, "0", "0%") or str(min_avail).strip() == "100%":
             self.add(
                 "KPLAT-PDB-001",
@@ -215,6 +332,22 @@ class K8sPlatformValidator:
                 "Permanently blocks `kubectl drain`, node OS patching, and Karpenter consolidation.",
                 "Set `maxUnavailable: 1` (or `\"25%\"`) and run `replicas >= 2`.",
             )
+        if isinstance(min_avail, int) and min_avail >= 1:
+            sel = spec.get("selector") if isinstance(spec.get("selector"), dict) else {}
+            ml = sel.get("matchLabels") if isinstance(sel.get("matchLabels"), dict) else {}
+            if ml:
+                self._pdbs.append((ns, {str(k): str(v) for k, v in ml.items()}, min_avail, name, loc))
+
+    def _check_gateway(self, name: str, ns: str, spec: Dict[str, Any], loc: str) -> None:
+        for listener in spec.get("listeners") or []:
+            if not isinstance(listener, dict):
+                continue
+            tls = listener.get("tls") if isinstance(listener.get("tls"), dict) else {}
+            for cref in tls.get("certificateRefs") or []:
+                if isinstance(cref, dict) and cref.get("namespace") and str(cref["namespace"]) != ns:
+                    ckind = str(cref.get("kind", "Secret"))
+                    cname = str(cref.get("name", ""))
+                    self._cross_ns_refs.append((ns, "Gateway", str(cref["namespace"]), ckind, cname, f"{loc}:{name}"))
 
     def _check_route(self, kind: str, name: str, ns: str, spec: Dict[str, Any], loc: str) -> None:
         for rule in spec.get("rules") or []:
@@ -222,80 +355,136 @@ class K8sPlatformValidator:
                 continue
             for bref in rule.get("backendRefs") or []:
                 if isinstance(bref, dict) and bref.get("namespace") and str(bref["namespace"]) != ns:
-                    self._cross_ns_backends.append((ns, str(bref["namespace"]), kind, f"{loc}:{name}"))
+                    bkind = str(bref.get("kind", "Service"))
+                    bname = str(bref.get("name", ""))
+                    self._cross_ns_refs.append((ns, kind, str(bref["namespace"]), bkind, bname, f"{loc}:{name}"))
+            for flt in rule.get("filters") or []:
+                if isinstance(flt, dict) and isinstance(flt.get("requestMirror"), dict):
+                    mref = flt["requestMirror"].get("backendRef")
+                    if isinstance(mref, dict) and mref.get("namespace") and str(mref["namespace"]) != ns:
+                        bkind = str(mref.get("kind", "Service"))
+                        bname = str(mref.get("name", ""))
+                        self._cross_ns_refs.append((ns, kind, str(mref["namespace"]), bkind, bname, f"{loc}:{name}"))
 
-    def _record_reference_grant(self, ns: str, spec: Dict[str, Any]) -> None:
-        for frm in spec.get("from") or []:
-            if isinstance(frm, dict) and frm.get("namespace"):
-                self._ref_grants.add((str(frm["namespace"]), ns))
+    def _record_reference_grant(self, target_ns: str, spec: Dict[str, Any]) -> None:
+        from_list = spec.get("from") or []
+        to_list = spec.get("to") or []
+        for frm in from_list:
+            if not isinstance(frm, dict) or not frm.get("namespace"):
+                continue
+            from_ns = str(frm["namespace"])
+            from_kind = str(frm.get("kind", "*"))
+            for to_item in to_list:
+                if not isinstance(to_item, dict):
+                    continue
+                to_kind = str(to_item.get("kind", "Service")) or "Service"
+                to_name = str(to_item.get("name", "*")) if to_item.get("name") else "*"
+                self._ref_grants.append((from_ns, from_kind, target_ns, to_kind, to_name))
 
-    def _check_argo_app(self, name: str, spec: Dict[str, Any], loc: str) -> None:
-        src_path = str(((spec.get("source") or {}).get("path")) or "")
-        sync_opts = ((spec.get("syncPolicy") or {}).get("syncOptions")) or []
-        if "crd" in src_path.lower() and "ServerSideApply=true" not in sync_opts:
-            self.add(
-                "KPLAT-ARGO-001",
-                "WARNING",
-                loc,
-                f"Argo CD `Application` `{name}` syncs CRD path `{src_path}` without `ServerSideApply=true`",
-                "Client-side apply fails when CRD OpenAPI schemas exceed Kubernetes's 262 KB annotation limit.",
-                "Add `ServerSideApply=true` under `spec.syncPolicy.syncOptions`.",
-            )
+    def _has_matching_grant(self, from_ns: str, from_kind: str, to_ns: str, to_kind: str, to_name: str) -> bool:
+        for g_fns, g_fkind, g_tns, g_tkind, g_tname in self._ref_grants:
+            if g_fns == from_ns and g_tns == to_ns:
+                if g_fkind in {"*", from_kind} and g_tkind in {"*", to_kind}:
+                    if g_tname in {"*", to_name}:
+                        return True
+        return False
+
+    def _check_argo_app(self, kind: str, name: str, spec: Dict[str, Any], loc: str) -> None:
+        target_spec = ((spec.get("template") or {}).get("spec")) if kind == "ApplicationSet" else spec
+        if not isinstance(target_spec, dict):
+            return
+        sources: List[Dict[str, Any]] = []
+        if isinstance(target_spec.get("source"), dict):
+            sources.append(target_spec["source"])
+        if isinstance(target_spec.get("sources"), list):
+            sources.extend(s for s in target_spec["sources"] if isinstance(s, dict))
+        sync_opts = ((target_spec.get("syncPolicy") or {}).get("syncOptions")) or []
+        for src in sources:
+            src_path = str(src.get("path") or src.get("chart") or "")
+            if any(tok in src_path.lower() for tok in ("crd", "prometheus", "istio", "gateway")) and "ServerSideApply=true" not in sync_opts:
+                self.add(
+                    "KPLAT-ARGO-001",
+                    "WARNING",
+                    loc,
+                    f"Argo CD `{kind}` `{name}` syncs CRD source `{src_path}` without `ServerSideApply=true`",
+                    "Client-side apply fails when CRD OpenAPI schemas exceed Kubernetes's 262 KB annotation limit.",
+                    "Add `ServerSideApply=true` under `spec.syncPolicy.syncOptions`.",
+                )
+                break
 
     def _check_external_secret(self, name: str, spec: Dict[str, Any], loc: str) -> None:
-        if "secretStoreRef" not in spec:
-            self.add("KPLAT-ESO-001", "WARNING", loc, f"`ExternalSecret` `{name}` omits `secretStoreRef`", "External Secrets Operator cannot resolve the upstream secret backend.", "Specify `spec.secretStoreRef.name` and `kind`.")
-        elif str(spec.get("refreshInterval", "1h")).strip() in {"0", "0s"}:
-            self.add("KPLAT-ESO-001", "WARNING", loc, f"`ExternalSecret` `{name}` disables rotation (`refreshInterval: 0`)", "Rotated cloud credentials will never propagate to the Kubernetes `Secret`.", "Set `refreshInterval: 1h` (or appropriate rotation cadence).")
+        store_ref = spec.get("secretStoreRef")
+        if not isinstance(store_ref, dict) or not str(store_ref.get("name", "")).strip():
+            self.add("KPLAT-ESO-001", "WARNING", loc, f"`ExternalSecret` `{name}` omits `secretStoreRef.name`", "External Secrets Operator cannot resolve the upstream secret backend.", "Specify `spec.secretStoreRef.name` and `kind`.")
+        refresh_policy = str(spec.get("refreshPolicy", "")).strip()
+        if str(spec.get("refreshInterval", "1h")).strip() in {"0", "0s"} and refresh_policy not in {"CreatedOnce", "OnChange"}:
+            self.add("KPLAT-ESO-001", "WARNING", loc, f"`ExternalSecret` `{name}` disables rotation (`refreshInterval: 0`)", "Rotated cloud credentials will never propagate to the Kubernetes `Secret`.", "Set `refreshInterval: 1h` (or explicit `refreshPolicy: CreatedOnce` if intentionally immutable).")
 
     def _check_admission(self, kind: str, name: str, doc: Dict[str, Any], spec: Dict[str, Any], loc: str) -> None:
-        raw_str = json.dumps(doc)
-        if kind == "ValidatingWebhookConfiguration":
+        if kind in {"ValidatingWebhookConfiguration", "MutatingWebhookConfiguration"}:
             for wh in doc.get("webhooks") or []:
-                if isinstance(wh, dict) and wh.get("failurePolicy") == "Fail" and "kube-system" not in json.dumps(wh):
+                if isinstance(wh, dict) and wh.get("failurePolicy") == "Fail":
+                    ns_sel = json.dumps(wh.get("namespaceSelector") or {})
+                    if "kube-system" not in ns_sel:
+                        self.add(
+                            "KPLAT-ADM-001",
+                            "WARNING",
+                            loc,
+                            f"`{kind}` `{name}` sets `failurePolicy: Fail` without excluding `kube-system` in `namespaceSelector`",
+                            "If webhook pods go down during node recovery, `kube-system` CNI/CoreDNS pods cannot start (cluster deadlock).",
+                            "Add a `namespaceSelector` excluding `kubernetes.io/metadata.name: kube-system`.",
+                        )
+                        break
+        elif kind == "ClusterPolicy":
+            if spec.get("failurePolicy") == "Fail":
+                rules_exclude = json.dumps([r.get("exclude") for r in (spec.get("rules") or []) if isinstance(r, dict)])
+                if "kube-system" not in rules_exclude:
                     self.add(
                         "KPLAT-ADM-001",
                         "WARNING",
                         loc,
-                        f"`ValidatingWebhookConfiguration` `{name}` sets `failurePolicy: Fail` without excluding `kube-system`",
-                        "If webhook pods go down during node recovery, `kube-system` CNI/CoreDNS pods cannot start (cluster deadlock).",
-                        "Add a `namespaceSelector` excluding `kubernetes.io/metadata.name: kube-system`.",
+                        f"Kyverno `ClusterPolicy` `{name}` sets `failurePolicy: Fail` without excluding `kube-system`",
+                        "Risks blocking critical `kube-system` pods when Kyverno admission replicas restart.",
+                        "Exclude `kube-system` in `rules[].exclude.any[].resources.namespaces`.",
                     )
-                    break
-        elif kind == "ClusterPolicy":
-            if spec.get("failurePolicy") == "Fail" and "kube-system" not in raw_str:
-                self.add(
-                    "KPLAT-ADM-001",
-                    "WARNING",
-                    loc,
-                    f"Kyverno `ClusterPolicy` `{name}` sets `failurePolicy: Fail` without excluding `kube-system`",
-                    "Risks blocking critical `kube-system` pods when Kyverno admission replicas restart.",
-                    "Exclude `kube-system` in `exclude.any[].resources.namespaces`.",
-                )
 
     def _run_cross_resource_checks(self) -> None:
         for key, keda_loc in self._keda_targets.items():
             if key in self._hpa_targets:
-                ns, tgt = key
+                ns, tkind, tgt = key
                 self.add(
                     "KPLAT-KEDA-001",
                     "CRITICAL",
                     keda_loc,
-                    f"Both `HorizontalPodAutoscaler` and KEDA `ScaledObject` target `{ns}/{tgt}`",
+                    f"Both `HorizontalPodAutoscaler` and KEDA `ScaledObject` target `{ns}/{tkind}/{tgt}`",
                     "KEDA creates and manages its own HPA; attaching a second manual HPA causes continuous replica thrashing.",
                     f"Delete the standalone `HorizontalPodAutoscaler` targeting `{tgt}` and configure scaling exclusively on `ScaledObject`.",
                 )
 
-        for from_ns, to_ns, kind, rloc in self._cross_ns_backends:
-            if (from_ns, to_ns) not in self._ref_grants:
+        for from_ns, from_kind, to_ns, to_kind, to_name, rloc in self._cross_ns_refs:
+            if not self._has_matching_grant(from_ns, from_kind, to_ns, to_kind, to_name):
                 self.add(
                     "KPLAT-GW-001",
                     "CRITICAL",
                     rloc,
-                    f"`{kind}` in `{from_ns}` routes to `backendRefs` in `{to_ns}` without a `ReferenceGrant` in `{to_ns}`",
-                    "Gateway API blocks cross-namespace backend references unless explicitly permitted by a `ReferenceGrant`.",
-                    f"Add a `gateway.networking.k8s.io/v1beta1` `ReferenceGrant` in namespace `{to_ns}` allowing `{from_ns}` `{kind}`.",
+                    f"`{from_kind}` in `{from_ns}` references `{to_kind}` `{to_name}` in `{to_ns}` without a matching `ReferenceGrant` in `{to_ns}`",
+                    "Gateway API blocks cross-namespace backend and TLS Secret references unless explicitly permitted by a `ReferenceGrant`.",
+                    f"Add a `gateway.networking.k8s.io/v1beta1` `ReferenceGrant` in namespace `{to_ns}` allowing `from` `{from_ns}` `{from_kind}` `to` `{to_kind}`.",
                 )
+
+        for pdb_ns, match_labels, min_avail, pdb_name, pdb_loc in self._pdbs:
+            for wl_ns, wl_labels, replicas in self._workloads:
+                if pdb_ns == wl_ns and all(wl_labels.get(k) == v for k, v in match_labels.items()):
+                    if min_avail >= replicas:
+                        self.add(
+                            "KPLAT-PDB-001",
+                            "CRITICAL",
+                            pdb_loc,
+                            f"`PodDisruptionBudget` `{pdb_name}` sets `minAvailable: {min_avail}` against workload with `replicas: {replicas}`",
+                            "Results in `disruptionsAllowed: 0`, permanently blocking `kubectl drain` and node upgrades.",
+                            f"Increase workload `replicas` above `{min_avail}` or use `maxUnavailable: 1`.",
+                        )
+                        break
 
 
 def run_self_test() -> int:
@@ -312,7 +501,11 @@ metadata:
   name: orders
   namespace: orders
 spec:
+  replicas: 2
   template:
+    metadata:
+      labels:
+        app: orders
     spec:
       securityContext:
         runAsNonRoot: true
@@ -333,6 +526,24 @@ metadata:
   namespace: orders
 spec:
   maxUnavailable: 1
+  selector:
+    matchLabels:
+      app: orders
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: orders-sec
+  namespace: orders
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    name: vault
+    kind: ClusterSecretStore
+  target:
+    template:
+      data:
+        dsn: "postgres://{{ .username }}:{{ .password }}@db:5432/app"
 ---
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
@@ -373,19 +584,32 @@ kind: Provisioner
 metadata:
   name: legacy
 ---
-apiVersion: apps/v1
-kind: Deployment
+apiVersion: batch/v1
+kind: CronJob
 metadata:
-  name: insecure-app
+  name: insecure-cron
   namespace: apps
 spec:
-  template:
+  schedule: "*/5 * * * *"
+  jobTemplate:
     spec:
-      containers:
-        - name: app
-          image: nginx:latest
-          securityContext:
-            privileged: true
+      template:
+        spec:
+          hostNetwork: true
+          containers:
+            - name: job
+              image: registry.internal:5000/acme/job:latest
+              securityContext:
+                privileged: true
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: bare-pod
+spec:
+  containers:
+    - name: p
+      image: ubuntu
 ---
 apiVersion: policy/v1
 kind: PodDisruptionBudget
@@ -435,7 +659,7 @@ spec:
   syncPolicy:
     syncOptions: []
 ---
-apiVersion: external-secrets.io/v1beta1
+apiVersion: external-secrets.io/v1
 kind: ExternalSecret
 metadata:
   name: no-store
@@ -447,6 +671,12 @@ metadata:
   name: risky-pol
 spec:
   failurePolicy: Fail
+  rules:
+    - name: check-tag
+      match:
+        any:
+          - resources:
+              kinds: ["Pod"]
 """,
             encoding="utf-8",
         )
@@ -464,8 +694,11 @@ spec:
             "KPLAT-ADM-001",
         ):
             assert expected in codes, f"Missing {expected} in {codes}"
+        # Confirm both CronJob and bare Pod triggered KPLAT-SEC-001
+        sec_msgs = " ".join(f.message for f in v_bad.findings if f.code == "KPLAT-SEC-001")
+        assert "CronJob" in sec_msgs and "Pod" in sec_msgs
 
-    print("PASS  validate_k8s_platform.py self-test (Gateway API, PDB, KEDA/HPA, Argo CD, ESO, PSS & Admission checks verified)")
+    print("PASS  validate_k8s_platform.py self-test (Pod/CronJob PSS, Gateway ReferenceGrant, PDB, KEDA, Argo, ESO v1 & Admission verified)")
     return 0
 
 

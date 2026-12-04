@@ -9,7 +9,7 @@ Audit existing resiliency posture or generate production `kind: Resiliency` (`da
 ## Workflow
 
 1. **Audit Current Project** (`analyze` mode):
-   - Run `python skills/dapr-review-and-validate/scripts/validate_dapr.py .` to detect `DPS-CFG-003` (`Subscription` with `deadLetterTopic` lacking inbound `Resiliency` retry) and unscoped `Resiliency` resources (`DCRD-001` / `DSEC-005`).
+   - Run `python "${CLAUDE_PLUGIN_ROOT}/skills/dapr-review-and-validate/scripts/validate_dapr.py" .` to detect `DPS-CFG-003` (`Subscription` with `deadLetterTopic` lacking inbound `Resiliency` retry) and unscoped `Resiliency` resources (`DCRD-001` / `DSEC-005`).
    - Map all `apps`, `actors`, and `components` (outbound state/pubsub + inbound pubsub) lacking retry, timeout, or circuit-breaker targets.
 2. **Generate `kind: Resiliency`** (`apply` mode):
    - Place `scopes:` at the **root** level (never inside `spec:`).

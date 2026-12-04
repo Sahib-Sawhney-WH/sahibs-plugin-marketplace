@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """
-OpenTelemetry Collector, Operator CRD & PrometheusRule Config Validator (v1.0)
+OpenTelemetry Collector, Operator CRD & PrometheusRule Config Validator (v1.0.1)
 Validates:
-  - OCOL-001: Undeclared receiver/processor/exporter referenced in `service.pipelines.*`
+  - OCOL-001: Undeclared receiver/processor/exporter referenced in `service.pipelines.*` or removed `logging` exporter (`otelcol >= 0.111.0`)
   - OCOL-002: Missing `memory_limiter` or `memory_limiter` not placed FIRST in pipeline processors
-  - OCOL-003: Missing `batch` processor or `batch` placed BEFORE `tail_sampling`
-  - OCOL-004: Inline plaintext API key/token in Collector `exporters.*.headers` instead of `${env:VAR}`
-  - OCOL-005: Orphaned receiver/processor/exporter never wired into any pipeline
+  - OCOL-003: Missing `batch` processor (on non-connector/non-debug pipelines) or `batch` placed BEFORE `tail_sampling`
+  - OCOL-004: Inline plaintext API key/token in Collector `exporters.*.headers` instead of `${env:VAR}` / `${file:...}`
+  - OCOL-005: Orphaned receiver/processor/exporter or half-wired `connector` not connected on both exporter and receiver sides
   - OCOL-006: Remote OTLP/HTTP exporter missing `retry_on_failure` or `sending_queue`
   - OSRE-001: `PrometheusRule` alert missing `for:`, `labels.severity`, or `annotations.summary`
 """
@@ -25,7 +25,7 @@ import yaml
 
 SKIP_DIRS = {".git", ".venv", "venv", "node_modules", "__pycache__", "dist", "build"}
 SENSITIVE_HEADER_KEYS = {"authorization", "api-key", "x-api-key", "dd-api-key", "x-honeycomb-team", "api_key"}
-ENV_VAR_RE = re.compile(r"\$\{(?:env:)?[A-Za-z_][A-Za-z0-9_]*\}")
+CONFMAP_SECRET_RE = re.compile(r"\$\{(?:(?:env|file|yaml|http|https):[^\s}]+|[A-Za-z_][A-Za-z0-9_]*)\}")
 
 
 @dataclass
@@ -88,9 +88,19 @@ class OTelConfigValidator:
                         self._validate_collector_dict(parsed_cfg, f"{loc}:spec.config")
                 elif isinstance(raw_cfg, dict):
                     self._validate_collector_dict(raw_cfg, f"{loc}:spec.config")
+            elif kind == "ConfigMap" and isinstance(doc.get("data"), dict):
+                for key_name, val in doc["data"].items():
+                    if isinstance(val, str) and "receivers:" in val and "service:" in val:
+                        try:
+                            parsed_cm = yaml.safe_load(val)
+                        except Exception as exc:  # noqa: BLE001
+                            self.add("PARSE-001", "CRITICAL", f"{loc}:data.{key_name}", f"Invalid Collector YAML in ConfigMap: {exc}", "Collector pod cannot parse config.", "Fix embedded YAML syntax.")
+                            continue
+                        if isinstance(parsed_cm, dict):
+                            self._validate_collector_dict(parsed_cm, f"{loc}:data.{key_name}")
             elif kind == "PrometheusRule":
                 self._validate_prometheus_rule(doc, loc)
-            elif "service" in doc and isinstance(doc.get("service"), dict) and "pipelines" in doc["service"]:
+            elif "receivers" in doc and "service" in doc and isinstance(doc.get("service"), dict):
                 self._validate_collector_dict(doc, loc)
 
     def _validate_collector_dict(self, cfg: Dict[str, Any], loc: str) -> None:
@@ -99,13 +109,25 @@ class OTelConfigValidator:
         exporters = cfg.get("exporters") if isinstance(cfg.get("exporters"), dict) else {}
         connectors = cfg.get("connectors") if isinstance(cfg.get("connectors"), dict) else {}
 
-        valid_recv = set(receivers.keys()) | set(connectors.keys())
+        connector_names = set(connectors.keys())
+        valid_recv = set(receivers.keys()) | connector_names
         valid_proc = set(processors.keys())
-        valid_exp = set(exporters.keys()) | set(connectors.keys())
+        valid_exp = set(exporters.keys()) | connector_names
 
         used_recv: Set[str] = set()
         used_proc: Set[str] = set()
         used_exp: Set[str] = set()
+
+        for ename in exporters:
+            if ename == "logging" or str(ename).startswith("logging/"):
+                self.add(
+                    "OCOL-001",
+                    "CRITICAL",
+                    f"{loc}:exporters.{ename}",
+                    f"Removed `logging` exporter `{ename}` declared (`otelcol >= 0.111.0`)",
+                    "The legacy `logging` exporter was removed in OpenTelemetry Collector v0.111.0+ and crashes startup.",
+                    "Replace `logging` with the `debug` exporter.",
+                )
 
         pipelines = ((cfg.get("service") or {}).get("pipelines")) or {}
         if not isinstance(pipelines, dict) or not pipelines:
@@ -116,9 +138,9 @@ class OTelConfigValidator:
             if not isinstance(pdef, dict):
                 continue
             ploc = f"{loc}:service.pipelines.{pname}"
-            p_recv = pdef.get("receivers") or []
-            p_proc = pdef.get("processors") or []
-            p_exp = pdef.get("exporters") or []
+            p_recv = [x for x in (pdef.get("receivers") or []) if isinstance(x, str)]
+            p_proc = [x for x in (pdef.get("processors") or []) if isinstance(x, str)]
+            p_exp = [x for x in (pdef.get("exporters") or []) if isinstance(x, str)]
 
             for r in p_recv:
                 used_recv.add(r)
@@ -142,14 +164,18 @@ class OTelConfigValidator:
 
             batch_indices = [i for i, x in enumerate(p_proc) if x == "batch" or x.startswith("batch/")]
             tail_indices = [i for i, x in enumerate(p_proc) if x == "tail_sampling" or x.startswith("tail_sampling/")]
-            if not batch_indices:
+            only_connector_or_debug_exporters = bool(p_exp) and all(
+                e in connector_names or e in {"debug", "nop"} or e.startswith(("debug/", "nop/"))
+                for e in p_exp
+            )
+            if not batch_indices and not only_connector_or_debug_exporters:
                 self.add("OCOL-003", "WARNING", ploc, f"Pipeline `{pname}` omits `batch` processor", "Unbatched per-span/log network RPCs degrade throughput and overwhelm backends.", "Append `batch` as the final processor in the pipeline.")
-            elif tail_indices and batch_indices[0] < tail_indices[-1]:
+            elif batch_indices and tail_indices and batch_indices[0] < tail_indices[-1]:
                 self.add("OCOL-003", "WARNING", ploc, f"Pipeline `{pname}` runs `batch` before `tail_sampling`", "Batching before `tail_sampling` splits trace spans across batches and corrupts trace-level sampling.", "Place `tail_sampling` BEFORE `batch`.")
 
         # Exporter secret & resilience checks (OCOL-004 & OCOL-006)
         for ename, edef in exporters.items():
-            if ename in {"debug", "logging", "nop"} or ename.startswith(("debug/", "nop/")):
+            if ename in {"debug", "logging", "nop"} or str(ename).startswith(("debug/", "logging/", "nop/")):
                 continue
             if not isinstance(edef, dict):
                 continue
@@ -159,19 +185,27 @@ class OTelConfigValidator:
                 for hk, hv in headers.items():
                     if str(hk).lower() in SENSITIVE_HEADER_KEYS and hv is not None:
                         hv_str = str(hv).strip()
-                        if hv_str and not ENV_VAR_RE.search(hv_str):
+                        if hv_str and not CONFMAP_SECRET_RE.search(hv_str):
                             self.add(
                                 "OCOL-004",
                                 "CRITICAL",
                                 f"{eloc}.headers.{hk}",
                                 f"Plaintext credential in Collector exporter `{ename}` header `{hk}`",
                                 "Hardcoded secrets in Collector ConfigMaps leak to anyone with cluster read access or Git access.",
-                                f"Reference an environment variable (`${{env:OTEL_EXPORTER_TOKEN}}`) in `{hk}`.",
+                                f"Reference an environment or file provider (`${{env:OTEL_EXPORTER_TOKEN}}` or `${{file:/var/run/secrets/token}}`) in `{hk}`.",
                             )
 
-            endpoint = str(edef.get("endpoint", ""))
-            is_local = any(tok in endpoint for tok in ("localhost", "127.0.0.1"))
-            if ename.startswith("otlp") and not is_local:
+            endpoints = [
+                str(edef.get(k, ""))
+                for k in ("endpoint", "traces_endpoint", "metrics_endpoint", "logs_endpoint")
+                if edef.get(k)
+            ]
+            combined_ep = " ".join(endpoints)
+            is_local_or_cluster_hop = bool(endpoints) and all(
+                any(tok in ep for tok in ("localhost", "127.0.0.1", ".svc"))
+                for ep in endpoints
+            )
+            if str(ename).startswith("otlp") and not is_local_or_cluster_hop and (combined_ep or "endpoint" not in edef):
                 if "retry_on_failure" not in edef or "sending_queue" not in edef:
                     self.add(
                         "OCOL-006",
@@ -182,7 +216,7 @@ class OTelConfigValidator:
                         "Configure both `retry_on_failure` and `sending_queue` on remote OTLP exporters.",
                     )
 
-        # Orphaned component checks (OCOL-005)
+        # Orphaned component & half-wired connector checks (OCOL-005)
         for section_name, declared, used in (
             ("receivers", set(receivers.keys()), used_recv),
             ("processors", set(processors.keys()), used_proc),
@@ -196,6 +230,19 @@ class OTelConfigValidator:
                     f"Declared `{unused}` in `{section_name}` is not wired into any `service.pipelines`",
                     "Dead Collector components mislead operators into thinking redaction, sampling, or export is active.",
                     f"Add `{unused}` to `service.pipelines.*` or remove the unused declaration.",
+                )
+
+        for cname in sorted(connector_names):
+            in_exp = cname in used_exp
+            in_recv = cname in used_recv
+            if not (in_exp and in_recv):
+                self.add(
+                    "OCOL-005",
+                    "CRITICAL",
+                    f"{loc}:connectors.{cname}",
+                    f"Connector `{cname}` must be wired as BOTH an exporter in a source pipeline and a receiver in a target pipeline",
+                    "OpenTelemetry Collector fails at startup when a connector is orphaned or half-wired.",
+                    f"Reference `{cname}` in `exporters:` of a source pipeline and `receivers:` of a target pipeline.",
                 )
 
     def _validate_prometheus_rule(self, doc: Dict[str, Any], loc: str) -> None:
@@ -251,20 +298,30 @@ processors:
     policies: []
   batch:
     timeout: 5s
+connectors:
+  spanmetrics: {}
 exporters:
   otlp/prod:
     endpoint: https://otel.example.com:4317
     headers:
-      Authorization: "Bearer ${env:OTEL_TOKEN}"
+      Authorization: "Bearer ${file:/var/run/secrets/otel-token}"
     retry_on_failure:
       enabled: true
     sending_queue:
       enabled: true
 service:
   pipelines:
-    traces:
+    traces/fanout:
+      receivers: [otlp]
+      processors: [memory_limiter]
+      exporters: [spanmetrics]
+    traces/sampled:
       receivers: [otlp]
       processors: [memory_limiter, tail_sampling, batch]
+      exporters: [otlp/prod]
+    metrics:
+      receivers: [spanmetrics]
+      processors: [memory_limiter, batch]
       exporters: [otlp/prod]
 """,
             encoding="utf-8",
@@ -281,7 +338,10 @@ receivers:
 processors:
   batch: {}
   tail_sampling: {}
+connectors:
+  half_wired: {}
 exporters:
+  logging: {}
   otlp/prod:
     endpoint: https://otel.example.com:4317
     headers:
@@ -291,7 +351,7 @@ service:
     traces:
       receivers: [otlp]
       processors: [batch, tail_sampling]
-      exporters: [otlp/prod, missing_exp]
+      exporters: [otlp/prod, half_wired, missing_exp]
 ---
 apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule
@@ -312,7 +372,7 @@ spec:
         for expected in ("OCOL-001", "OCOL-002", "OCOL-003", "OCOL-004", "OCOL-005", "OCOL-006", "OSRE-001"):
             assert expected in codes, f"Missing {expected} in {codes}"
 
-    print("PASS  validate_otel_config.py self-test (OCOL-001..006 & OSRE-001 verified)")
+    print("PASS  validate_otel_config.py self-test (OCOL-001..006, connectors & OSRE-001 verified)")
     return 0
 
 

@@ -10,9 +10,9 @@ Audit an existing Dapr repository and generate a safe, zero-downtime upgrade pla
 
 1. **Run Automated Upgrade Readiness Scan**:
    ```bash
-   python scripts/check_upgrade_readiness.py .
-   python skills/dapr-review-and-validate/scripts/validate_dapr.py . --mode auto
-   python skills/dapr-review-and-validate/scripts/validate_dapr_code.py .
+   python "${CLAUDE_PLUGIN_ROOT}/scripts/check_upgrade_readiness.py" .
+   python "${CLAUDE_PLUGIN_ROOT}/skills/dapr-review-and-validate/scripts/validate_dapr.py" . --mode auto
+   python "${CLAUDE_PLUGIN_ROOT}/skills/dapr-review-and-validate/scripts/validate_dapr_code.py" .
    ```
 2. **Resolve SDK & Manifest Breaking Changes** (verified against upstream Dapr 1.19 release notes):
    - **Python**: Remove retired `dapr-ext-workflow`, `dapr-ext-fastapi`, `dapr-ext-grpc`, `dapr-ext-langgraph`, `dapr-ext-strands`, and `flask-dapr`; install `"dapr[...]" >= 1.19.0` (run `pip install --force-reinstall --no-deps dapr` after `pip uninstall dapr-ext-*`). Pass explicit `timeout_in_seconds=` on `wait_for_workflow_start`/`completion`, replace `import flask_dapr` with `from dapr.ext.flask import ...`, and remove deprecated `reuse_id_policy=`.

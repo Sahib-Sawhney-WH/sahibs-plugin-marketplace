@@ -19,4 +19,4 @@ You build and audit server-side Microsoft Dataverse plug-ins, Dependent Assembly
    - Never use `new ColumnSet(true)`.
    - Never use ILMerge; build NuGet Plug-in Packages (`pac plugin init`).
    - Use **`IManagedIdentityService` (`pac managed-identity`)** for keyless outbound Azure auth instead of storing secrets in plug-in config, and enforce `<=15s` HTTP timeouts inside the 2-minute sandbox.
-   - Run `python skills/dataverse-review-and-validate/scripts/validate_dataverse_code.py` on every edited `.cs` file.
+   - Run `python "${CLAUDE_PLUGIN_ROOT}/skills/dataverse-review-and-validate/scripts/validate_dataverse_code.py"` on every edited `.cs` file.

@@ -17,7 +17,7 @@ Turn heterogeneous backend landscapes (REST/OpenAPI, gRPC, OData/Dataverse, lega
 Run `scripts/plan_graphql_translation.py` to generate a tailored architecture recommendation, canonical-to-downstream ACL mapping table, Dapr component wiring, and starter `.graphql` SDL:
 
 ```bash
-python skills/graphql-translation-planner/scripts/plan_graphql_translation.py \
+python "${CLAUDE_SKILL_DIR}/scripts/plan_graphql_translation.py" \
   --sources crm:rest,billing:grpc,erp:legacy,inventory:dapr \
   --runtime python-strawberry \
   --dapr --i18n --emit-dir ./graphql-bff-plan

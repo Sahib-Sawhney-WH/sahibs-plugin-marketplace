@@ -8,7 +8,7 @@ description: "Routes subtasks across cognitive model tiers (Scout, Builder, Judg
 Different phases of engineering demand radically different speed, context, and reasoning profiles. Configure workspace routing and default autonomy gear via [`./scripts/configure_models.py`](./scripts/configure_models.py) (stored in `.apex/models.json`):
 
 ```bash
-python skills/apex-model-routing/scripts/configure_models.py --preset balanced --activation always --autonomy adaptive --emit-rules
+python "${CLAUDE_SKILL_DIR}/scripts/configure_models.py" --preset balanced --activation always --autonomy adaptive --emit-rules
 ```
 
 ## 1. Activation Modes (`--activation`) & Autonomy Gears (`--autonomy`)

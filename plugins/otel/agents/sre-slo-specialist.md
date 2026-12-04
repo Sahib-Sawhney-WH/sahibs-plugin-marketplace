@@ -1,6 +1,7 @@
 ---
 name: sre-slo-specialist
 description: "Google SRE error-budget SLO, multi-window burn-rate PrometheusRule, and Grafana correlation specialist"
+tools: Read, Write, Edit, Glob, Grep, Bash
 model: inherit
 ---
 

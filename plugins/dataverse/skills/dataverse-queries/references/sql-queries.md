@@ -6,7 +6,7 @@ Ideal for quick `SELECT`, `WHERE`, `ORDER BY`, `TOP`, `DISTINCT`, and `GROUP BY`
 
 ```python
 from azure.identity import DefaultAzureCredential
-from PowerPlatform.Dataverse import DataverseClient
+from PowerPlatform.Dataverse.client import DataverseClient
 
 with DataverseClient("https://contoso.crm.dynamics.com", DefaultAzureCredential()) as client:
     # Or read directly as a pandas DataFrame via `client.dataframe.sql(...)`!

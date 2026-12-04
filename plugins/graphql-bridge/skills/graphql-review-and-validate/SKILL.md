@@ -11,5 +11,5 @@ Run `scripts/validate_graphql_bff.py` across `.graphql`/`.gql` SDL files and Pyt
 - **Complete `GQL-*` rule catalog**: [translation-patterns-and-rules.md](../graphql-bridge-shared/references/translation-patterns-and-rules.md)
 
 ```bash
-python skills/graphql-review-and-validate/scripts/validate_graphql_bff.py <src-or-schema-dir>
+python "${CLAUDE_SKILL_DIR}/scripts/validate_graphql_bff.py" <src-or-schema-dir>
 ```

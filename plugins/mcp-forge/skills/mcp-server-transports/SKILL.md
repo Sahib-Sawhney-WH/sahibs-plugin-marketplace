@@ -1,11 +1,11 @@
 ---
 name: mcp-server-transports
-description: "Scaffold MCP 2025-06-18+ servers over stdio and single-endpoint Streamable HTTP (/mcp) across Python (FastMCP), TypeScript, C#, and Go, and migrate legacy SSE servers."
+description: "Scaffold MCP 2025-11-25 (and 2025-06-18 compatible) servers over stdio and single-endpoint Streamable HTTP (/mcp) across Python (FastMCP), TypeScript, C#, and Go, and migrate legacy SSE servers."
 ---
 
-# MCP Server Transports (`stdio` & Streamable HTTP `2025-06-18+`)
+# MCP Server Transports (`stdio` & Streamable HTTP `2025-11-25`)
 
-Build standards-compliant MCP servers across Python, TypeScript, C#, and Go without `stdout` frame corruption or deprecated SSE sticky-session traps.
+Build standards-compliant MCP servers across Python, TypeScript, C#, and Go without `stdout` frame corruption, DNS-rebinding exposure, or deprecated SSE sticky-session traps.
 
 ## Reference
 - **Protocol matrix & `MCP-PROTO-*` rules**: [protocol-2025-and-rule-catalog.md](../mcp-forge-shared/references/protocol-2025-and-rule-catalog.md)
@@ -13,6 +13,8 @@ Build standards-compliant MCP servers across Python, TypeScript, C#, and Go with
 ---
 
 ## 1. Python `FastMCP` (`mcp>=1.9.0`) - Dual `stdio` & Stateless Streamable HTTP
+
+> **SDK Signature Rule**: In `mcp` v1.x (`from mcp.server.fastmcp import FastMCP`), `host` and `port` MUST be passed to the `FastMCP(..., host="127.0.0.1", port=8000, stateless_http=True)` constructor, NOT `mcp.run(...)` (`mcp.run()` only accepts `transport` and `mount_path`). In `mcp` v2.0+ (`from mcp.server.mcpserver import MCPServer`), `host` and `port` are passed to `mcp.run(transport="streamable-http", host="127.0.0.1", port=8000)`.
 
 ```python
 from __future__ import annotations
@@ -33,6 +35,8 @@ logger = logging.getLogger("orders-mcp")
 
 mcp = FastMCP(
     "orders-mcp",
+    host=os.getenv("MCP_HOST", "127.0.0.1"),
+    port=int(os.getenv("MCP_PORT", "8000")),
     stateless_http=True,  # Enables horizontal scaling behind any load balancer!
 )
 
@@ -55,14 +59,14 @@ async def get_order_summary(order_id: str) -> dict:
 if __name__ == "__main__":
     transport = os.getenv("MCP_TRANSPORT", "stdio")
     if transport == "streamable-http":
-        mcp.run(transport="streamable-http", host="127.0.0.1", port=8000)
+        mcp.run(transport="streamable-http")
     else:
         mcp.run(transport="stdio")
 ```
 
 ---
 
-## 2. TypeScript (`@modelcontextprotocol/sdk`) - Streamable HTTP `/mcp`
+## 2. TypeScript (`@modelcontextprotocol/sdk`) - Stateless Streamable HTTP `/mcp`
 
 ```typescript
 import express from "express";
@@ -71,21 +75,23 @@ import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/
 import { z } from "zod";
 
 const ALLOWED_ORIGINS = new Set(["http://localhost:3000", "http://127.0.0.1:3000"]);
+const ALLOWED_HOSTS = new Set(["127.0.0.1:8000", "localhost:8000"]);
 const app = express();
 app.use(express.json({ limit: "1mb" }));
 
 app.post("/mcp", async (req, res) => {
+  const host = (req.headers.host || "").toLowerCase();
   const origin = req.headers.origin;
-  if (origin && !ALLOWED_ORIGINS.has(origin)) {
-    res.status(403).json({ error: "Invalid Origin" });
+  if (!ALLOWED_HOSTS.has(host) || (origin && !ALLOWED_ORIGINS.has(origin))) {
+    res.status(403).json({ error: "Forbidden Origin or Host" });
     return;
   }
-  const server = new McpServer({ name: "inventory-mcp", version: "1.0.0" });
+  const server = new McpServer({ name: "inventory-mcp", version: "1.0.1" });
   server.registerTool(
     "check_stock",
     {
       description: "Return available warehouse units for a SKU.",
-      inputSchema: { sku: z.string().min(1).max(64) },
+      inputSchema: z.object({ sku: z.string().min(1).max(64) }),
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
     },
     async ({ sku }) => ({
@@ -93,11 +99,19 @@ app.post("/mcp", async (req, res) => {
     }),
   );
 
-  const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
+  const transport = new StreamableHTTPServerTransport({
+    sessionIdGenerator: undefined,
+    enableDnsRebindingProtection: true,
+    allowedHosts: ["127.0.0.1:8000", "localhost:8000"],
+  });
   res.on("close", () => transport.close());
   await server.connect(transport);
   await transport.handleRequest(req, res, req.body);
 });
+
+// Stateless Streamable HTTP servers MUST return 405 Method Not Allowed on GET / DELETE
+app.get("/mcp", (_req, res) => res.status(405).set("Allow", "POST").end());
+app.delete("/mcp", (_req, res) => res.status(405).set("Allow", "POST").end());
 
 app.listen(8000, "127.0.0.1", () => {
   console.error("MCP Streamable HTTP listening on http://127.0.0.1:8000/mcp");

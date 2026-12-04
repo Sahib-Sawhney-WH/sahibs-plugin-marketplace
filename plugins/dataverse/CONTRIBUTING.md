@@ -1,4 +1,4 @@
-# Contributing to the Microsoft Dataverse Plugin (`v2.0.1`)
+# Contributing to the Microsoft Dataverse Plugin (`v2.1.0`)
 
 Thank you for contributing! This guide covers repository structure, authoring rules, and required validation checks.
 

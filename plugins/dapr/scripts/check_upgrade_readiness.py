@@ -161,22 +161,31 @@ class DaprUpgradeScanner:
                         "Remove `@dapr/durabletask-js` and upgrade `@dapr/dapr` to `>=3.19.0` (which ships a built-in native workflow engine).",
                     )
 
-        # 5. Cross-file runtime/endpoint/YAML upgrade checks
+        # 5. Cross-file runtime/endpoint/YAML upgrade checks (ignoring commented lines)
         for idx, raw in enumerate(lines, start=1):
-            if re.search(r"DAPR_GRPC_ENDPOINT\s*[:=]\s*[\"']?https?://", raw):
+            if suffix in {".yaml", ".yml", ".toml", ".env", ".txt", ".py"} or filepath.name in {"Dockerfile", "Makefile"}:
+                clean_line = raw.split("#", 1)[0]
+            elif suffix in {".cs", ".java", ".ts", ".js", ".go", ".gradle", ".kts"}:
+                clean_line = re.sub(r"(?<!:)//.*", "", raw)
+            else:
+                clean_line = raw
+            if not clean_line.strip():
+                continue
+
+            if re.search(r"DAPR_GRPC_ENDPOINT\s*[:=]\s*[\"']?https?://", clean_line):
                 self.add("UPG-CFG-001", "RECOMMENDED", f"{filepath}:{idx}", "`DAPR_GRPC_ENDPOINT` uses legacy `http://` or `https://` scheme", "Use `host:port?tls=true` or `host:port?tls=false` in Dapr 1.19+.")
-            if re.search(r"unix://[A-Za-z0-9_.-]", raw):
+            if re.search(r"unix://[A-Za-z0-9_.-]", clean_line):
                 self.add("UPG-CFG-001", "ACTION_REQUIRED", f"{filepath}:{idx}", "Relative `unix://` socket URI with authority fails fast in Dapr 1.19 (`ValueError`)", "Use an absolute path with 3 slashes, e.g. `unix:///tmp/dapr.sock`.")
-            if "/v1.0-alpha1/jobs" in raw:
+            if "/v1.0-alpha1/jobs" in clean_line:
                 self.add("UPG-JOBS-001", "RECOMMENDED", f"{filepath}:{idx}", "Alpha `/v1.0-alpha1/jobs` endpoint used", "Switch to stable `/v1.0/jobs/{name}` (GA in Dapr 1.18+).")
-            if re.search(r"CRON_TZ=\S+\s+@every\b", raw):
+            if re.search(r"CRON_TZ=\S+\s+@every\b", clean_line):
                 self.add("UPG-JOBS-001", "ACTION_REQUIRED", f"{filepath}:{idx}", "`CRON_TZ=` combined with `@every` schedule is rejected in Dapr 1.18.3+/1.19", "Remove `CRON_TZ=...` prefix from `@every` interval schedules.")
-            if re.search(r"daprio/daprd:1\.(1[0-8])\.", raw):
-                self.add("UPG-K8S-001", "RECOMMENDED", f"{filepath}:{idx}", "Container image pinned to pre-1.19 `daprio/daprd`", "Update image tag to `daprio/daprd:1.19.1` (or matching 1.19.x release).")
+            if re.search(r"(?:ghcr\.io/dapr|daprio)/(?:daprd|dapr|operator|placement|sentry|scheduler):1\.(1[0-8])\.", clean_line):
+                self.add("UPG-K8S-001", "RECOMMENDED", f"{filepath}:{idx}", "Container image pinned to pre-1.19 `daprio/*` or `ghcr.io/dapr/*` tag", "Update image tag to `1.19.1` (or matching 1.19.x release).")
             if suffix in {".yaml", ".yml"}:
-                if "dapr.io/http-max-request-size" in raw:
+                if "dapr.io/http-max-request-size" in clean_line:
                     self.add("UPG-K8S-001", "RECOMMENDED", f"{filepath}:{idx}", "Deprecated `dapr.io/http-max-request-size` annotation", "Migrate to `dapr.io/max-body-size: \"<N>Mi\"`.")
-                if "activityDispatchMode" in raw:
+                if "activityDispatchMode" in clean_line:
                     self.add("UPG-K8S-001", "ACTION_REQUIRED", f"{filepath}:{idx}", "Obsolete `activityDispatchMode` in `Configuration`", "Use `spec.workflow.dispatchMode` or `activityConcurrencyLimits[].dispatchMode`.")
 
 

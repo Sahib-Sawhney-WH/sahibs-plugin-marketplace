@@ -10,7 +10,7 @@ description: "Executes implementation plans via compaction-proof ledgers, append
 Context compaction erases chat memory; git commits, `.apex/ledger/<plan-slug>.md`, and `.apex/decisions.tsv` survive forever:
 1. Before Task 1 of any multi-task plan or `autopilot` run, create `.apex/ledger/<plan-slug>.md` recording `# Apex Ledger - Plan: <path>` and `BASE_SHA: <git rev-parse HEAD>`, and initialize `.apex/decisions.tsv`:
    ```bash
-   python skills/apex-execute-and-tdd/scripts/log_decision.py --start "Exit Predicate: <exact checks>"
+   python "${CLAUDE_SKILL_DIR}/scripts/log_decision.py" --start "Exit Predicate: <exact checks>"
    ```
 2. **Continuous Execution (`Rulings, Not Stalls`)**: Do **not** pause between tasks to ask *"Should I continue?"*. Resolve minor ambiguities against the Spec, log each ruling via [`./scripts/log_decision.py`](./scripts/log_decision.py), and keep moving. Stop **only** on the 4 Hard Gates (destructive/irreversible ops, security/credential exposure, unapproved shared push/deploy/merge, or 3-pivot dead-end).
 3. **Opt-In Worktrees & Provenance-Safe Finish**:

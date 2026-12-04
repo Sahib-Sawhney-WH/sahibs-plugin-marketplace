@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "cloud-iac",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Zero-trust Multi-Cloud Infrastructure-as-Code plugin for Azure Bicep (AVM), OpenTofu, and Terraform across Azure, AWS, and GCP. Covers Private Endpoints & Private DNS Zones, CIDR/subnet planning CLI, OIDC CI/CD federation, declarative moved/import refactoring, FinOps guardrails, and live PostToolUse security checks.",
   "author": {
     "name": "Sahib Sawhney",

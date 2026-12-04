@@ -18,12 +18,13 @@ Eliminate `alg: none` bypasses, ID-token confusion, Implicit-flow leaks, and `lo
 import jwt
 from jwt import PyJWKClient
 
-ISSUER = "https://login.microsoftonline.com/11111111-2222-3333-4444-555555555555/v2.0"
+TENANT_ID = "11111111-2222-3333-4444-555555555555"
+ISSUER = f"https://login.microsoftonline.com/{TENANT_ID}/v2.0"
 AUDIENCE = "api://orders-service"
-JWKS_URI = f"{ISSUER}/discovery/v2.0/keys"
+JWKS_URI = f"https://login.microsoftonline.com/{TENANT_ID}/discovery/v2.0/keys"
 
-# Singleton cached JWKS client (never recreate per request)
-jwks_client = PyJWKClient(JWKS_URI, cache_keys=True, lifespan=3600)
+# Singleton cached JWKS client (requires PyJWT[crypto]>=2.8.0; never recreate per request)
+jwks_client = PyJWKClient(JWKS_URI, cache_jwk_set=True, lifespan=3600)
 
 
 def verify_access_token(raw_token: str) -> dict:

@@ -1,7 +1,7 @@
 {
   "name": "auth-zerotrust",
   "displayName": "Auth Zero-Trust - Entra ID, OAuth 2.1, OBO & Fine-Grained AuthZ Plugin",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Zero-Trust Identity & Authorization plugin for OAuth 2.1 + PKCE, OIDC, Microsoft Entra ID v2.0 & OBO, Workload Identity, Passkeys, and Fine-Grained AuthZ (OpenFGA, SpiceDB, OPA Rego v1, Cedar). Includes 8 skills, 10 slash commands, 5 subagents, policy model verifier CLI, and live PostToolUse auth guardrails.",
   "author": {
     "name": "Sahib Sawhney",

@@ -153,6 +153,55 @@ schema = strawberry.Schema(
         assert v.validate_paths([good_py])
         assert v.findings == []
 
+    def test_apollo_connectors_braces_oneof_spec_and_go_gqlgen_resolvers(self, temp_dir):
+        # 1. Apollo Connectors v0.4 with `{ GET: ... }` braces and `cust_num` inside selection block string passes clean
+        conn_sdl = temp_dir / "connectors.graphql"
+        conn_sdl.write_text(
+            '''
+extend schema
+  @link(url: "https://specs.apollo.dev/federation/v2.12", import: ["@key"])
+  @link(url: "https://specs.apollo.dev/connect/v0.4", import: ["@source", "@connect"])
+
+type Client
+  @key(fields: "id", resolvable: false)
+  @connect(
+    source: "crm"
+    http: { GET: "/customers/{$this.id}" }
+    selection: """
+    id: cust_num
+    fullName: first_nm
+    """
+  ) {
+  id: ID!
+  fullName: String!
+}
+''',
+            encoding="utf-8",
+        )
+        v_clean = val_mod.GraphqlBridgeValidator()
+        assert v_clean.validate_paths([conn_sdl]) and v_clean.findings == []
+
+        # 2. Invalid @oneOf input & Go gqlgen N+1 / missing complexity / singleton loader caught
+        bad_oneof = temp_dir / "bad_oneof.graphql"
+        bad_oneof.write_text("input Lookup @oneOf {\n  id: ID!\n  email: String\n}\n", encoding="utf-8")
+        bad_go = temp_dir / "resolver.go"
+        bad_go.write_text(
+            """package graph
+import "github.com/vikstrous/dataloadgen"
+var sharedLoader = dataloadgen.NewLoader(nil)
+func buildServer() { srv := handler.NewDefaultServer(nil); _ = srv }
+func (r *clientResolver) Balance(ctx context.Context, obj *Client) (*Money, error) {
+    resp, err := http.Get("http://billing/bal")
+    return nil, err
+}
+""",
+            encoding="utf-8",
+        )
+        v_bad = val_mod.GraphqlBridgeValidator()
+        assert not v_bad.validate_paths([bad_oneof, bad_go])
+        codes = {f.code for f in v_bad.findings}
+        assert {"GQL-SCHEMA-003", "GQL-CACHE-001", "GQL-SEC-001", "GQL-NPLUS1-001"} <= codes
+
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="Node.js required for hook test")
 class TestGraphqlBridgeHook:

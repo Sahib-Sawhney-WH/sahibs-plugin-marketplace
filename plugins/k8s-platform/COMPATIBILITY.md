@@ -1,4 +1,4 @@
-# K8s Platform Plugin Compatibility (`v1.0.0`)
+# K8s Platform Plugin Compatibility (`v1.0.1`)
 
 Targets **Kubernetes `1.29`-`1.32+`** and current GA/stable CNCF platform CRDs.
 

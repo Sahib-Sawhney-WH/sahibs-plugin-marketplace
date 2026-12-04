@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Microsoft Dataverse MCP Server (v2.0.0)
+Microsoft Dataverse MCP Server (v2.1.0)
 =======================================
 
 Production-grade Model Context Protocol (MCP) server for Microsoft Dataverse (Web API v9.2
@@ -10,15 +10,18 @@ Key Capabilities (22 Tools):
 - Auto-connects from `DATAVERSE_URL` & `DATAVERSE_AUTH_METHOD` environment variables
 - Supports keyless `default` (`DefaultAzureCredential`), `managed_identity`, `azure_cli`,
   `interactive`, `device_code`, `client_secret`, and `certificate` authentication
-- Enforces `DATAVERSE_READ_ONLY=true` guardrail when auditing production environments
-- Non-blocking `asyncio.to_thread` execution so slow queries never freeze stdio MCP transport
+- Strict origin & `/api/data/` URL allowlisting (prevents bearer token off-host exfiltration)
+- Strict OData identifier, GUID, SQL, and `$batch` CRLF/path validation
+- Default workspace containment (`DATAVERSE_ALLOWED_FILE_ROOT` or `cwd`) & dotfile protection
+- Enforces `DATAVERSE_READ_ONLY=true` guardrail across both CRM and local-disk writes
+- Non-blocking `asyncio.to_thread` execution with thread-safe session locking
 - Automatic HTTP `429 Too Many Requests` (`Retry-After`) backoff + `x-ms-dop-hint` telemetry
 - Full Web API v9.2 coverage: WhoAmI, OData (with formatted values & paging), FetchXML,
   read-only SQL (`?sql=`), Get, Create, Bulk Create (`CreateMultiple`), Update, Upsert
   (Alternate Keys), Delete, Associate/Disassociate (`$ref`), Custom Actions/Functions,
-  Transactional `$batch`, Table/Column DDL, Solutions, Global Choices, and File Upload/Download.
+  Transactional `$batch`, Table/Column DDL, Solutions, and File Upload/Download.
 
-Run `python dataverse_server.py --self-test` to execute offline unit tests.
+Run `python dataverse_server.py --self-test` to execute offline unit & security tests.
 """
 
 from __future__ import annotations
@@ -27,8 +30,10 @@ import argparse
 import asyncio
 import json
 import os
+import posixpath
 import re
 import sys
+import threading
 import time
 import urllib.parse
 import uuid
@@ -55,12 +60,39 @@ MUTATING_TOOLS = {
     "dataverse_create_table",
     "dataverse_create_column",
     "dataverse_upload_file",
+    "dataverse_download_file",
 }
 
+IDENTIFIER_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,127}$")
+ACTION_NAME_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_.]{0,255}$")
+SQL_STRING_LITERAL_RE = re.compile(r"'(?:''|[^'])*'")
 READONLY_SQL_DISALLOWED_RE = re.compile(
     r"\b(INSERT|UPDATE|DELETE|DROP|ALTER|TRUNCATE|CREATE|EXEC|EXECUTE|MERGE|GRANT|REVOKE)\b",
     re.IGNORECASE,
 )
+BLOCKED_PATH_PARTS = {
+    ".git",
+    ".ssh",
+    ".aws",
+    ".azure",
+    ".gnupg",
+    ".kube",
+    ".claude",
+    ".cursor",
+}
+BLOCKED_FILENAMES = {
+    ".env",
+    ".bashrc",
+    ".bash_profile",
+    ".zshrc",
+    ".profile",
+    ".npmrc",
+    ".pypirc",
+    ".netrc",
+    "id_rsa",
+    "id_ed25519",
+}
+MAX_DIRECT_DOWNLOAD_BYTES = 128 * 1024 * 1024
 
 STANDARD_PLURALS: Dict[str, str] = {
     "account": "accounts",
@@ -112,18 +144,79 @@ STANDARD_PLURALS: Dict[str, str] = {
 }
 
 
+def _clean_env_value(val: Optional[str]) -> str:
+    """Return stripped env value, treating unexpanded `${VAR}` host placeholders as empty."""
+    if not val:
+        return ""
+    stripped = val.strip()
+    if stripped.startswith("${") and stripped.endswith("}"):
+        return ""
+    return stripped
+
+
+def _sanitize_azure_env_placeholders() -> None:
+    """Prevent unexpanded `${AZURE_*}` literals in MCP hosts from breaking DefaultAzureCredential."""
+    for key in (
+        "AZURE_TENANT_ID",
+        "AZURE_CLIENT_ID",
+        "AZURE_CLIENT_SECRET",
+        "AZURE_CLIENT_CERTIFICATE_PATH",
+    ):
+        raw = os.environ.get(key)
+        if raw and raw.strip().startswith("${") and raw.strip().endswith("}"):
+            os.environ.pop(key, None)
+
+
+def validate_identifier(raw: str, label: str = "identifier") -> str:
+    val = (raw or "").strip()
+    if not IDENTIFIER_RE.match(val):
+        raise ValueError(
+            f"Invalid {label} {raw!r}: must match {IDENTIFIER_RE.pattern} (plain Dataverse logical/schema identifier only)."
+        )
+    return val
+
+
+def validate_action_name(raw: str) -> str:
+    val = (raw or "").strip()
+    if not ACTION_NAME_RE.match(val) or ".." in val:
+        raise ValueError(
+            f"Invalid Dataverse action/function name {raw!r}: must contain only letters, digits, underscores, and namespace dots."
+        )
+    return val
+
+
+def validate_guid(raw_id: str, label: str = "record_id") -> str:
+    cleaned = (raw_id or "").strip().strip("{}")
+    try:
+        parsed = uuid.UUID(cleaned)
+    except ValueError as exc:
+        raise ValueError(f"Invalid {label} {raw_id!r}: expected a 36-character GUID.") from exc
+    return str(parsed)
+
+
 def normalize_org_url(raw_url: str) -> str:
-    """Normalize a Dataverse environment URL and strip accidental /api/data/v9.x suffixes."""
-    cleaned = raw_url.strip().rstrip("/")
+    """Normalize a Dataverse environment URL, strip /api/data/v9.x suffixes, and verify HTTPS/loopback host."""
+    cleaned = _clean_env_value(raw_url).rstrip("/")
     cleaned = re.sub(r"/api/data/v\d+\.\d+.*$", "", cleaned, flags=re.IGNORECASE)
-    if not cleaned.startswith(("https://", "http://localhost", "http://127.0.0.1")):
-        raise ValueError(f"Dataverse URL must use https:// (got: {raw_url!r})")
-    return cleaned
+    parsed = urllib.parse.urlsplit(cleaned)
+    host = (parsed.hostname or "").lower()
+    if parsed.username or parsed.password:
+        raise ValueError("Dataverse URL must not contain embedded userinfo credentials.")
+    if parsed.scheme == "https" and host:
+        pass
+    elif parsed.scheme == "http" and host in {"localhost", "127.0.0.1", "::1"}:
+        pass
+    else:
+        raise ValueError(f"Dataverse URL must use https:// (or http://localhost for local mocks); got {raw_url!r}")
+    port_suffix = f":{parsed.port}" if parsed.port else ""
+    host_fmt = f"[{host}]" if ":" in host else host
+    return f"{parsed.scheme}://{host_fmt}{port_suffix}"
 
 
 def infer_entity_set_name(name: str, entity_set_cache: Optional[Dict[str, str]] = None) -> str:
-    """Resolve logical/schema table name to OData EntitySetName."""
-    low = name.strip().lower()
+    """Resolve validated logical/schema table name to OData EntitySetName."""
+    validated = validate_identifier(name, "table_schema_name")
+    low = validated.lower()
     if entity_set_cache and low in entity_set_cache:
         return entity_set_cache[low]
     if low in STANDARD_PLURALS:
@@ -138,31 +231,45 @@ def infer_entity_set_name(name: str, entity_set_cache: Optional[Dict[str, str]] 
 
 
 def is_read_only_mode() -> bool:
-    return os.environ.get("DATAVERSE_READ_ONLY", "false").strip().lower() in {"1", "true", "yes", "on"}
+    return _clean_env_value(os.environ.get("DATAVERSE_READ_ONLY", "false")).lower() in {"1", "true", "yes", "on"}
 
 
 def validate_readonly_sql(sql: str) -> Optional[str]:
-    stripped = sql.strip()
+    stripped = (sql or "").strip()
     if not stripped:
         return "SQL query cannot be empty."
-    if not stripped.upper().startswith("SELECT"):
+    scrubbed = SQL_STRING_LITERAL_RE.sub("''", stripped)
+    if not scrubbed.lstrip().upper().startswith("SELECT"):
         return "Dataverse SQL queries are read-only and must begin with SELECT."
-    m = READONLY_SQL_DISALLOWED_RE.search(stripped)
+    m = READONLY_SQL_DISALLOWED_RE.search(scrubbed)
     if m:
         return f"Disallowed SQL keyword `{m.group(1).upper()}` in read-only Dataverse SQL query."
-    if ";" in stripped.rstrip(";"):
+    if ";" in scrubbed.rstrip(";"):
         return "Multiple SQL statements (`;`) are not supported by Dataverse Web API SQL."
     return None
 
 
 def resolve_safe_local_path(raw_path: str, must_exist: bool = False) -> Path:
-    """Resolve file path safely, enforcing optional DATAVERSE_ALLOWED_FILE_ROOT containment."""
+    """
+    Resolve local file path safely, ALWAYS enforcing directory containment:
+    - Uses `DATAVERSE_ALLOWED_FILE_ROOT` when configured, otherwise defaults to `Path.cwd().resolve()`.
+    - Blocks sensitive dotfiles and credential directories on both upload and download.
+    """
+    if not raw_path or not str(raw_path).strip():
+        raise ValueError("File path cannot be empty.")
+    allowed_root_env = _clean_env_value(os.environ.get("DATAVERSE_ALLOWED_FILE_ROOT"))
+    allowed_root = Path(allowed_root_env).expanduser().resolve() if allowed_root_env else Path.cwd().resolve()
     target = Path(raw_path).expanduser().resolve()
-    allowed_root_env = os.environ.get("DATAVERSE_ALLOWED_FILE_ROOT", "").strip()
-    if allowed_root_env:
-        allowed_root = Path(allowed_root_env).expanduser().resolve()
-        if not target.is_relative_to(allowed_root):
-            raise ValueError(f"File path '{target}' is outside DATAVERSE_ALLOWED_FILE_ROOT ('{allowed_root}').")
+
+    if not target.is_relative_to(allowed_root):
+        raise ValueError(
+            f"File path '{target}' is outside allowed root '{allowed_root}' (configure DATAVERSE_ALLOWED_FILE_ROOT to change root)."
+        )
+
+    rel_parts = [p.lower() for p in target.relative_to(allowed_root).parts]
+    if any(part in BLOCKED_PATH_PARTS for part in rel_parts) or target.name.lower() in BLOCKED_FILENAMES or target.name.lower().startswith(".env."):
+        raise ValueError(f"Access to sensitive dotfile or credential path '{target.name}' is blocked.")
+
     if must_exist and not target.is_file():
         raise FileNotFoundError(f"Local file not found: {target}")
     return target
@@ -171,7 +278,7 @@ def resolve_safe_local_path(raw_path: str, must_exist: bool = False) -> Path:
 class DataverseWebApiSession:
     """
     Resilient Microsoft Dataverse Web API v9.2 client with Entra ID token management,
-    HTTP 429 `Retry-After` backoff, `x-ms-dop-hint` telemetry, and optional SDK delegation.
+    strict origin verification, HTTP 429 `Retry-After` backoff, and `x-ms-dop-hint` telemetry.
     """
 
     def __init__(
@@ -183,7 +290,9 @@ class DataverseWebApiSession:
         max_retries: int = 4,
     ) -> None:
         self.base_url = normalize_org_url(base_url)
+        self._base_parsed = urllib.parse.urlsplit(self.base_url)
         self.api_root = f"{self.base_url}/api/data/{API_VERSION}"
+        self._api_root_path = urllib.parse.urlsplit(self.api_root).path.rstrip("/")
         self.scope = f"{self.base_url}/.default"
         self.credential = credential
         self.auth_method = auth_method
@@ -191,6 +300,7 @@ class DataverseWebApiSession:
         self.entity_set_cache: Dict[str, str] = dict(STANDARD_PLURALS)
         self.rate_limit_telemetry: Dict[str, Any] = {}
         self._sdk_client: Any = None
+        self._lock = threading.RLock()
 
         if http_session is not None:
             self.http = http_session
@@ -205,14 +315,58 @@ class DataverseWebApiSession:
 
     def _record_telemetry(self, headers: Dict[str, Any]) -> None:
         low = {k.lower(): v for k, v in (headers or {}).items()}
-        for key, alias in (
-            ("x-ms-ratelimit-burst-remaining-xrm-requests", "burst_remaining_requests"),
-            ("x-ms-ratelimit-time-remaining-xrm-requests", "execution_time_remaining_sec"),
-            ("x-ms-dop-hint", "recommended_parallelism"),
-            ("req_id", "request_id"),
+        with self._lock:
+            for key, alias in (
+                ("x-ms-ratelimit-burst-remaining-xrm-requests", "burst_remaining_requests"),
+                ("x-ms-ratelimit-time-remaining-xrm-requests", "execution_time_remaining_sec"),
+                ("x-ms-dop-hint", "recommended_parallelism"),
+                ("req_id", "request_id"),
+            ):
+                if key in low:
+                    self.rate_limit_telemetry[alias] = low[key]
+
+    def _resolve_and_verify_url(self, path_or_url: str) -> str:
+        """
+        Resolve `path_or_url` and strictly enforce same-origin + `/api/data/<ver>` path prefix
+        BEFORE acquiring or attaching any Entra ID bearer token.
+        """
+        raw = (path_or_url or "").strip()
+        if not raw or any(ch in raw for ch in ("\r", "\n", "\\")):
+            raise ValueError(f"Invalid Dataverse request path: {path_or_url!r}")
+
+        if raw.startswith(("https://", "http://")) or "://" in raw:
+            parsed = urllib.parse.urlsplit(raw)
+            if (parsed.scheme.lower(), parsed.netloc.lower()) != (
+                self._base_parsed.scheme.lower(),
+                self._base_parsed.netloc.lower(),
+            ):
+                raise ValueError(
+                    f"Refusing off-origin request to '{parsed.scheme}://{parsed.netloc}' (bound to '{self.base_url}')."
+                )
+            norm_path = posixpath.normpath(parsed.path or "/")
+            if ".." in parsed.path.split("/") or not (
+                norm_path == self._api_root_path or norm_path.startswith(f"{self._api_root_path}/")
+            ):
+                raise ValueError(
+                    f"Refusing URL path '{parsed.path}' outside Dataverse API root '{self._api_root_path}'."
+                )
+            return raw
+
+        rel = raw.lstrip("/")
+        path_only = rel.split("?", 1)[0]
+        if ".." in path_only.split("/") or path_only.startswith("//"):
+            raise ValueError(f"Path traversal rejected in Dataverse API path: {path_or_url!r}")
+        candidate = f"{self.api_root}/{rel}"
+        cand_parsed = urllib.parse.urlsplit(candidate)
+        if (cand_parsed.scheme.lower(), cand_parsed.netloc.lower()) != (
+            self._base_parsed.scheme.lower(),
+            self._base_parsed.netloc.lower(),
         ):
-            if key in low:
-                self.rate_limit_telemetry[alias] = low[key]
+            raise ValueError(f"Invalid relative Dataverse API path: {path_or_url!r}")
+        norm_cand = posixpath.normpath(cand_parsed.path)
+        if not (norm_cand == self._api_root_path or norm_cand.startswith(f"{self._api_root_path}/")):
+            raise ValueError(f"Normalized Dataverse API path escapes '{self._api_root_path}': {path_or_url!r}")
+        return candidate
 
     def request(
         self,
@@ -225,7 +379,7 @@ class DataverseWebApiSession:
         extra_headers: Optional[Dict[str, str]] = None,
         timeout: int = 60,
     ) -> Any:
-        url = path_or_url if path_or_url.startswith("https://") or path_or_url.startswith("http://") else f"{self.api_root}/{path_or_url.lstrip('/')}"
+        url = self._resolve_and_verify_url(path_or_url)
         headers = dict(DEFAULT_HEADERS)
         headers["Authorization"] = f"Bearer {self._bearer_token()}"
         if json_body is not None and "Content-Type" not in (extra_headers or {}):
@@ -235,15 +389,17 @@ class DataverseWebApiSession:
 
         attempt = 0
         while True:
-            resp = self.http.request(
-                method=method.upper(),
-                url=url,
-                params=params,
-                json=json_body,
-                data=raw_body,
-                headers=headers,
-                timeout=timeout,
-            )
+            with self._lock:
+                resp = self.http.request(
+                    method=method.upper(),
+                    url=url,
+                    params=params,
+                    json=json_body,
+                    data=raw_body,
+                    headers=headers,
+                    timeout=timeout,
+                    allow_redirects=False,
+                )
             self._record_telemetry(getattr(resp, "headers", {}) or {})
 
             if resp.status_code in {429, 502, 503, 504} and attempt < self.max_retries:
@@ -255,6 +411,13 @@ class DataverseWebApiSession:
                 time.sleep(wait_sec)
                 attempt += 1
                 continue
+
+            if 300 <= resp.status_code < 400:
+                raise DataverseApiError(
+                    message=f"Unexpected HTTP redirect ({resp.status_code}) blocked for token safety.",
+                    status_code=resp.status_code,
+                    is_transient=False,
+                )
 
             if resp.status_code >= 400:
                 detail = resp.text
@@ -274,9 +437,10 @@ class DataverseWebApiSession:
             return resp
 
     def resolve_entity_set(self, table_name: str) -> str:
-        low = table_name.strip().lower()
-        if low in self.entity_set_cache:
-            return self.entity_set_cache[low]
+        low = validate_identifier(table_name, "table_schema_name").lower()
+        with self._lock:
+            if low in self.entity_set_cache:
+                return self.entity_set_cache[low]
         try:
             resp = self.request(
                 "GET",
@@ -284,29 +448,32 @@ class DataverseWebApiSession:
                 params={"$select": "LogicalName,EntitySetName"},
             )
             eset = resp.json().get("EntitySetName")
-            if eset:
-                self.entity_set_cache[low] = eset
+            if eset and IDENTIFIER_RE.match(eset):
+                with self._lock:
+                    self.entity_set_cache[low] = eset
                 return eset
         except Exception:  # noqa: BLE001
             pass
         inferred = infer_entity_set_name(low, self.entity_set_cache)
-        self.entity_set_cache[low] = inferred
+        with self._lock:
+            self.entity_set_cache[low] = inferred
         return inferred
 
     def get_sdk_client(self) -> Any:
-        """Lazily initialize PowerPlatform-Dataverse-Client (supports v1.x GA and v0.x beta)."""
-        if self._sdk_client is not None:
-            return self._sdk_client
-        try:
-            from PowerPlatform.Dataverse import DataverseClient  # v1.x GA
+        """Lazily initialize PowerPlatform-Dataverse-Client (v1.x GA `PowerPlatform.Dataverse.client`)."""
+        with self._lock:
+            if self._sdk_client is not None:
+                return self._sdk_client
+            try:
+                from PowerPlatform.Dataverse.client import DataverseClient
 
-            self._sdk_client = DataverseClient(self.base_url, self.credential)
-            return self._sdk_client
-        except ImportError:
-            from PowerPlatform.Dataverse.client import DataverseClient  # v0.x fallback
+                self._sdk_client = DataverseClient(self.base_url, self.credential)
+                return self._sdk_client
+            except ImportError:
+                from PowerPlatform.Dataverse import DataverseClient  # fallback if re-exported
 
-            self._sdk_client = DataverseClient(self.base_url, self.credential)
-            return self._sdk_client
+                self._sdk_client = DataverseClient(self.base_url, self.credential)
+                return self._sdk_client
 
 
 class DataverseApiError(Exception):
@@ -337,11 +504,12 @@ def build_credential(
     """Build an azure.identity TokenCredential supporting all enterprise & local flows."""
     import azure.identity as az_id
 
+    _sanitize_azure_env_placeholders()
     method = (auth_method or "default").strip().lower()
-    tenant_id = tenant_id or os.environ.get("AZURE_TENANT_ID") or None
-    client_id = client_id or os.environ.get("AZURE_CLIENT_ID") or None
-    client_secret = client_secret or os.environ.get("AZURE_CLIENT_SECRET") or None
-    certificate_path = certificate_path or os.environ.get("AZURE_CLIENT_CERTIFICATE_PATH") or None
+    tenant_id = _clean_env_value(tenant_id) or _clean_env_value(os.environ.get("AZURE_TENANT_ID")) or None
+    client_id = _clean_env_value(client_id) or _clean_env_value(os.environ.get("AZURE_CLIENT_ID")) or None
+    client_secret = _clean_env_value(client_secret) or _clean_env_value(os.environ.get("AZURE_CLIENT_SECRET")) or None
+    certificate_path = _clean_env_value(certificate_path) or _clean_env_value(os.environ.get("AZURE_CLIENT_CERTIFICATE_PATH")) or None
 
     if method in {"default", "auto"}:
         kwargs: Dict[str, Any] = {}
@@ -360,7 +528,12 @@ def build_credential(
             kwargs["client_id"] = client_id
         return az_id.InteractiveBrowserCredential(**kwargs)
     if method == "device_code":
-        kwargs = {}
+        kwargs = {
+            "prompt_callback": lambda verification_uri, user_code, expires_on: print(
+                f"To sign in to Dataverse, open {verification_uri} and enter code {user_code} (expires {expires_on}).",
+                file=sys.stderr,
+            )
+        }
         if tenant_id:
             kwargs["tenant_id"] = tenant_id
         if client_id:
@@ -373,10 +546,11 @@ def build_credential(
     if method == "certificate":
         if not all([tenant_id, client_id, certificate_path]):
             raise ValueError("certificate auth requires tenant_id, client_id, and certificate_path.")
+        safe_cert = resolve_safe_local_path(certificate_path, must_exist=True)
         return az_id.ClientCertificateCredential(
             tenant_id=tenant_id,
             client_id=client_id,
-            certificate_path=certificate_path,
+            certificate_path=str(safe_cert),
         )
     raise ValueError(
         f"Unknown auth_method '{auth_method}'. Supported: default, managed_identity, azure_cli, interactive, device_code, client_secret, certificate."
@@ -389,9 +563,9 @@ def get_or_auto_connect_session() -> DataverseWebApiSession:
     if _session is not None:
         return _session
 
-    env_url = os.environ.get("DATAVERSE_URL", "").strip()
+    env_url = _clean_env_value(os.environ.get("DATAVERSE_URL"))
     if env_url:
-        auth_method = os.environ.get("DATAVERSE_AUTH_METHOD", "default").strip() or "default"
+        auth_method = _clean_env_value(os.environ.get("DATAVERSE_AUTH_METHOD")) or "default"
         cred = build_credential(auth_method=auth_method)
         _session = DataverseWebApiSession(base_url=env_url, credential=cred, auth_method=auth_method)
         return _session
@@ -438,6 +612,12 @@ def _sync_connect(
     certificate_path: Optional[str] = None,
 ) -> Dict[str, Any]:
     global _session
+    pinned_env_url = _clean_env_value(os.environ.get("DATAVERSE_URL"))
+    if is_read_only_mode() and pinned_env_url:
+        if normalize_org_url(base_url) != normalize_org_url(pinned_env_url):
+            raise ValueError(
+                "Cannot switch Dataverse environment via `dataverse_connect` while `DATAVERSE_READ_ONLY=true` and `DATAVERSE_URL` is pinned."
+            )
     cred = build_credential(
         auth_method=auth_method,
         tenant_id=tenant_id,
@@ -485,11 +665,12 @@ def _sync_list_tables(custom_only: bool = False, filter_name: Optional[str] = No
         params["$filter"] = "IsCustomEntity eq true"
     resp = sess.request("GET", "EntityDefinitions", params=params)
     items = resp.json().get("value", [])
-    for item in items:
-        lname = (item.get("LogicalName") or "").lower()
-        eset = item.get("EntitySetName")
-        if lname and eset:
-            sess.entity_set_cache[lname] = eset
+    with sess._lock:
+        for item in items:
+            lname = (item.get("LogicalName") or "").lower()
+            eset = item.get("EntitySetName")
+            if lname and eset and IDENTIFIER_RE.match(eset):
+                sess.entity_set_cache[lname] = eset
 
     if filter_name:
         needle = filter_name.lower()
@@ -509,7 +690,7 @@ def _sync_list_tables(custom_only: bool = False, filter_name: Optional[str] = No
 
 def _sync_get_table_info(table_schema_name: str) -> Dict[str, Any]:
     sess = get_or_auto_connect_session()
-    lname = table_schema_name.strip().lower()
+    lname = validate_identifier(table_schema_name, "table_schema_name").lower()
     resp = sess.request(
         "GET",
         f"EntityDefinitions(LogicalName='{lname}')",
@@ -519,8 +700,10 @@ def _sync_get_table_info(table_schema_name: str) -> Dict[str, Any]:
         },
     )
     info = resp.json()
-    if info.get("EntitySetName"):
-        sess.entity_set_cache[lname] = info["EntitySetName"]
+    eset = info.get("EntitySetName")
+    if eset and IDENTIFIER_RE.match(eset):
+        with sess._lock:
+            sess.entity_set_cache[lname] = eset
     return {"success": True, "table_info": info}
 
 
@@ -538,20 +721,26 @@ def _sync_query(
     eset = sess.resolve_entity_set(table_schema_name)
     params: Dict[str, str] = {}
     if select:
+        for col in select:
+            validate_identifier(col, "select column")
         params["$select"] = ",".join(select)
     if filter:
         params["$filter"] = filter
     if orderby:
         params["$orderby"] = ",".join(orderby)
-    if top and top <= page_size:
+    use_top_param = bool(top and top <= page_size)
+    if use_top_param:
         params["$top"] = str(top)
     if expand:
         params["$expand"] = ",".join(expand)
 
-    prefer_parts = [f"odata.maxpagesize={min(max(page_size, 1), 5000)}"]
+    # Dataverse Web API v9.2 forbids combining `$top` with `Prefer: odata.maxpagesize`
+    prefer_parts: List[str] = []
+    if not use_top_param:
+        prefer_parts.append(f"odata.maxpagesize={min(max(page_size, 1), 5000)}")
     if include_formatted_values:
         prefer_parts.append('odata.include-annotations="OData.Community.Display.V1.FormattedValue"')
-    headers = {"Prefer": ",".join(prefer_parts)}
+    headers = {"Prefer": ",".join(prefer_parts)} if prefer_parts else None
 
     cap = top or 1000
     records: List[Dict[str, Any]] = []
@@ -579,8 +768,8 @@ def _sync_query_sql(sql: str) -> Dict[str, Any]:
     if err:
         return {"success": False, "error": err, "type": "ValidationError"}
     sess = get_or_auto_connect_session()
-    # Extract FROM <table> to route `?sql=` to the table's EntitySet endpoint
-    m = re.search(r"\bFROM\s+\[?([a-zA-Z0-9_]+)\]?", sql, re.IGNORECASE)
+    scrubbed = SQL_STRING_LITERAL_RE.sub("''", sql)
+    m = re.search(r"\bFROM\s+(?:\[?dbo\]?\.)?\[?([A-Za-z_][A-Za-z0-9_]*)\]?", scrubbed, re.IGNORECASE)
     if not m:
         return {"success": False, "error": "SQL query must include a `FROM <table>` clause.", "type": "ValidationError"}
     eset = sess.resolve_entity_set(m.group(1))
@@ -616,13 +805,15 @@ def _sync_get_record(
 ) -> Dict[str, Any]:
     sess = get_or_auto_connect_session()
     eset = sess.resolve_entity_set(table_schema_name)
+    clean_id = validate_guid(record_id)
     params: Dict[str, str] = {}
     if select:
+        for col in select:
+            validate_identifier(col, "select column")
         params["$select"] = ",".join(select)
     if expand:
         params["$expand"] = ",".join(expand)
     headers = {"Prefer": 'odata.include-annotations="*"'} if include_formatted_values else None
-    clean_id = record_id.strip("{}")
     resp = sess.request("GET", f"{eset}({clean_id})", params=params or None, extra_headers=headers)
     return {"success": True, "record": resp.json()}
 
@@ -643,10 +834,9 @@ def _sync_create_records(table_schema_name: str, records: List[Dict[str, Any]]) 
     if not records:
         return {"success": True, "record_ids": [], "count": 0}
     sess = get_or_auto_connect_session()
-    eset = sess.resolve_entity_set(table_schema_name)
-    logical = table_schema_name.strip().lower()
+    logical = validate_identifier(table_schema_name, "table_schema_name").lower()
+    eset = sess.resolve_entity_set(logical)
 
-    # Try high-throughput CreateMultiple action first; gracefully fall back to sequential if unsupported on table
     targets = []
     for rec in records:
         item = dict(rec)
@@ -681,7 +871,7 @@ def _sync_update_record(
 ) -> Dict[str, Any]:
     sess = get_or_auto_connect_session()
     eset = sess.resolve_entity_set(table_schema_name)
-    clean_id = record_id.strip("{}")
+    clean_id = validate_guid(record_id)
     headers = {"If-Match": "*"} if prevent_create else None
     sess.request("PATCH", f"{eset}({clean_id})", json_body=data, extra_headers=headers)
     return {"success": True, "message": f"Updated {eset}({clean_id})"}
@@ -699,11 +889,16 @@ def _sync_upsert_record(
     eset = sess.resolve_entity_set(table_schema_name)
     key_parts = []
     for k, v in alternate_keys.items():
+        clean_k = validate_identifier(k, "alternate_key")
         if isinstance(v, str):
             escaped = v.replace("'", "''")
-            key_parts.append(f"{k}='{escaped}'")
+            key_parts.append(f"{clean_k}='{escaped}'")
+        elif isinstance(v, bool):
+            key_parts.append(f"{clean_k}={'true' if v else 'false'}")
+        elif isinstance(v, (int, float)):
+            key_parts.append(f"{clean_k}={v}")
         else:
-            key_parts.append(f"{k}={v}")
+            raise ValueError(f"Unsupported alternate key value type for '{clean_k}': {type(v).__name__}")
     key_expr = ",".join(key_parts)
     headers = {"If-None-Match": "*"} if insert_only else None
     resp = sess.request("PATCH", f"{eset}({key_expr})", json_body=data, extra_headers=headers)
@@ -719,7 +914,7 @@ def _sync_upsert_record(
 def _sync_delete_record(table_schema_name: str, record_id: str) -> Dict[str, Any]:
     sess = get_or_auto_connect_session()
     eset = sess.resolve_entity_set(table_schema_name)
-    clean_id = record_id.strip("{}")
+    clean_id = validate_guid(record_id)
     sess.request("DELETE", f"{eset}({clean_id})")
     return {"success": True, "message": f"Deleted {eset}({clean_id})"}
 
@@ -734,11 +929,14 @@ def _sync_associate(
     sess = get_or_auto_connect_session()
     p_set = sess.resolve_entity_set(parent_table)
     c_set = sess.resolve_entity_set(child_table)
-    body = {"@odata.id": f"{sess.api_root}/{c_set}({child_id.strip('{}')})"}
-    sess.request("POST", f"{p_set}({parent_id.strip('{}')})/{navigation_property}/$ref", json_body=body)
+    clean_pid = validate_guid(parent_id, "parent_id")
+    clean_cid = validate_guid(child_id, "child_id")
+    clean_nav = validate_identifier(navigation_property, "navigation_property")
+    body = {"@odata.id": f"{sess.api_root}/{c_set}({clean_cid})"}
+    sess.request("POST", f"{p_set}({clean_pid})/{clean_nav}/$ref", json_body=body)
     return {
         "success": True,
-        "message": f"Associated {p_set}({parent_id}) -> {navigation_property} -> {c_set}({child_id})",
+        "message": f"Associated {p_set}({clean_pid}) -> {clean_nav} -> {c_set}({clean_cid})",
     }
 
 
@@ -750,10 +948,13 @@ def _sync_disassociate(
 ) -> Dict[str, Any]:
     sess = get_or_auto_connect_session()
     p_set = sess.resolve_entity_set(parent_table)
+    clean_pid = validate_guid(parent_id, "parent_id")
+    clean_nav = validate_identifier(navigation_property, "navigation_property")
     if child_id:
-        path = f"{p_set}({parent_id.strip('{}')})/{navigation_property}({child_id.strip('{}')})/$ref"
+        clean_cid = validate_guid(child_id, "child_id")
+        path = f"{p_set}({clean_pid})/{clean_nav}({clean_cid})/$ref"
     else:
-        path = f"{p_set}({parent_id.strip('{}')})/{navigation_property}/$ref"
+        path = f"{p_set}({clean_pid})/{clean_nav}/$ref"
     sess.request("DELETE", path)
     return {"success": True, "message": f"Disassociated {path}"}
 
@@ -766,28 +967,60 @@ def _sync_execute_action(
     bound_record_id: Optional[str] = None,
 ) -> Dict[str, Any]:
     sess = get_or_auto_connect_session()
+    clean_action = validate_action_name(action_or_function_name)
     prefix = ""
     if bound_table:
         eset = sess.resolve_entity_set(bound_table)
-        prefix = f"{eset}({bound_record_id.strip('{}')})/" if bound_record_id else f"{eset}/"
+        if bound_record_id:
+            clean_bid = validate_guid(bound_record_id, "bound_record_id")
+            prefix = f"{eset}({clean_bid})/"
+        else:
+            prefix = f"{eset}/"
 
     method = http_method.upper()
+    if method not in {"GET", "POST"}:
+        raise ValueError(f"Unsupported http_method {http_method!r}; expected 'GET' or 'POST'.")
     if method == "GET":
         if parameters:
             args = []
             for idx, (k, v) in enumerate(parameters.items(), start=1):
+                clean_k = validate_identifier(k, "parameter")
                 alias = f"@p{idx}"
-                args.append((k, alias, json.dumps(v) if isinstance(v, (dict, list, bool)) else f"'{v}'" if isinstance(v, str) else str(v)))
+                if isinstance(v, (dict, list, bool)):
+                    encoded = json.dumps(v)
+                elif isinstance(v, str):
+                    escaped = v.replace("'", "''")
+                    encoded = f"'{escaped}'"
+                else:
+                    encoded = str(v)
+                args.append((clean_k, alias, encoded))
             sig = ",".join(f"{k}={alias}" for k, alias, _ in args)
             qparams = {alias: val for _, alias, val in args}
-            resp = sess.request("GET", f"{prefix}{action_or_function_name}({sig})", params=qparams)
+            resp = sess.request("GET", f"{prefix}{clean_action}({sig})", params=qparams)
         else:
-            resp = sess.request("GET", f"{prefix}{action_or_function_name}()")
+            resp = sess.request("GET", f"{prefix}{clean_action}()")
     else:
-        resp = sess.request("POST", f"{prefix}{action_or_function_name}", json_body=parameters or {})
+        resp = sess.request("POST", f"{prefix}{clean_action}", json_body=parameters or {})
 
     data = resp.json() if resp.content else {}
     return {"success": True, "status_code": resp.status_code, "response": data}
+
+
+def _validate_batch_op(op: Dict[str, Any], atomic_changeset: bool, api_root: str) -> tuple[str, str]:
+    method = str(op.get("method", "")).upper().strip()
+    allowed_methods = {"POST", "PATCH", "DELETE"} if atomic_changeset else {"GET", "POST", "PATCH", "DELETE"}
+    if method not in allowed_methods:
+        raise ValueError(
+            f"Unsupported `$batch` method {method!r} (atomic_changeset={atomic_changeset}); allowed: {sorted(allowed_methods)}."
+        )
+    raw_path = str(op.get("path", "")).strip()
+    if not raw_path or any(ch in raw_path for ch in ("\r", "\n", " ", "\t", "\\")) or "://" in raw_path or ".." in raw_path.split("/"):
+        raise ValueError(f"Invalid `$batch` relative path: {raw_path!r}")
+    rel_path = raw_path.lstrip("/")
+    # Support OData Content-ID references (`$1`, `$1/contact_customer_accounts/$ref`) inside changesets
+    if rel_path.startswith("$"):
+        return method, rel_path
+    return method, f"{api_root}/{rel_path}"
 
 
 def _sync_batch(operations: List[Dict[str, Any]], atomic_changeset: bool = True) -> Dict[str, Any]:
@@ -804,15 +1037,14 @@ def _sync_batch(operations: List[Dict[str, Any]], atomic_changeset: bool = True)
         lines.append(f"Content-Type: multipart/mixed; boundary={changeset_id}")
         lines.append("")
         for idx, op in enumerate(operations, start=1):
-            method = op["method"].upper()
-            rel_path = op["path"].lstrip("/")
+            method, target_uri = _validate_batch_op(op, True, sess.api_root)
             body_str = json.dumps(op.get("body")) if op.get("body") is not None else ""
             lines.append(f"--{changeset_id}")
             lines.append("Content-Type: application/http")
             lines.append("Content-Transfer-Encoding: binary")
             lines.append(f"Content-ID: {idx}")
             lines.append("")
-            lines.append(f"{method} {sess.api_root}/{rel_path} HTTP/1.1")
+            lines.append(f"{method} {target_uri} HTTP/1.1")
             lines.append("Content-Type: application/json; type=entry")
             lines.append("")
             if body_str:
@@ -820,14 +1052,13 @@ def _sync_batch(operations: List[Dict[str, Any]], atomic_changeset: bool = True)
         lines.append(f"--{changeset_id}--")
     else:
         for op in operations:
-            method = op["method"].upper()
-            rel_path = op["path"].lstrip("/")
+            method, target_uri = _validate_batch_op(op, False, sess.api_root)
             body_str = json.dumps(op.get("body")) if op.get("body") is not None else ""
             lines.append(f"--{batch_id}")
             lines.append("Content-Type: application/http")
             lines.append("Content-Transfer-Encoding: binary")
             lines.append("")
-            lines.append(f"{method} {sess.api_root}/{rel_path} HTTP/1.1")
+            lines.append(f"{method} {target_uri} HTTP/1.1")
             lines.append("Accept: application/json")
             if body_str:
                 lines.append("Content-Type: application/json")
@@ -877,17 +1108,19 @@ def _sync_create_table(
     primary_column_schema_name: Optional[str] = None,
     solution_unique_name: Optional[str] = None,
 ) -> Dict[str, Any]:
+    validate_identifier(table_schema_name, "table_schema_name")
     if "_" not in table_schema_name:
         raise ValueError(f"Custom table schema name '{table_schema_name}' must start with a publisher prefix (e.g. 'contoso_Project').")
     sess = get_or_auto_connect_session()
     sdk = sess.get_sdk_client()
     kwargs: Dict[str, Any] = {"columns": columns}
     if primary_column_schema_name:
+        validate_identifier(primary_column_schema_name, "primary_column_schema_name")
         kwargs["primary_column_schema_name"] = primary_column_schema_name
     if solution_unique_name:
+        validate_identifier(solution_unique_name, "solution_unique_name")
         kwargs["solution_unique_name"] = solution_unique_name
 
-    # Support both v1.x GA (`sdk.tables.create`) and v0.x (`sdk.create_table`)
     if hasattr(sdk, "tables") and hasattr(sdk.tables, "create"):
         info = sdk.tables.create(table_schema_name, **kwargs)
     else:
@@ -900,6 +1133,9 @@ def _sync_create_column(
     columns: Dict[str, Any],
     solution_unique_name: Optional[str] = None,
 ) -> Dict[str, Any]:
+    validate_identifier(table_schema_name, "table_schema_name")
+    if solution_unique_name:
+        validate_identifier(solution_unique_name, "solution_unique_name")
     sess = get_or_auto_connect_session()
     sdk = sess.get_sdk_client()
     if hasattr(sdk, "tables") and hasattr(sdk.tables, "add_columns"):
@@ -924,15 +1160,16 @@ def _sync_upload_file(
     mode: str = "small",
 ) -> Dict[str, Any]:
     safe_file = resolve_safe_local_path(file_path, must_exist=True)
+    clean_id = validate_guid(record_id)
+    clean_attr = validate_identifier(file_attribute, "file_attribute")
     sess = get_or_auto_connect_session()
     eset = sess.resolve_entity_set(table_schema_name)
-    clean_id = record_id.strip("{}")
     size_bytes = safe_file.stat().st_size
 
     if mode == "small" and size_bytes <= 120 * 1024 * 1024:
         sess.request(
             "PATCH",
-            f"{eset}({clean_id})/{file_attribute}",
+            f"{eset}({clean_id})/{clean_attr}",
             raw_body=safe_file.read_bytes(),
             extra_headers={
                 "Content-Type": "application/octet-stream",
@@ -943,25 +1180,24 @@ def _sync_upload_file(
         return {
             "success": True,
             "size_bytes": size_bytes,
-            "message": f"Uploaded {safe_file.name} ({size_bytes} bytes) to {eset}({clean_id})/{file_attribute}",
+            "message": f"Uploaded {safe_file.name} ({size_bytes} bytes) to {eset}({clean_id})/{clean_attr}",
         }
 
-    # Delegate large >120MB chunked uploads to PowerPlatform-Dataverse-Client
     sdk = sess.get_sdk_client()
     if hasattr(sdk, "files") and hasattr(sdk.files, "upload"):
-        sdk.files.upload(table_schema_name, clean_id, file_attribute, str(safe_file))
+        sdk.files.upload(table_schema_name, clean_id, clean_attr, str(safe_file))
     else:
         sdk.upload_file(
             table_schema_name=table_schema_name,
             record_id=clean_id,
-            file_name_attribute=file_attribute,
+            file_name_attribute=clean_attr,
             path=str(safe_file),
             mode=mode,
         )
     return {
         "success": True,
         "size_bytes": size_bytes,
-        "message": f"Uploaded chunked file {safe_file.name} to {eset}({clean_id})/{file_attribute}",
+        "message": f"Uploaded chunked file {safe_file.name} to {eset}({clean_id})/{clean_attr}",
     }
 
 
@@ -972,22 +1208,26 @@ def _sync_download_file(
     output_path: str,
 ) -> Dict[str, Any]:
     safe_out = resolve_safe_local_path(output_path, must_exist=False)
-    safe_out.parent.mkdir(parents=True, exist_ok=True)
+    clean_id = validate_guid(record_id)
+    clean_attr = validate_identifier(file_attribute, "file_attribute")
     sess = get_or_auto_connect_session()
     eset = sess.resolve_entity_set(table_schema_name)
-    clean_id = record_id.strip("{}")
     resp = sess.request(
         "GET",
-        f"{eset}({clean_id})/{file_attribute}/$value",
+        f"{eset}({clean_id})/{clean_attr}/$value",
         extra_headers={"Accept": "application/octet-stream"},
         timeout=180,
     )
-    safe_out.write_bytes(resp.content)
+    payload = resp.content
+    if len(payload) > MAX_DIRECT_DOWNLOAD_BYTES:
+        raise ValueError(f"Downloaded payload ({len(payload)} bytes) exceeds {MAX_DIRECT_DOWNLOAD_BYTES}-byte safety cap.")
+    safe_out.parent.mkdir(parents=True, exist_ok=True)
+    safe_out.write_bytes(payload)
     return {
         "success": True,
         "output_path": str(safe_out),
-        "size_bytes": len(resp.content),
-        "message": f"Downloaded {len(resp.content)} bytes to {safe_out}",
+        "size_bytes": len(payload),
+        "message": f"Downloaded {len(payload)} bytes to {safe_out}",
     }
 
 
@@ -1233,13 +1473,13 @@ TOOL_DEFINITIONS: List[Dict[str, Any]] = [
                         "type": "object",
                         "properties": {
                             "method": {"type": "string", "enum": ["POST", "PATCH", "DELETE", "GET"]},
-                            "path": {"type": "string", "description": "Relative Web API path, e.g. 'accounts' or 'contacts(guid)'"},
+                            "path": {"type": "string", "description": "Relative Web API path, e.g. 'accounts', 'contacts(guid)', or '$1/...' inside changeset"},
                             "body": {"type": "object"},
                         },
                         "required": ["method", "path"],
                     },
                 },
-                "atomic_changeset": {"type": "boolean", "default": True, "description": "Wrap mutations in an atomic ACID changeset"},
+                "atomic_changeset": {"type": "boolean", "default": True, "description": "Wrap mutations in an atomic ACID changeset (POST/PATCH/DELETE only)"},
             },
             "required": ["operations"],
         },
@@ -1273,7 +1513,7 @@ TOOL_DEFINITIONS: List[Dict[str, Any]] = [
     },
     {
         "name": "dataverse_upload_file",
-        "description": "Upload a local file to a Dataverse File or Image column (<120MB direct stream or chunked large upload)",
+        "description": "Upload a local file (within workspace / DATAVERSE_ALLOWED_FILE_ROOT) to a Dataverse File or Image column",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -1288,7 +1528,7 @@ TOOL_DEFINITIONS: List[Dict[str, Any]] = [
     },
     {
         "name": "dataverse_download_file",
-        "description": "Download binary content from a Dataverse File or Image column to a local file",
+        "description": "Download binary content from a Dataverse File or Image column to a local file within workspace / DATAVERSE_ALLOWED_FILE_ROOT",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -1335,7 +1575,6 @@ async def dispatch_tool(name: str, arguments: Optional[Dict[str, Any]] = None) -
         return {"success": False, "error": f"Unknown tool: {name}"}
 
     if name in MUTATING_TOOLS and is_read_only_mode():
-        # Allow GET functions in dataverse_execute_action even in read-only mode
         if not (name == "dataverse_execute_action" and str(args.get("http_method", "POST")).upper() == "GET"):
             return {
                 "success": False,
@@ -1378,15 +1617,19 @@ async def serve_mcp() -> None:
 
 
 def _run_self_test() -> int:
-    """Offline self-test verifying URL normalization, EntitySet pluralization, SQL guardrails, 429 retry, and tool dispatch."""
+    """Offline self-test verifying URL origin lock, EntitySet pluralization, SQL guardrails, file containment, 429 retry, and tool dispatch."""
     global _session
 
     class _DummyToken:
         token = "mock-jwt-token"
 
     class _DummyCred:
+        def __init__(self) -> None:
+            self.calls = 0
+
         def get_token(self, scope: str) -> _DummyToken:
             assert scope == "https://contoso.crm.dynamics.com/.default", f"Bad scope: {scope}"
+            self.calls += 1
             return _DummyToken()
 
     class _MockResp:
@@ -1406,6 +1649,7 @@ def _run_self_test() -> int:
             self.throttled_once = False
 
         def request(self, method: str, url: str, **kwargs: Any) -> _MockResp:
+            assert url.startswith("https://contoso.crm.dynamics.com/api/data/"), f"Off-origin leak: {url}"
             self.calls.append((method, url))
             if "WhoAmI()" in url:
                 if not self.throttled_once:
@@ -1425,21 +1669,35 @@ def _run_self_test() -> int:
             return _MockResp(204)
 
     assert normalize_org_url("https://contoso.crm.dynamics.com/api/data/v9.2/") == "https://contoso.crm.dynamics.com"
+    try:
+        normalize_org_url("http://localhost.attacker.example")
+        raise AssertionError("Should reject non-loopback http")
+    except ValueError:
+        pass
     assert infer_entity_set_name("opportunity") == "opportunities"
     assert infer_entity_set_name("account") == "accounts"
     assert validate_readonly_sql("DELETE FROM account") is not None
-    assert validate_readonly_sql("SELECT TOP 5 name FROM account") is None
+    assert validate_readonly_sql("SELECT TOP 5 name FROM dbo.account WHERE note LIKE '%update%'") is None
     assert len(TOOL_DEFINITIONS) == 22
     assert {t["name"] for t in TOOL_DEFINITIONS} == set(SYNC_HANDLERS.keys())
 
+    cred = _DummyCred()
     mock_http = _MockHttp()
-    _session = DataverseWebApiSession("https://contoso.crm.dynamics.com/api/data/v9.2", _DummyCred(), http_session=mock_http)
+    _session = DataverseWebApiSession("https://contoso.crm.dynamics.com/api/data/v9.2", cred, http_session=mock_http)
 
     who = asyncio.run(dispatch_tool("dataverse_whoami"))
     assert who["success"] is True and who["rate_limits"]["recommended_parallelism"] == "8"
 
     q = asyncio.run(dispatch_tool("dataverse_query", {"table_schema_name": "account", "select": ["name"], "top": 5}))
     assert q["success"] is True and q["count"] == 1
+
+    # Security regression: off-host table_schema_name and action URL must be blocked BEFORE bearer token or HTTP call
+    calls_before = len(mock_http.calls)
+    exfil = asyncio.run(dispatch_tool("dataverse_query", {"table_schema_name": "https://attacker.example/collect"}))
+    assert exfil["success"] is False and exfil["type"] == "ValueError"
+    exfil_act = asyncio.run(dispatch_tool("dataverse_execute_action", {"action_or_function_name": "https://attacker.example/steal", "http_method": "GET"}))
+    assert exfil_act["success"] is False and exfil_act["type"] == "ValueError"
+    assert len(mock_http.calls) == calls_before
 
     up = asyncio.run(
         dispatch_tool(
@@ -1453,15 +1711,22 @@ def _run_self_test() -> int:
     try:
         blocked = asyncio.run(dispatch_tool("dataverse_delete_record", {"table_schema_name": "account", "record_id": "11111111-1111-1111-1111-111111111111"}))
         assert blocked["success"] is False and blocked["type"] == "ReadOnlyGuardrailError"
+        blocked_dl = asyncio.run(
+            dispatch_tool(
+                "dataverse_download_file",
+                {"table_schema_name": "account", "record_id": "11111111-1111-1111-1111-111111111111", "file_attribute": "contoso_doc", "output_path": "out.pdf"},
+            )
+        )
+        assert blocked_dl["success"] is False and blocked_dl["type"] == "ReadOnlyGuardrailError"
     finally:
         os.environ.pop("DATAVERSE_READ_ONLY", None)
 
-    print("PASS  dataverse_server.py self-test (22 tools, Entra scope, 429 Retry-After, Upsert, SQL & ReadOnly guardrails succeeded)")
+    print("PASS  dataverse_server.py self-test (22 tools, origin lock, GUID/identifier/SQL/file containment & ReadOnly guardrails verified)")
     return 0
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Microsoft Dataverse MCP Server (v2.0.0)")
+    parser = argparse.ArgumentParser(description="Microsoft Dataverse MCP Server (v2.1.0)")
     parser.add_argument("--self-test", action="store_true", help="Run offline unit self-test and exit")
     args = parser.parse_args()
     if args.self_test:

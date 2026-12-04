@@ -3,7 +3,7 @@
  * Real-Time OpenTelemetry & Structured Logging PostToolUse Guardrail (`hooks/post-edit-guardrail.mjs`)
  * Runs after `Write`, `Edit`, and `MultiEdit`.
  * - Non-telemetry/non-logging files exit in <5ms with zero output.
- * - OTel Collector YAML, OpenTelemetryCollector CRDs, and PrometheusRules run `validate_otel_config.py`.
+ * - OTel Collector YAML, OpenTelemetryCollector CRDs, ConfigMaps, and PrometheusRules run `validate_otel_config.py`.
  * - Application code touching logging or OpenTelemetry runs `validate_otel_code.py`.
  */
 
@@ -12,9 +12,10 @@ import { existsSync, readFileSync } from 'node:fs';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const pluginRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const pluginRoot = process.env.CLAUDE_PLUGIN_ROOT || resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const codeValidator = join(pluginRoot, 'skills', 'otel-review-and-validate', 'scripts', 'validate_otel_code.py');
 const cfgValidator = join(pluginRoot, 'skills', 'otel-review-and-validate', 'scripts', 'validate_otel_config.py');
+const pyCandidates = process.platform === 'win32' ? ['python', 'python3'] : ['python3', 'python'];
 
 let rawStdin = '';
 try {
@@ -38,16 +39,17 @@ if (!filePath || !existsSync(filePath)) process.exit(0);
 const ext = extname(filePath).toLowerCase();
 
 function runPythonValidator(scriptPath, targetPath) {
-  for (const pyCmd of ['python3', 'python']) {
+  for (const pyCmd of pyCandidates) {
     const res = spawnSync(pyCmd, [scriptPath, targetPath, '--json'], {
       encoding: 'utf8',
-      timeout: 8000,
+      timeout: 4500,
     });
-    if (!res.error && res.stdout) {
+    if (res.error) continue;
+    if (res.stdout) {
       try {
         return JSON.parse(res.stdout);
       } catch {
-        return null;
+        continue;
       }
     }
   }
@@ -64,7 +66,7 @@ try {
 let report = null;
 if (ext === '.yaml' || ext === '.yml') {
   const looksLikeOtelOrRules =
-    (content.includes('receivers:') && content.includes('pipelines:')) ||
+    (content.includes('receivers:') && content.includes('service:')) ||
     content.includes('kind: OpenTelemetryCollector') ||
     content.includes('kind: PrometheusRule');
   if (looksLikeOtelOrRules) {
@@ -74,13 +76,25 @@ if (ext === '.yaml' || ext === '.yml') {
   const looksLikeLoggingOrOtel =
     content.includes('opentelemetry') ||
     content.includes('OpenTelemetry') ||
+    content.includes('TracerProvider') ||
+    content.includes('MeterProvider') ||
+    content.includes('ActivitySource') ||
     content.includes('structlog') ||
     content.includes('logging.') ||
     content.includes('logger.') ||
-    content.includes('log.') ||
+    content.includes('_logger.') ||
+    content.includes('log.info(') ||
+    content.includes('log.warn(') ||
+    content.includes('log.warning(') ||
+    content.includes('log.error(') ||
+    content.includes('log.exception(') ||
     content.includes('ILogger') ||
-    content.includes('pino') ||
-    content.includes('slog.');
+    content.includes('LogInformation') ||
+    content.includes('LogWarning') ||
+    content.includes('LogError') ||
+    content.includes('pino(') ||
+    content.includes('slog.') ||
+    content.includes('LoggerFactory');
   if (looksLikeLoggingOrOtel) {
     report = runPythonValidator(codeValidator, filePath);
   }

@@ -9,7 +9,7 @@ description: "Keeps codebases and prose razor-lean via Subtract-Before-You-Add, 
 
 Run [`./scripts/lean_diff_check.py`](./scripts/lean_diff_check.py) against touched files or the active branch diff:
 ```bash
-python skills/apex-lean-and-unslop/scripts/lean_diff_check.py --git
+python "${CLAUDE_SKILL_DIR}/scripts/lean_diff_check.py" --git
 ```
 Catches truncation placeholders (`SLOP-002`), silent swallowed exceptions (`SLOP-003`), AI step-narration comments (`SLOP-001`), debug traps (`SLOP-004`), and `>90`-line functions (`SLOP-005`).
 

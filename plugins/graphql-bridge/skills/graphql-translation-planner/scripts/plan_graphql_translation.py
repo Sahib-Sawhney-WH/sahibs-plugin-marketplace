@@ -25,8 +25,8 @@ VALID_RUNTIMES = (
 
 RUNTIME_SUMMARY: Dict[str, str] = {
     "python-strawberry": "FastAPI + Strawberry GraphQL (`DataLoader` in `context_getter`, `QueryDepthLimiter`, `MaxAliasesLimiter`, `MaxTokensLimiter`).",
-    "dotnet-hotchocolate": "ASP.NET Core + HotChocolate 15 / Fusion + source-generated GreenDonut `[DataLoader]` (`AddMaxExecutionDepthRule`).",
-    "apollo-connectors": "Zero-server declarative Apollo Router + Federation v2 `@source` & `@connect` JSON selection mapping.",
+    "dotnet-hotchocolate": "ASP.NET Core + HotChocolate 15 / Fusion + source-generated GreenDonut `[DataLoader]` (`AddMaxExecutionDepthRule` + `ModifyCostOptions`).",
+    "apollo-connectors": "Zero-server declarative Apollo Router + Federation v2.12 + Connectors `connect/v0.4` `@source` & `@connect` JSON selection mapping.",
     "cosmo-grpc": "WunderGraph Cosmo Router at edge translating GraphQL operations directly to `.proto` gRPC microservices.",
     "go-gqlgen": "Go `gqlgen` schema-first BFF + `dataloadgen` request-scoped batching + `errgroup` fan-out.",
 }
@@ -135,7 +135,7 @@ def render_starter_sdl(plan: TranslationPlan) -> str:
         else ""
     )
     return f"""extend schema
-  @link(url: "https://specs.apollo.dev/federation/v2.7", import: ["@key", "@shareable", "@override"])
+  @link(url: "https://specs.apollo.dev/federation/v2.12", import: ["@key", "@shareable", "@override"])
 
 scalar DateTime
 scalar Decimal

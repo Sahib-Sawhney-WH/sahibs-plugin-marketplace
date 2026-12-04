@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
 """
-Auth Zero-Trust Static Code & Policy Security Validator (v1.0)
+Auth Zero-Trust Static Code & Policy Security Validator (v1.0.1)
 Scans Python, .NET, TypeScript/JS, Go auth code plus `.rego`, `.cedar`, and `.fga` policies.
 
 Enforces:
-  - AUTH-JWT-001:     Disabled JWT signature / `aud` / `iss` / `exp` verification or `algorithms=["none"]`
-  - AUTH-JWT-002:     Hardcoded HMAC secret in `jwt.decode` / `jwt.encode` or unpinned dynamic `jku`/`x5u` fetch
+  - AUTH-JWT-001:     Disabled JWT signature / `aud` / `iss` / `exp` / `nbf` verification or `algorithms=["none"]`
+  - AUTH-JWT-002:     Hardcoded HMAC secret in `jwt.decode` / `jwt.encode`
   - AUTH-OAUTH-001:   Deprecated OAuth Implicit Flow (`response_type=token`), ROPC (`grant_type=password`), or `code_challenge_method=plain`
   - AUTH-STORAGE-001: Browser `localStorage` / `sessionStorage` storing `access_token`, `id_token`, or `refresh_token`
   - AUTH-ENTRA-001:   Per-request `ConfidentialClientApplication(...)` instantiation inside handler function
   - AUTH-POL-001:     Fail-open OPA `.rego` missing `default allow := false` or unconstrained Cedar `permit(principal, action, resource);`
-  - AUTH-FGA-001:     OpenFGA `.fga` model referencing an undefined type in `[type]` restrictions
+  - AUTH-FGA-001:     OpenFGA `.fga` model referencing an undefined type in `define ...: [type]` restrictions
 """
 
 from __future__ import annotations
@@ -22,11 +22,12 @@ import re
 import sys
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Iterable, List, Set
+from typing import Dict, Iterable, List, Set
 
 SKIP_DIRS = {".git", ".venv", "venv", "node_modules", "__pycache__", "dist", "build", "bin", "obj"}
 AUTH_EXTS = {".py", ".cs", ".ts", ".tsx", ".js", ".jsx", ".go", ".rego", ".cedar", ".fga"}
-INIT_PREFIXES = ("init", "setup", "configure", "create_", "build_", "get_msal", "main", "lifespan")
+POLICY_EXTS = {".rego", ".cedar", ".fga"}
+INIT_PREFIXES = ("init", "setup", "configure", "create_app", "build_app", "get_msal", "main", "lifespan")
 
 
 @dataclass
@@ -40,32 +41,50 @@ class AuthFinding:
 
 
 class AuthZeroTrustValidator:
-    def __init__(self) -> None:
+    def __init__(self, policy_only: bool = False) -> None:
         self.findings: List[AuthFinding] = []
+        self.policy_only = policy_only
 
     def add(self, code: str, severity: str, location: str, message: str, why: str, fix: str) -> None:
         self.findings.append(AuthFinding(code, severity, location, message, why, fix))
 
     def validate_paths(self, paths: Iterable[Path]) -> bool:
+        allowed_exts = POLICY_EXTS if self.policy_only else AUTH_EXTS
         files: List[Path] = []
         for p in paths:
             if p.is_file():
-                files.append(p)
+                if not self.policy_only or p.suffix.lower() in POLICY_EXTS:
+                    files.append(p)
             elif p.is_dir():
                 for item in sorted(p.rglob("*")):
                     if item.is_file() and not any(part in SKIP_DIRS for part in item.parts):
-                        if item.suffix.lower() in AUTH_EXTS and item.name not in {"validate_auth.py", "check_authz_model.py"}:
+                        if item.suffix.lower() in allowed_exts and item.name not in {"validate_auth.py", "check_authz_model.py"}:
                             files.append(item)
             else:
                 self.add("PARSE-000", "CRITICAL", str(p), "Path does not exist", "Missing target.", "Pass a valid path.")
 
+        # Cache sibling .fga declared types per directory for OpenFGA schema 1.2 modular models
+        fga_dir_types: Dict[Path, Set[str]] = {}
         for f in files:
             if f.name in {"validate_auth.py", "check_authz_model.py"}:
                 continue
-            self._validate_file(f)
+            if f.suffix.lower() == ".fga":
+                folder = f.parent.resolve()
+                if folder not in fga_dir_types:
+                    all_types: Set[str] = set()
+                    for sib in sorted(folder.glob("*.fga")):
+                        try:
+                            stext = sib.read_text(encoding="utf-8")
+                        except Exception:  # noqa: BLE001
+                            continue
+                        all_types.update(re.findall(r"^\s*(?:extend\s+)?type\s+([A-Za-z_][A-Za-z0-9_]*)\b", stext, re.M))
+                    fga_dir_types[folder] = all_types
+                self._validate_file(f, fga_dir_types[folder])
+            else:
+                self._validate_file(f, set())
         return not any(x.severity == "CRITICAL" for x in self.findings)
 
-    def _validate_file(self, filepath: Path) -> None:
+    def _validate_file(self, filepath: Path, sibling_fga_types: Set[str]) -> None:
         try:
             text = filepath.read_text(encoding="utf-8")
         except Exception:  # noqa: BLE001
@@ -79,7 +98,7 @@ class AuthZeroTrustValidator:
             self._check_cedar(filepath, text)
             return
         if ext == ".fga":
-            self._check_fga(filepath, text)
+            self._check_fga(filepath, text, sibling_fga_types)
             return
 
         if ext == ".py":
@@ -92,6 +111,13 @@ class AuthZeroTrustValidator:
         except SyntaxError as exc:
             self.add("PARSE-001", "CRITICAL", f"{filepath}:{exc.lineno or 1}", f"Python syntax error: {exc.msg}", "Cannot parse file.", "Fix syntax.")
             return
+
+        imported_jwt_fns: Set[str] = set()
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ImportFrom) and node.module == "jwt":
+                for alias in node.names:
+                    if alias.name in {"decode", "encode"}:
+                        imported_jwt_fns.add(alias.asname or alias.name)
 
         for node in ast.walk(tree):
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
@@ -112,39 +138,52 @@ class AuthZeroTrustValidator:
 
             if isinstance(node, ast.Call):
                 fn_src = ast.unparse(node.func) if hasattr(ast, "unparse") else ""
-                if fn_src in {"jwt.decode", "jwt.encode"}:
-                    if len(node.args) >= 2 and isinstance(node.args[1], ast.Constant) and isinstance(node.args[1].value, str):
-                        self.add(
-                            "AUTH-JWT-002",
-                            "CRITICAL",
-                            f"{filepath}:{node.lineno}",
-                            f"Hardcoded secret literal passed directly to `{fn_src}(...)`",
-                            "Commits symmetric signing secrets to source control and enables token forgery.",
-                            "Use asymmetric JWKS keys (`RS256`/`ES256`) or load a >=32-byte secret from a secret manager.",
-                        )
-                    call_src = ast.unparse(node) if hasattr(ast, "unparse") else ""
-                    if any(
-                        bad in call_src
-                        for bad in (
-                            '"verify_signature": False',
-                            "'verify_signature': False",
-                            '"verify_aud": False',
-                            "'verify_aud': False",
-                            '"verify_exp": False',
-                            "'verify_exp': False",
-                            "verify=False",
-                            '"none"',
-                            "'none'",
-                        )
+                if fn_src in {"jwt.decode", "jwt.encode"} or fn_src in imported_jwt_fns:
+                    self._check_pyjwt_call(filepath, node, fn_src)
+
+    def _check_pyjwt_call(self, filepath: Path, node: ast.Call, fn_src: str) -> None:
+        # 1. Hardcoded secret literal check (positional arg 1 or `key=` keyword)
+        key_expr = node.args[1] if len(node.args) >= 2 else None
+        for kw in node.keywords:
+            if kw.arg == "key":
+                key_expr = kw.value
+        if isinstance(key_expr, ast.Constant) and isinstance(key_expr.value, str) and key_expr.value.strip():
+            self.add(
+                "AUTH-JWT-002",
+                "CRITICAL",
+                f"{filepath}:{node.lineno}",
+                f"Hardcoded secret literal passed directly to `{fn_src}(...)`",
+                "Commits symmetric signing secrets to source control and enables token forgery.",
+                "Use asymmetric JWKS keys (`RS256`/`ES256`) or load a >=32-byte secret from a secret manager.",
+            )
+
+        # 2. Disabled verification / `alg="none"` check (inspect AST kwargs specifically, never payload strings!)
+        bad_jwt = False
+        for kw in node.keywords:
+            if kw.arg == "verify" and isinstance(kw.value, ast.Constant) and kw.value.value is False:
+                bad_jwt = True
+            elif kw.arg in {"algorithm", "algorithms"}:
+                for sub in ast.walk(kw.value):
+                    if isinstance(sub, ast.Constant) and isinstance(sub.value, str) and sub.value.lower() == "none":
+                        bad_jwt = True
+            elif kw.arg == "options" and isinstance(kw.value, ast.Dict):
+                for ok, ov in zip(kw.value.keys, kw.value.values):
+                    if (
+                        isinstance(ok, ast.Constant)
+                        and ok.value in {"verify_signature", "verify_aud", "verify_iss", "verify_exp", "verify_nbf"}
+                        and isinstance(ov, ast.Constant)
+                        and ov.value is False
                     ):
-                        self.add(
-                            "AUTH-JWT-001",
-                            "CRITICAL",
-                            f"{filepath}:{node.lineno}",
-                            f"`{fn_src}(...)` disables cryptographic signature, audience, or expiration verification",
-                            "Allows attackers to forge arbitrary claims or replay tokens intended for another audience.",
-                            "Keep signature, `aud`, `iss`, and `exp` verification enabled with explicit `algorithms=[\"RS256\", \"ES256\"]`.",
-                        )
+                        bad_jwt = True
+        if bad_jwt:
+            self.add(
+                "AUTH-JWT-001",
+                "CRITICAL",
+                f"{filepath}:{node.lineno}",
+                f"`{fn_src}(...)` disables cryptographic signature, audience, issuer, or expiration verification (or allows `alg=none`)",
+                "Allows attackers to forge arbitrary claims or replay tokens intended for another audience/issuer.",
+                "Keep signature, `aud`, `iss`, `exp`, and `nbf` verification enabled with explicit `algorithms=[\"RS256\", \"ES256\"]`.",
+            )
 
     def _check_polyglot_auth(self, filepath: Path, text: str) -> None:
         is_py = filepath.suffix.lower() == ".py"
@@ -184,38 +223,68 @@ class AuthZeroTrustValidator:
                     f"{filepath}:{idx}",
                     "Bearer/refresh token written to browser `localStorage` / `sessionStorage`",
                     "Any XSS gadget on the origin can exfiltrate tokens immediately.",
-                    "Use a Backend-for-Frontend (BFF) issuing `HttpOnly; Secure; SameSite=Lax` cookies.",
+                    "Use a Backend-for-Frontend (BFF) issuing `HttpOnly; Secure; SameSite=Lax; Path=/` (`__Host-` host-only) cookies.",
                 )
 
     def _check_rego(self, filepath: Path, text: str) -> None:
-        if not re.search(r"\bdefault\s+[A-Za-z_][A-Za-z0-9_]*\s*:?=\s*false\b", text):
+        if filepath.name.lower().endswith("_test.rego"):
+            return
+        uncommented = "\n".join(line.split("#", 1)[0] for line in text.splitlines())
+        # Skip violation-set (`deny contains msg`) or pure library helper modules that define no boolean allow/permit rule
+        defines_allow_rule = bool(re.search(r"^\s*(?:allow|authorized|permit|grant)\b", uncommented, re.M))
+        if not defines_allow_rule:
+            return
+        if not re.search(r"\bdefault\s+[A-Za-z_][A-Za-z0-9_]*\s*:?=\s*false\b", uncommented):
             self.add(
                 "AUTH-POL-001",
                 "CRITICAL",
                 f"{filepath}:1",
-                "OPA Rego policy omits `default <decision> := false`",
+                "OPA Rego policy defines an allow decision without `default <decision> := false`",
                 "Policies without an explicit `false` default risk undefined/fail-open authorization decisions.",
                 "Declare `default allow := false` at package top level.",
             )
 
     def _check_cedar(self, filepath: Path, text: str) -> None:
-        stripped = re.sub(r"//.*", "", text)
-        if re.search(r"permit\s*\(\s*principal\s*,\s*action\s*,\s*resource\s*\)\s*;", stripped):
+        no_block = re.sub(r"/\*[\s\S]*?\*/", "", text)
+        stripped = re.sub(r"//.*", "", no_block)
+        if re.search(
+            r"permit\s*\(\s*principal\s*,\s*action\s*,\s*resource\s*\)\s*(?:when\s*\{\s*true\s*\}\s*)?;",
+            stripped,
+        ):
             self.add(
                 "AUTH-POL-001",
                 "CRITICAL",
                 f"{filepath}:1",
                 "Unconstrained `permit(principal, action, resource);` rule in Cedar policy",
                 "Grants blanket allow across every principal, action, and resource.",
-                "Scope `principal`, `action`, or `resource`, or attach a `when { ... }` condition.",
+                "Scope `principal`, `action`, or `resource`, or attach a meaningful `when { ... }` condition.",
             )
 
-    def _check_fga(self, filepath: Path, text: str) -> None:
-        declared_types: Set[str] = set(re.findall(r"^\s*type\s+([A-Za-z_][A-Za-z0-9_]*)\b", text, re.M))
-        for idx, line in enumerate(text.splitlines(), start=1):
+    def _check_fga(self, filepath: Path, text: str, sibling_types: Set[str]) -> None:
+        local_types: Set[str] = set(re.findall(r"^\s*(?:extend\s+)?type\s+([A-Za-z_][A-Za-z0-9_]*)\b", text, re.M))
+        declared_types = local_types | sibling_types
+
+        in_condition_depth = 0
+        for idx, raw_line in enumerate(text.splitlines(), start=1):
+            line = raw_line.split("#", 1)[0]
+            if not line.strip():
+                continue
+            if in_condition_depth > 0:
+                in_condition_depth += line.count("{") - line.count("}")
+                if in_condition_depth < 0:
+                    in_condition_depth = 0
+                continue
+            if re.match(r"^\s*condition\s+[A-Za-z_][A-Za-z0-9_]*\s*\(", line):
+                in_condition_depth = max(1, line.count("{") - line.count("}"))
+                continue
+            if not re.match(r"^\s*define\s+[A-Za-z_][A-Za-z0-9_]*\s*:", line):
+                continue
+
             for bracket_group in re.findall(r"\[([^\]]+)\]", line):
                 for raw_ref in bracket_group.split(","):
-                    ref_type = raw_ref.strip().split("#")[0].split(":")[0].strip()
+                    # Support OpenFGA schema 1.1 conditional relationships (`user with non_expired_grant`), wildcards (`user:*`), and usersets (`group#member`)
+                    base_ref = re.split(r"\s+with\s+", raw_ref.strip(), maxsplit=1)[0]
+                    ref_type = base_ref.split("#")[0].split(":")[0].strip()
                     if ref_type and ref_type not in declared_types:
                         self.add(
                             "AUTH-FGA-001",
@@ -232,12 +301,34 @@ def run_self_test() -> int:
 
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
+        good_py = root / "good_jwt.py"
+        good_py.write_text(
+            'import jwt\ndef sign(key):\n    return jwt.encode({"sub": "u1", "tier": "none"}, key, algorithm="RS256")\n',
+            encoding="utf-8",
+        )
         good_rego = root / "good.rego"
-        good_rego.write_text("package authz\nimport rego.v1\ndefault allow := false\nallow if { input.ok }\n", encoding="utf-8")
+        good_rego.write_text("package authz\ndefault allow := false\nallow if { input.ok }\n", encoding="utf-8")
+        test_rego = root / "good_test.rego"
+        test_rego.write_text("package authz_test\ntest_allow if { true }\n", encoding="utf-8")
         good_fga = root / "good.fga"
-        good_fga.write_text("model\n  schema 1.1\ntype user\ntype doc\n  relations\n    define viewer: [user]\n", encoding="utf-8")
+        good_fga.write_text(
+            """model
+  schema 1.1
+type user
+type group
+  relations
+    define member: [user]
+type doc
+  relations
+    define viewer: [user, user with non_expired, group#member]
+condition non_expired(now: timestamp, exp: timestamp) {
+  now < exp && "us" in ["us", "eu"]
+}
+""",
+            encoding="utf-8",
+        )
         v_good = AuthZeroTrustValidator()
-        assert v_good.validate_paths([good_rego, good_fga]) and v_good.findings == []
+        assert v_good.validate_paths([good_py, good_rego, test_rego, good_fga]) and v_good.findings == [], f"Unexpected: {v_good.findings}"
 
         bad_py = root / "bad_auth.py"
         bad_py.write_text(
@@ -246,17 +337,17 @@ import jwt, msal
 def route_handler(tok: str):
     app = msal.ConfidentialClientApplication("cid", authority="https://login.microsoftonline.com/common")
     url = "https://idp/authorize?response_type=token"
-    return jwt.decode(tok, "short-secret", options={"verify_signature": False})
+    return jwt.decode(tok, key="short-secret", options={"verify_iss": False})
 """,
             encoding="utf-8",
         )
         bad_ts = root / "login.ts"
         bad_ts.write_text(
-            'const claims = jwt.decode(token);\nlocalStorage.setItem("access_token", token);\n',
+            'const claims = jwt.decode(token);\nlocalStorage.setItem("refresh_token", token);\n',
             encoding="utf-8",
         )
         bad_rego = root / "open.rego"
-        bad_rego.write_text("package authz\nallow { true }\n", encoding="utf-8")
+        bad_rego.write_text("package authz\nallow if { true }\n", encoding="utf-8")
         bad_fga = root / "broken.fga"
         bad_fga.write_text("model\n  schema 1.1\ntype doc\n  relations\n    define viewer: [ghost_user]\n", encoding="utf-8")
 
@@ -274,7 +365,7 @@ def route_handler(tok: str):
         ):
             assert expected in codes, f"Missing {expected} in {codes}"
 
-    print("PASS  validate_auth.py self-test (JWT, OAuth 2.1, Entra OBO, Rego, Cedar & OpenFGA checks verified)")
+    print("PASS  validate_auth.py self-test (JWT AST, OAuth 2.1, Entra OBO, Rego v1, Cedar & OpenFGA conditional types verified)")
     return 0
 
 

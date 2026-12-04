@@ -40,4 +40,4 @@ You design and deploy production Dapr 1.19+ architectures on **Azure Container A
    - Key Vault: `Key Vault Secrets User`
    - Azure OpenAI (`conversation.openai` / Entra): `Cognitive Services OpenAI User`
 4. **Pre-Flight Check**:
-   - Run `python scripts/check-azure-auth.py` and `python skills/dapr-review-and-validate/scripts/validate_dapr.py <file> --mode <aca|k8s>`.
+   - Run `python "${CLAUDE_PLUGIN_ROOT}/scripts/check-azure-auth.py"` and `python "${CLAUDE_PLUGIN_ROOT}/skills/dapr-review-and-validate/scripts/validate_dapr.py" <file> --mode <aca|k8s>`.

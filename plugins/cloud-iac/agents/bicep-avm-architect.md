@@ -1,6 +1,7 @@
 ---
 name: bicep-avm-architect
 description: "Azure Bicep, .bicepparam, Azure Verified Modules (AVM), Managed Identity RBAC, and Private DNS specialist"
+tools: Read, Write, Edit, Glob, Grep, Bash
 model: inherit
 ---
 

@@ -13,8 +13,8 @@ Base LLMs routinely hallucinate Azure Private DNS zone FQDNs (e.g. writing `priv
 | **Service Bus** | `Microsoft.ServiceBus/namespaces` | `namespace` | `privatelink.servicebus.windows.net` |
 | **Cosmos DB (NoSQL)** | `Microsoft.DocumentDB/databaseAccounts` | `Sql` | `privatelink.documents.azure.com` |
 | **Container Registry** | `Microsoft.ContainerRegistry/registries` | `registry` | `privatelink.azurecr.io` |
-| **Azure OpenAI / Foundry** | `Microsoft.CognitiveServices/accounts` | `account` | `privatelink.openai.azure.com` / `privatelink.cognitiveservices.azure.com` |
-| **Redis Cache** | `Microsoft.Cache/redis` | `redisCache` | `privatelink.redis.cache.windows.net` |
+| **Azure OpenAI / Foundry** | `Microsoft.CognitiveServices/accounts` | `account` | `privatelink.openai.azure.com`, `privatelink.cognitiveservices.azure.com`, **and** `privatelink.services.ai.azure.com` |
+| **Redis Cache / Managed Redis** | `Microsoft.Cache/redis` / `redisEnterprise` | `redisCache` / `redisEnterprise` | `privatelink.redis.cache.windows.net` / `privatelink.redisenterprise.cache.azure.net` |
 
 ## 2. `IAC-*` Validator Rule Catalog (`validate_iac.py`)
 

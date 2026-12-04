@@ -37,7 +37,8 @@ def sync_accounts_delta(session, saved_delta_link: str | None) -> tuple[list[dic
     while url:
         resp = session.request("GET", url, extra_headers=headers).json()
         for item in resp.get("value", []):
-            if "@odata.type" in item and item["@odata.type"].endswith("deletedEntity"):
+            odata_ctx = str(item.get("@odata.context", ""))
+            if odata_ctx.endswith("/$deletedEntity") or item.get("reason") == "deleted":
                 deleted_ids.append(item["id"])
             else:
                 upserts.append(item)

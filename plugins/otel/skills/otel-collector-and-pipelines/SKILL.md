@@ -32,5 +32,5 @@ Build crash-proof OpenTelemetry Collector (`otelcol-contrib`) configurations for
 
 ## Validate Any Collector Config Locally
 ```bash
-python skills/otel-review-and-validate/scripts/validate_otel_config.py otel-collector.yaml
+python "${CLAUDE_SKILL_DIR}/../otel-review-and-validate/scripts/validate_otel_config.py" otel-collector.yaml
 ```

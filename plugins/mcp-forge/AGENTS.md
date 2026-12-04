@@ -1,6 +1,6 @@
 # AGENTS.md - MCP Forge (Production MCP Server, Security & Conformance Plugin)
 
-This plugin equips AI coding agents to design, secure, optimize, package, and conformance-test production **Model Context Protocol (`MCP 2025-06-18+`)** servers across **Python (`mcp` / `FastMCP`), TypeScript (`@modelcontextprotocol/sdk`), C# (`ModelContextProtocol`), and Go (`mcp-go`)**.
+This plugin equips AI coding agents to design, secure, optimize, package, and conformance-test production **Model Context Protocol (`MCP 2025-11-25` / `2025-06-18+`)** servers across **Python (`mcp` / `FastMCP`), TypeScript (`@modelcontextprotocol/sdk`), C# (`ModelContextProtocol`), and Go (`mcp-go`)**.
 
 While basic MCP tutorials cover simple tool registration, `mcp-forge` enforces protocol-breaking `stdio` purity, Streamable HTTP session/Origin safety, OAuth 2.1 Resource Indicators (`RFC 9728` / `RFC 8707`), anti-confused-deputy rules, tool-schema token budgets, Skills-over-MCP progressive disclosure, and live subprocess conformance probing.
 
@@ -13,9 +13,9 @@ While basic MCP tutorials cover simple tool registration, `mcp-forge` enforces p
 | [`skills/mcp-auth-and-security`](./skills/mcp-auth-and-security/SKILL.md) | Implementing OAuth 2.1 Resource Servers (`/.well-known/oauth-protected-resource` + `RFC 8707` audience checks), preventing confused-deputy token passthrough, blocking DNS rebinding (`Origin` + `127.0.0.1`), path containment, and SSRF defense. |
 | [`skills/mcp-skills-prompts-and-resources`](./skills/mcp-skills-prompts-and-resources/SKILL.md) | Packaging Agent Skills (`agentskills.io`) alongside MCP `prompts/list`, `skill://` / `docs://` progressive-disclosure `resources/read` URIs, `.mcp.json`, and MCP Registry `server.json` (`uvx`, `npx`, OCI containers). |
 | [`skills/mcp-resilience-and-observability`](./skills/mcp-resilience-and-observability/SKILL.md) | Adding async connection pooling, timeouts, `ReadOnly` mode toggles, structured `isError: true` LLM recovery hints, `stderr` JSON logging, and OpenTelemetry `gen_ai.tool.*` spans. |
-| [`skills/mcp-conformance-and-fuzzing`](./skills/mcp-conformance-and-fuzzing/SKILL.md) | Running `scripts/probe_mcp_server.py` against a live MCP server to verify JSON-RPC `initialize`, `stdout` cleanliness, exact schema token cost, annotation coverage, and invalid-input resilience. |
-| [`skills/mcp-review-and-validate`](./skills/mcp-review-and-validate/SKILL.md) | Auditing MCP server code and `.mcp.json` / `server.json` configs via `scripts/validate_mcp_server.py`. |
-| [`skills/mcp-forge-shared`](./skills/mcp-forge-shared/SKILL.md) | Shared `MCP 2025-06-18+` protocol tables and `MCP-*` validator rule catalog (`../mcp-forge-shared/...`). Not directly user-invocable. |
+| [`skills/mcp-conformance-and-fuzzing`](./skills/mcp-conformance-and-fuzzing/SKILL.md) | Running `skills/mcp-conformance-and-fuzzing/scripts/probe_mcp_server.py` against a live MCP server to verify JSON-RPC `initialize`, `stdout` cleanliness, exact schema token cost, annotation coverage, and invalid-input resilience. |
+| [`skills/mcp-review-and-validate`](./skills/mcp-review-and-validate/SKILL.md) | Auditing MCP server code and `.mcp.json` / `server.json` configs via `skills/mcp-review-and-validate/scripts/validate_mcp_server.py`. |
+| [`skills/mcp-forge-shared`](./skills/mcp-forge-shared/SKILL.md) | Shared `MCP 2025-11-25` protocol tables and `MCP-*` validator rule catalog (`../mcp-forge-shared/...`). Not directly user-invocable. |
 
 ## Non-Negotiable MCP Engineering Invariants
 

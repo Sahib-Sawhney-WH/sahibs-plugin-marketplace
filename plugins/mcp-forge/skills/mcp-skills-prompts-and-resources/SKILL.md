@@ -64,3 +64,26 @@ Always use `${ENV_VAR}` placeholders in `.mcp.json` (`MCP-CFG-001`):
   }
 }
 ```
+
+Publishable **Official MCP Registry `server.json`** (`isSecret: true`, never commit default secret values):
+
+```json
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.example/orders-mcp",
+  "description": "Order fulfillment and read-only audit MCP server.",
+  "version": "1.0.0",
+  "packages": [
+    {
+      "registryType": "pypi",
+      "identifier": "orders-mcp-server",
+      "version": "1.0.0",
+      "transport": { "type": "stdio" },
+      "environmentVariables": [
+        { "name": "ORDERS_API_URL", "description": "Orders API base URL", "isRequired": true, "isSecret": false },
+        { "name": "ORDERS_API_TOKEN", "description": "Orders bearer token", "isRequired": true, "isSecret": true }
+      ]
+    }
+  ]
+}
+```

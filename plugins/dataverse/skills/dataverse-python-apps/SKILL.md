@@ -15,7 +15,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel
 from azure.identity.aio import DefaultAzureCredential
-from PowerPlatform.Dataverse import AsyncDataverseClient
+from PowerPlatform.Dataverse.aio import AsyncDataverseClient
 
 
 @asynccontextmanager
@@ -72,7 +72,7 @@ async def create_account(payload: AccountCreate, request: Request):
 `PowerPlatform-Dataverse-Client >= 1.0.0` includes native `client.dataframe` integration:
 ```python
 from azure.identity import DefaultAzureCredential
-from PowerPlatform.Dataverse import DataverseClient
+from PowerPlatform.Dataverse.client import DataverseClient
 
 with DataverseClient(os.environ["DATAVERSE_URL"], DefaultAzureCredential()) as client:
     # Read SQL projection directly into a pandas DataFrame!

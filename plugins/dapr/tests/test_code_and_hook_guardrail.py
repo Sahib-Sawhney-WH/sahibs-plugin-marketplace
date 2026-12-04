@@ -342,6 +342,40 @@ builder.Services.AddDaprWorkflow(o => {})
         assert v_good.validate_paths([good_cs])
         assert v_good.findings == []
 
+    def test_go_and_java_activity_scoping_and_package_json_durabletask(self, temp_dir):
+        # Go file with BOTH Activity (calling time.Now/uuid.New -> allowed) and Workflow (clean -> allowed)
+        go_clean = temp_dir / "order_wf.go"
+        go_clean.write_text(
+            """package main
+import (
+    "time"
+    "github.com/google/uuid"
+    "github.com/dapr/go-sdk/workflow"
+)
+func StampActivity(ctx workflow.ActivityContext) (string, error) {
+    return time.Now().String() + uuid.New().String(), nil
+}
+func OrderWorkflow(ctx *workflow.WorkflowContext) (any, error) {
+    var out string
+    err := ctx.CallActivity(StampActivity).Await(&out)
+    return out, err
+}
+""",
+            encoding="utf-8",
+        )
+        v_go = code_mod.DaprCodeValidator()
+        assert v_go.validate_paths([go_clean]) and v_go.findings == []
+
+        # package.json combining @dapr/dapr 3.19.0 + retired @dapr/durabletask-js -> DPKG-001 CRITICAL
+        pkg_json = temp_dir / "package.json"
+        pkg_json.write_text(
+            '{"dependencies": {"@dapr/dapr": "^3.19.0", "@dapr/durabletask-js": "^0.2.0"}}\n',
+            encoding="utf-8",
+        )
+        v_pkg = code_mod.DaprCodeValidator()
+        assert not v_pkg.validate_paths([pkg_json])
+        assert "DPKG-001" in {f.code for f in v_pkg.findings}
+
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="Node.js required for hook smoke test")
 class TestPostEditGuardrailHook:

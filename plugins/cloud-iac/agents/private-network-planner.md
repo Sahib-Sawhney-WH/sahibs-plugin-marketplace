@@ -1,6 +1,7 @@
 ---
 name: private-network-planner
 description: "Multi-cloud VNet/VPC CIDR allocation, Private Endpoint, PrivateLink, and Private DNS Zone topology architect"
+tools: Read, Glob, Grep, Bash
 model: inherit
 ---
 

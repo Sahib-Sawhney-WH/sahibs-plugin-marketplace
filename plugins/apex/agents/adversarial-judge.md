@@ -1,7 +1,7 @@
 ---
 name: adversarial-judge
 description: "High-reasoning Stage-2 critic and /apex:interrogate & /apex:arena judge. Breaks diffs via executable repros, checks statechart & concurrency invariants, and scores parallel candidates objectively."
-tools: Read, Write, Glob, Grep, Bash
+tools: Read, Glob, Grep, Bash
 model: opus
 ---
 

@@ -14,7 +14,7 @@ Generate a tailored Dapr 1.19+ and `dapr-agents` 1.x solution architecture using
    - **Constraints**: `--portable` (open-source protocol portability across clouds), `--scale-to-zero`, existing DB/broker constraints.
 2. **Run the Solution Planner Engine**:
    ```bash
-   python skills/dapr-solution-planner/scripts/plan_dapr_solution.py \
+   python "${CLAUDE_PLUGIN_ROOT}/skills/dapr-solution-planner/scripts/plan_dapr_solution.py" \
      --cloud <target-cloud> \
      --workloads <csv-workloads>
    ```

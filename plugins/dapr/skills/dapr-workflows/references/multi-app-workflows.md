@@ -127,7 +127,7 @@ public sealed class CrossAppOrderWorkflow : Workflow<OrderInput, ReservationResu
 
 ## 4. Locking Down Multi-App Workflows with `WorkflowAccessPolicy` (Dapr 1.19+)
 
-By default, any app sharing the namespace and workflow state store could attempt to schedule activities on `inventory-service`. Lock down cross-app execution with `kind: WorkflowAccessPolicy` (`dapr.io/v1alpha1`):
+By default, any app sharing the namespace and workflow state store could attempt to schedule activities on `inventory-service`. Lock down cross-app execution with `kind: WorkflowAccessPolicy` (`dapr.io/v1alpha1` - deny-by-default once scoped to a target app):
 
 ```yaml
 apiVersion: dapr.io/v1alpha1
@@ -136,15 +136,12 @@ metadata:
   name: inventory-workflow-policy
   namespace: commerce
 spec:
-  defaultAction: deny
   rules:
-    - appId: order-orchestrator
-      namespace: commerce
+    - callers:
+        - appID: order-orchestrator
       activities:
         - name: ReserveInventory
-          operations: ["run"]
         - name: ReleaseInventory
-          operations: ["run"]
 scopes:
   - inventory-service
 ---
@@ -154,26 +151,26 @@ metadata:
   name: shipping-workflow-policy
   namespace: commerce
 spec:
-  defaultAction: deny
   rules:
-    - appId: order-orchestrator
-      namespace: commerce
+    - callers:
+        - appID: order-orchestrator
       workflows:
         - name: DispatchShipmentWorkflow
           operations: ["schedule"]
-          # Provenance gate (valid ONLY when operations == ["schedule"]!):
-          # Ensures ReserveInventory already ran in history before shipping can be scheduled!
+          # Provenance gate (valid ONLY when operations == ["schedule"] and WorkflowHistorySigning is enabled in Configuration!):
           requires:
-            - type: activity
+            - eventType: activity.completed
               name: ReserveInventory
-              appId: inventory-service
-    - appId: order-orchestrator
-      namespace: commerce
+              appID: inventory-service
+    - callers:
+        - appID: order-orchestrator
       workflows:
         - name: DispatchShipmentWorkflow
-          operations: ["get", "terminate", "raiseEvent"]
+          operations: ["get", "terminate", "raise"]
 scopes:
   - shipping-service
 ```
 
-> **Critical Schema Rule (`DCRD-005`)**: `requires:` inspects propagated workflow history, which is only transmitted on `schedule`. Always keep `requires:` on a dedicated `operations: ["schedule"]` rule and place `get` / `terminate` / `raiseEvent` in a separate rule!
+> **Critical Schema Rules (`DCRD-005`, `DCRD-019`)**:
+> 1. `WorkflowAccessPolicy` has no `spec.defaultAction` (presence of a policy denies unlisted callers automatically), uses `callers: [{ appID: ... }]` (capital `ID`), has no `operations` on `activities[]`, and uses `"raise"` (not `"raiseEvent"`) inside `workflows[].operations`.
+> 2. `requires:` (`eventType: activity.completed` | `workflow.completed`) inspects signed workflow history, which is only propagated on `schedule` AND requires `features: [{ name: WorkflowHistorySigning, enabled: true }]` in your `Configuration` CRD. Always keep `requires:` on a dedicated `operations: ["schedule"]` rule and place `get` / `terminate` / `raise` in a separate rule!

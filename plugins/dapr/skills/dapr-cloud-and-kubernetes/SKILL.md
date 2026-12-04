@@ -28,4 +28,4 @@ Guides production deployment, zero-trust security, resiliency, autoscaling, and 
    5. **Sidecar Resource Requests/Limits & Graceful Shutdown**: Set `dapr.io/sidecar-cpu-request`, `sidecar-memory-request`, `sidecar-cpu-limit`, `sidecar-memory-limit`, `dapr.io/block-shutdown-duration`, and `dapr.io/graceful-shutdown-seconds`.
    6. **Startup Ordering**: Gate app startup on `GET http://127.0.0.1:3500/v1.0/healthz/outbound` (or SDK `client.wait()`).
    7. **Workflow Retention**: Set `Configuration.spec.workflow.stateRetentionPolicy` so completed workflow state purges automatically.
-   8. **Validate Before Apply**: Run `python skills/dapr-review-and-validate/scripts/validate_dapr.py <manifests>` to catch schema and security errors pre-deploy.
+   8. **Validate Before Apply**: Run `python "${CLAUDE_SKILL_DIR}/../dapr-review-and-validate/scripts/validate_dapr.py" <manifests>` to catch schema and security errors pre-deploy.
