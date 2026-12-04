@@ -284,6 +284,32 @@ class GraphqlBridgeValidator:
     def _check_sdl(self, filepath: Path, text: str) -> None:
         no_comments, fully_masked = _mask_sdl(text)
 
+        # Apollo Connectors v0.4 version compatibility & OData quoted-key literal trap (GQL-FED-002)
+        if "specs.apollo.dev/connect/v0.4" in no_comments:
+            for m_fed in re.finditer(r"specs\.apollo\.dev/federation/v2\.(\d+)\b", no_comments):
+                fed_minor = int(m_fed.group(1))
+                if fed_minor < 14:
+                    line_no = no_comments[: m_fed.start()].count("\n") + 1
+                    self.add(
+                        "GQL-FED-002",
+                        "WARNING",
+                        f"{filepath}:{line_no}",
+                        f"`connect/v0.4` paired with `federation/v2.{fed_minor}` (requires Federation `v2.14+`)",
+                        "Apollo Connectors `v0.4` requires `federation_version >= 2.14.1` in `supergraph.yaml`, `@link` `federation/v2.14+`, and Apollo Router `v2.15.0+`.",
+                        "Update `@link` to `https://specs.apollo.dev/federation/v2.14` and set `federation_version: =2.14.1` (or newer) in `supergraph.yaml`.",
+                    )
+            for m_lit in re.finditer(r":\s*\"(@[A-Za-z0-9_.@]+)\"", text):
+                # In connect/v0.4, `nextLink: "@odata.nextLink"` evaluates to a constant string unless prefixed with `$.`
+                line_no = text[: m_lit.start()].count("\n") + 1
+                self.add(
+                    "GQL-FED-002",
+                    "WARNING",
+                    f"{filepath}:{line_no}",
+                    f"Bare quoted `{m_lit.group(1)}` in `connect/v0.4` returns a constant string literal instead of selecting the JSON property",
+                    "Apollo Connectors `v0.4` treats bare quoted strings on the right-hand side of `:` as string literals rather than field lookups.",
+                    f'Prefix special-character / OData keys with `$.` (e.g. `nextLink: $."{m_lit.group(1)}"`).',
+                )
+
         for kind, tname, directives, body_masked, decl_line, body_start_line in _iter_sdl_blocks(no_comments, fully_masked):
             field_entries = _collapse_multiline_paren_args(body_masked)
 
@@ -535,7 +561,7 @@ def run_self_test() -> int:
         good_sdl.write_text(
             '''
 extend schema
-  @link(url: "https://specs.apollo.dev/federation/v2.12", import: ["@key"])
+  @link(url: "https://specs.apollo.dev/federation/v2.14", import: ["@key"])
   @link(url: "https://specs.apollo.dev/connect/v0.4", import: ["@source", "@connect"])
   @source(name: "crm", http: { baseURL: "http://crm/v1" })
 

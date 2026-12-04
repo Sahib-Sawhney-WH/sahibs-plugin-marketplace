@@ -1,7 +1,7 @@
 {
   "name": "dataverse",
   "displayName": "Microsoft Dataverse & Power Platform Master Plugin",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "description": "Master Microsoft Dataverse & Power Platform plugin for Python (PowerPlatform-Dataverse-Client v1.x), .NET (ServiceClient & IPlugin), TypeScript (Xrm.WebApi & PCF), pac CLI ALM, Elastic Tables, Copilot Studio MCP, and Web API v9.2. Includes 22 MCP tools, 11 skills, 12 commands, 6 subagents, and live PostToolUse guardrails.",
   "author": {
     "name": "Sahib Sawhney",

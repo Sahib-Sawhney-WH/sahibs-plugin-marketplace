@@ -1,6 +1,6 @@
 ---
 name: mcp-protocol-architect
-description: "MCP 2025-06-18+ Streamable HTTP and stdio server architect across Python (FastMCP), TypeScript, C#, and Go"
+description: "MCP 2025-11-25 Streamable HTTP and stdio server architect across Python (FastMCP), TypeScript, C#, and Go"
 tools: Read, Write, Edit, Glob, Grep, Bash
 model: inherit
 ---

@@ -1,5 +1,5 @@
 ---
-description: "Migrate a legacy 2024-11-05 SSE (/sse + /messages) MCP server to stateless 2025-06-18+ Streamable HTTP (/mcp)"
+description: "Migrate a legacy 2024-11-05 SSE (/sse + /messages) MCP server to stateless 2025-11-25 Streamable HTTP (/mcp)"
 ---
 
 # `/mcp-forge:migrate-sse` - Migrate Legacy SSE to Streamable HTTP

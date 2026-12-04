@@ -1,4 +1,4 @@
-# Microsoft Dataverse & Power Platform Master Plugin (`v2.1.0`)
+# Microsoft Dataverse & Power Platform Master Plugin (`v2.1.1`)
 
 [![Validate Plugins](https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace/actions/workflows/ci.yml/badge.svg)](https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace/actions/workflows/ci.yml)
 
@@ -26,13 +26,20 @@ npx skills add Sahib-Sawhney-WH/sahibs-plugin-marketplace/plugins/dataverse
 - **Gemini CLI**: `gemini extensions install https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace --path plugins/dataverse`
 
 ### MCP Server Dependencies (Optional - Required Only for Live Environment Queries)
+Create an isolated virtual environment inside the plugin's `mcp/` folder (note: `run-dataverse-mcp.mjs` intentionally ignores `.venv` folders inside open user repositories for security):
 ```bash
-pip install -r plugins/dataverse/mcp/requirements.txt
+# macOS / Linux
+python3 -m venv plugins/dataverse/mcp/.venv
+plugins/dataverse/mcp/.venv/bin/pip install -r plugins/dataverse/mcp/requirements.txt
+
+# Windows (PowerShell)
+python -m venv plugins\dataverse\mcp\.venv
+plugins\dataverse\mcp\.venv\Scripts\pip install -r plugins\dataverse\mcp\requirements.txt
 ```
 
 ---
 
-## What's Inside (`v2.1.0`)
+## What's Inside (`v2.1.1`)
 
 ### 1. 22-Tool Resilient Dataverse MCP Server (`mcp/dataverse_server.py`)
 

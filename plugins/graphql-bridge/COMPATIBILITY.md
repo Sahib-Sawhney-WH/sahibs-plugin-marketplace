@@ -1,6 +1,6 @@
-# GraphQL Bridge Plugin Compatibility (`v1.0.1`)
+# GraphQL Bridge Plugin Compatibility (`v1.0.2`)
 
-Targets **GraphQL September 2025 Spec (including finalized `@oneOf` Input Objects)**, **Apollo Federation `v2.7`-`v2.12`**, **Apollo Connectors (`connect/v0.4` GA)**, **WunderGraph Cosmo**, **HotChocolate 15 / Fusion**, and **CNCF Dapr (`v1.19+`)**.
+Targets **GraphQL September 2025 Spec (including finalized `@oneOf` Input Objects)**, **Apollo Federation `v2.7`-`v2.14+`**, **Apollo Connectors (`connect/v0.4`, requiring `federation_version >= 2.14.1` & Apollo Router `v2.15.0+`)**, **WunderGraph Cosmo**, **HotChocolate 15 / Fusion**, and **CNCF Dapr (`v1.19+`)**.
 
 | Ecosystem | Recommended Stack | Avoid |
 | :--- | :--- | :--- |

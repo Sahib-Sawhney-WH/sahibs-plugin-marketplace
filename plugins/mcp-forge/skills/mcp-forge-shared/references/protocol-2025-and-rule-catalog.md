@@ -1,4 +1,4 @@
-# MCP `2025-11-25` (`2025-06-18+`) Protocol Matrix & `MCP-*` Validator Catalog
+# MCP `2025-11-25` Protocol Matrix & `MCP-*` Validator Catalog
 
 ## 1. Transport & `2025-11-25` Feature Matrix
 
@@ -6,7 +6,7 @@
 | :--- | :--- | :--- | :--- |
 | **`stdio`** | Process `stdin` / `stdout` | 1-to-1 child process | Zero non-JSON bytes on `stdout` (`stderr` for all logs); clean exit on `stdin` EOF |
 | **Streamable HTTP (`2025-11-25`)** | Single `/mcp` (`POST`, `GET`, `DELETE`) | Stateless JSON (`405` on `GET`/`DELETE`) or `Mcp-Session-Id` + `MCP-Protocol-Version` header | Validate `Origin` & `Host`; bind `127.0.0.1` locally or require OAuth 2.1 (`RFC 9728` + `RFC 8707` + CIMD) remotely |
-| **Async Tasks (`2025-11-25` `SEP-1686`)** | `tasks/get`, `tasks/result`, `tasks/list`, `tasks/cancel` | Durable states: `working`, `input_required`, `completed`, `failed`, `cancelled` | Bound task TTLs and isolate task handles per authenticated caller |
+| **Async Tasks (`2025-11-25` `SEP-1686` - Experimental)** | `tasks/get`, `tasks/result`, `tasks/list`, `tasks/cancel` | States: `working`, `input_required`, `completed`, `failed`, `cancelled` | **Experimental**: Python `mcp` SDK deprecated `mcp.*.experimental` tasks for removal in `mcp 2.0` (shifting to formal MCP extensions). Prefer durable workflow / job-id polling tools in production; bound TTLs and isolate handles per caller if enabled |
 | **Elicitation & Tool Sampling (`2025-11-25`)** | `elicitation/create` (`form` & `url` modes), `sampling/createMessage` (`tools` / `toolChoice`) | Client-mediated user input or sub-call | Use `url` mode (`SEP-1036`) for out-of-band sensitive auth/consent flows; never collect secrets in `form` mode |
 | **Legacy HTTP+SSE (`2024-11-05`)** | Split `/sse` + `/messages` | Sticky connection | **Deprecated** - breaks horizontal stateless load balancers; migrate to Streamable HTTP `/mcp` |
 

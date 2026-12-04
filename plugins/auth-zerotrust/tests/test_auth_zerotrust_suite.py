@@ -118,10 +118,12 @@ def handle(tok: str):
         assert v.validate_paths([clean_py, rego_test, rego_deny, fga_doc])
         assert v.findings == []
 
-        # 2. verify_iss=False and Cedar vacuous when { true } must be caught
+        # 2. alg="none" vs verify_iss=False emit distinct AUTH-JWT-001 messages, and Cedar vacuous when { true } is caught
         bad_iss = temp_dir / "bad_iss.py"
         bad_iss.write_text(
-            'import jwt\njwt.decode(t, k, algorithms=["RS256"], options={"verify_iss": False})\n',
+            'import jwt\n'
+            'jwt.decode(t, k, algorithms=["none"])\n'
+            'jwt.decode(t, k, algorithms=["RS256"], options={"verify_iss": False})\n',
             encoding="utf-8",
         )
         bad_cedar = temp_dir / "vacuous.cedar"
@@ -130,6 +132,9 @@ def handle(tok: str):
         assert not v2.validate_paths([bad_iss, bad_cedar])
         codes2 = {f.code for f in v2.findings}
         assert {"AUTH-JWT-001", "AUTH-POL-001"} <= codes2
+        jwt_msgs = [f.message for f in v2.findings if f.code == "AUTH-JWT-001"]
+        assert any("alg: none" in m for m in jwt_msgs)
+        assert any("verify_iss: False" in m for m in jwt_msgs)
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="Node.js required for hook test")

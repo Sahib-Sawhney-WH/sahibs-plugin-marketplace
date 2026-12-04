@@ -154,12 +154,12 @@ schema = strawberry.Schema(
         assert v.findings == []
 
     def test_apollo_connectors_braces_oneof_spec_and_go_gqlgen_resolvers(self, temp_dir):
-        # 1. Apollo Connectors v0.4 with `{ GET: ... }` braces and `cust_num` inside selection block string passes clean
+        # 1. Apollo Connectors v0.4 + federation/v2.14 + `$."@odata.nextLink"` passes clean
         conn_sdl = temp_dir / "connectors.graphql"
         conn_sdl.write_text(
             '''
 extend schema
-  @link(url: "https://specs.apollo.dev/federation/v2.12", import: ["@key"])
+  @link(url: "https://specs.apollo.dev/federation/v2.14", import: ["@key"])
   @link(url: "https://specs.apollo.dev/connect/v0.4", import: ["@source", "@connect"])
 
 type Client
@@ -170,16 +170,36 @@ type Client
     selection: """
     id: cust_num
     fullName: first_nm
+    nextLink: $."@odata.nextLink"
     """
   ) {
   id: ID!
   fullName: String!
+  nextLink: String
 }
 ''',
             encoding="utf-8",
         )
         v_clean = val_mod.GraphqlBridgeValidator()
         assert v_clean.validate_paths([conn_sdl]) and v_clean.findings == []
+
+        # 1b. connect/v0.4 paired with federation/v2.12 or bare `"@odata.nextLink"` emits GQL-FED-002 warning
+        stale_conn = temp_dir / "stale_connectors.graphql"
+        stale_conn.write_text(
+            '''
+extend schema
+  @link(url: "https://specs.apollo.dev/federation/v2.12", import: ["@key"])
+  @link(url: "https://specs.apollo.dev/connect/v0.4", import: ["@source", "@connect"])
+
+type Page {
+  nextLink: String @connect(source: "crm", http: { GET: "/p" }, selection: """nextLink: "@odata.nextLink" """)
+}
+''',
+            encoding="utf-8",
+        )
+        v_warn = val_mod.GraphqlBridgeValidator()
+        v_warn.validate_paths([stale_conn])
+        assert [f.code for f in v_warn.findings].count("GQL-FED-002") == 2
 
         # 2. Invalid @oneOf input & Go gqlgen N+1 / missing complexity / singleton loader caught
         bad_oneof = temp_dir / "bad_oneof.graphql"

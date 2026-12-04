@@ -1,10 +1,10 @@
-# Model Context Protocol (`2025-06-18+`) Production Engineering Rules
+# Model Context Protocol (`2025-11-25`) Production Engineering Rules
 
 Follow these invariants whenever creating, editing, packaging, or reviewing MCP servers, `.mcp.json` manifests, or MCP-backed skills.
 
 ## 1. Transport & Protocol Correctness (`MCP-PROTO-001`, `MCP-PROTO-002`)
 - **`stdio` Stream Purity**: In `stdio` MCP servers, `stdout` carries newline-delimited JSON-RPC 2.0 messages exclusively. Never call `print(...)`, `sys.stdout.write(...)`, or `console.log(...)`; configure all loggers to write to `sys.stderr` (`console.error` in Node).
-- **Streamable HTTP (`2025-06-18+`)**: Use single-endpoint Streamable HTTP (`POST`/`GET`/`DELETE /mcp` with `Mcp-Session-Id` when stateful, or stateless JSON mode behind horizontal load balancers). Avoid legacy `2024-11-05` dual `/sse` + `/messages` endpoints on new servers.
+- **Streamable HTTP (`2025-11-25`)**: Use single-endpoint Streamable HTTP (`POST`/`GET`/`DELETE /mcp` with `Mcp-Session-Id` when stateful, or stateless JSON mode behind horizontal load balancers). Avoid legacy `2024-11-05` dual `/sse` + `/messages` endpoints on new servers.
 
 ## 2. Security, Auth & Sandboxing (`MCP-SEC-001..003`, `MCP-CFG-001`)
 - **DNS Rebinding & Bind Address**: Local HTTP MCP servers without auth MUST bind `127.0.0.1` (never `0.0.0.0`) and validate the `Origin` header. Remote `0.0.0.0` servers MUST enforce authentication (OAuth 2.1 Resource Server exposing `/.well-known/oauth-protected-resource` per `RFC 9728` and validating token `aud` against the MCP server canonical URI per `RFC 8707`).

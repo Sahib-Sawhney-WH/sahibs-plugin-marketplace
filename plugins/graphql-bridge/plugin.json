@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "graphql-bridge",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Plan, design, and harden GraphQL Protocol Translation gateways, Semantic Anti-Corruption Layers (ACL), Apollo Federation v2 subgraphs, Dapr-backed BFFs/Workflows, and i18n Localization microservices across Python (Strawberry), .NET (HotChocolate), TypeScript (Apollo/Pothos), and Go (gqlgen) with DataLoader N+1 & SDL guardrails.",
   "author": {
     "name": "Sahib Sawhney",

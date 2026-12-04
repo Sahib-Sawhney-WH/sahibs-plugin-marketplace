@@ -1,4 +1,4 @@
-# MCP Forge - Production MCP Server, Security & Conformance Plugin (`v1.0.1`)
+# MCP Forge - Production MCP Server, Security & Conformance Plugin (`v1.0.2`)
 
 [![Validate Plugins](https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace/actions/workflows/ci.yml/badge.svg)](https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace/actions/workflows/ci.yml)
 
@@ -20,7 +20,7 @@ npx skills add Sahib-Sawhney-WH/sahibs-plugin-marketplace/plugins/mcp-forge
 
 ---
 
-## What's Inside (`v1.0.1`)
+## What's Inside (`v1.0.2`)
 
 - **8 Modular Skills**: `mcp-server-transports`, `mcp-tool-design-and-token-budgets`, `mcp-auth-and-security`, `mcp-skills-prompts-and-resources`, `mcp-resilience-and-observability`, `mcp-conformance-and-fuzzing`, `mcp-review-and-validate`, and `mcp-forge-shared`.
 - **10 Slash Commands**: `/mcp-forge:init`, `/mcp-forge:tool`, `/mcp-forge:auth`, `/mcp-forge:probe`, `/mcp-forge:audit`, `/mcp-forge:skills`, `/mcp-forge:budget`, `/mcp-forge:migrate-sse`, `/mcp-forge:package`, `/mcp-forge:resilience`.

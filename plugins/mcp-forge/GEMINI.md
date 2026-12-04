@@ -1,6 +1,6 @@
 # GEMINI.md - MCP Forge Extension
 
-You have access to **MCP Forge** (`mcp-forge` `v1.0.1`) for building, securing, packaging, and conformance-testing **MCP (`2025-06-18+`)** servers across Python, TypeScript, C#, and Go.
+You have access to **MCP Forge** (`mcp-forge` `v1.0.2`) for building, securing, packaging, and conformance-testing **MCP (`2025-11-25`)** servers across Python, TypeScript, C#, and Go.
 
 ## Core Guardrails
 1. **`stdio` Purity (`MCP-PROTO-001`)**: Never write logs or `print()` / `console.log()` to `stdout` in `stdio` servers; route all logs to `stderr`.

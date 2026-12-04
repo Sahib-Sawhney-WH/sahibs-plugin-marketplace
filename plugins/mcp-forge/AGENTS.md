@@ -1,6 +1,6 @@
 # AGENTS.md - MCP Forge (Production MCP Server, Security & Conformance Plugin)
 
-This plugin equips AI coding agents to design, secure, optimize, package, and conformance-test production **Model Context Protocol (`MCP 2025-11-25` / `2025-06-18+`)** servers across **Python (`mcp` / `FastMCP`), TypeScript (`@modelcontextprotocol/sdk`), C# (`ModelContextProtocol`), and Go (`mcp-go`)**.
+This plugin equips AI coding agents to design, secure, optimize, package, and conformance-test production **Model Context Protocol (**`MCP 2025-11-25`**, backward-compatible with `2025-06-18`)** servers across **Python (`mcp` / `FastMCP`), TypeScript (`@modelcontextprotocol/sdk`), C# (`ModelContextProtocol`), and Go (`mcp-go`)**.
 
 While basic MCP tutorials cover simple tool registration, `mcp-forge` enforces protocol-breaking `stdio` purity, Streamable HTTP session/Origin safety, OAuth 2.1 Resource Indicators (`RFC 9728` / `RFC 8707`), anti-confused-deputy rules, tool-schema token budgets, Skills-over-MCP progressive disclosure, and live subprocess conformance probing.
 
@@ -8,7 +8,7 @@ While basic MCP tutorials cover simple tool registration, `mcp-forge` enforces p
 
 | Skill | When to Activate |
 | :--- | :--- |
-| [`skills/mcp-server-transports`](./skills/mcp-server-transports/SKILL.md) | Scaffolding `stdio` or Streamable HTTP (`/mcp`, `2025-06-18+`) MCP servers in Python, TypeScript, C#, or Go, or migrating away from deprecated `2024-11-05` `/sse` + `/messages` split endpoints. |
+| [`skills/mcp-server-transports`](./skills/mcp-server-transports/SKILL.md) | Scaffolding `stdio` or Streamable HTTP (`/mcp`, `2025-11-25`) MCP servers in Python, TypeScript, C#, or Go, or migrating away from deprecated `2024-11-05` `/sse` + `/messages` split endpoints. |
 | [`skills/mcp-tool-design-and-token-budgets`](./skills/mcp-tool-design-and-token-budgets/SKILL.md) | Designing workflow-oriented MCP tools, keeping total schema overhead `< 4,000` tokens, adding `readOnlyHint`/`destructiveHint`/`idempotentHint`/`openWorldHint`, cursor pagination, `structuredContent`, and meta-tool discovery. |
 | [`skills/mcp-auth-and-security`](./skills/mcp-auth-and-security/SKILL.md) | Implementing OAuth 2.1 Resource Servers (`/.well-known/oauth-protected-resource` + `RFC 8707` audience checks), preventing confused-deputy token passthrough, blocking DNS rebinding (`Origin` + `127.0.0.1`), path containment, and SSRF defense. |
 | [`skills/mcp-skills-prompts-and-resources`](./skills/mcp-skills-prompts-and-resources/SKILL.md) | Packaging Agent Skills (`agentskills.io`) alongside MCP `prompts/list`, `skill://` / `docs://` progressive-disclosure `resources/read` URIs, `.mcp.json`, and MCP Registry `server.json` (`uvx`, `npx`, OCI containers). |

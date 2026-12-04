@@ -1,5 +1,5 @@
 ---
-description: "Scaffold a production MCP 2025-06-18+ server (stdio or stateless Streamable HTTP /mcp) in Python (FastMCP), TypeScript, C#, or Go"
+description: "Scaffold a production MCP 2025-11-25 server (stdio or stateless Streamable HTTP /mcp) in Python (FastMCP), TypeScript, C#, or Go"
 ---
 
 # `/mcp-forge:init` - Scaffold Production MCP Server

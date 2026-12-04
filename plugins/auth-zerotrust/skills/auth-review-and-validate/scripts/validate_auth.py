@@ -157,15 +157,16 @@ class AuthZeroTrustValidator:
                 "Use asymmetric JWKS keys (`RS256`/`ES256`) or load a >=32-byte secret from a secret manager.",
             )
 
-        # 2. Disabled verification / `alg="none"` check (inspect AST kwargs specifically, never payload strings!)
-        bad_jwt = False
+        # 2. Separate `alg="none"` check vs disabled signature/claim verification check (inspect AST kwargs specifically!)
+        allows_alg_none = False
+        disabled_flags: List[str] = []
         for kw in node.keywords:
             if kw.arg == "verify" and isinstance(kw.value, ast.Constant) and kw.value.value is False:
-                bad_jwt = True
+                disabled_flags.append("verify=False")
             elif kw.arg in {"algorithm", "algorithms"}:
                 for sub in ast.walk(kw.value):
                     if isinstance(sub, ast.Constant) and isinstance(sub.value, str) and sub.value.lower() == "none":
-                        bad_jwt = True
+                        allows_alg_none = True
             elif kw.arg == "options" and isinstance(kw.value, ast.Dict):
                 for ok, ov in zip(kw.value.keys, kw.value.values):
                     if (
@@ -174,14 +175,23 @@ class AuthZeroTrustValidator:
                         and isinstance(ov, ast.Constant)
                         and ov.value is False
                     ):
-                        bad_jwt = True
-        if bad_jwt:
+                        disabled_flags.append(f"{ok.value}: False")
+        if allows_alg_none:
             self.add(
                 "AUTH-JWT-001",
                 "CRITICAL",
                 f"{filepath}:{node.lineno}",
-                f"`{fn_src}(...)` disables cryptographic signature, audience, issuer, or expiration verification (or allows `alg=none`)",
-                "Allows attackers to forge arbitrary claims or replay tokens intended for another audience/issuer.",
+                f"`{fn_src}(...)` explicitly allows the unauthenticated `\"none\"` algorithm (`alg: none` signature bypass)",
+                "Accepting `alg: none` treats unsigned JWTs as valid and lets attackers forge arbitrary identity claims.",
+                "Restrict `algorithms` exclusively to asymmetric signing algorithms (`algorithms=[\"RS256\", \"ES256\"]`).",
+            )
+        if disabled_flags:
+            self.add(
+                "AUTH-JWT-001",
+                "CRITICAL",
+                f"{filepath}:{node.lineno}",
+                f"`{fn_src}(...)` disables JWT claim/signature verification ({', '.join(disabled_flags)})",
+                "Allows attackers to forge unverified payloads or replay tokens intended for another audience/issuer.",
                 "Keep signature, `aud`, `iss`, `exp`, and `nbf` verification enabled with explicit `algorithms=[\"RS256\", \"ES256\"]`.",
             )
 
@@ -206,6 +216,15 @@ class AuthZeroTrustValidator:
                     "JavaScript `jwt.decode(...)` used instead of `jwt.verify(...)` / `jose.jwtVerify(...)`",
                     "`jwt.decode` base64-parses the payload WITHOUT verifying the cryptographic signature!",
                     "Replace `jwt.decode` with `jose.jwtVerify(token, JWKS, { issuer, audience })`.",
+                )
+            if re.search(r"\balgorithms?\s*:\s*\[?\s*['\"]none['\"]", clean, re.I) and not is_py:
+                self.add(
+                    "AUTH-JWT-001",
+                    "CRITICAL",
+                    f"{filepath}:{idx}",
+                    "JWT configuration explicitly allows the unauthenticated `\"none\"` algorithm (`alg: none` signature bypass)",
+                    "Accepting `alg: none` treats unsigned JWTs as valid and lets attackers forge arbitrary identity claims.",
+                    "Restrict `algorithms` exclusively to asymmetric signing algorithms (`['RS256', 'ES256']`).",
                 )
             if re.search(r"(?:response_type\s*=\s*['\"]?token\b|grant_type\s*=\s*['\"]?password\b|code_challenge_method\s*=\s*['\"]?plain\b)", clean, re.I):
                 self.add(

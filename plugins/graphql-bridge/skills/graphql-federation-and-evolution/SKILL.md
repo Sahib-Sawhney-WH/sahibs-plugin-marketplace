@@ -24,28 +24,36 @@ type Client @key(fields: "id") {
 ```
  *(Federation v2.7+ also supports progressive `@override(from: "legacy-erp-subgraph", label: "percent(10)")` canary traffic shifting at the Router!)*
 
-## 2. Declarative REST-to-GraphQL With Apollo Connectors (`connect/v0.4` GA)
+## 2. Declarative REST / OData-to-GraphQL With Apollo Connectors (`connect/v0.4`)
 
-When a downstream REST service needs protocol + JSON field-rename translation with **zero server code**, use Apollo Connectors `v0.4` (`@connect` directly on the `@key` entity type for federated entity resolution):
+When a downstream REST or OData service needs protocol + JSON field-rename translation with **zero server code**, pair **`connect/v0.4`** with **`federation/v2.14`** (`federation_version: =2.14.1` or later in `supergraph.yaml`, running on **Apollo Router `v2.15.0+`**):
 
 ```graphql
 extend schema
-  @link(url: "https://specs.apollo.dev/federation/v2.12", import: ["@key"])
+  @link(url: "https://specs.apollo.dev/federation/v2.14", import: ["@key"])
   @link(url: "https://specs.apollo.dev/connect/v0.4", import: ["@source", "@connect"])
   @source(
     name: "crm"
     http: { baseURL: "http://localhost:3500/v1.0/invoke/crm-service/method/v1" }
   )
 
+type ClientPage {
+  items: [Client!]!
+  nextLink: String
+}
+
 type Query {
-  client(id: ID!): Client
+  clients: ClientPage!
     @connect(
       source: "crm"
-      http: { GET: "/customers/{$args.id}" }
+      http: { GET: "/customers" }
       selection: """
-      id: cust_num
-      firstName: first_nm
-      lastName: last_nm
+      items: value {
+        id: cust_num
+        firstName: first_nm
+        lastName: last_nm
+      }
+      nextLink: $."@odata.nextLink"
       """
     )
 }
@@ -66,6 +74,10 @@ type Client
   lastName: String!
 }
 ```
+
+> **Critical `connect/v0.4` OData & Quoted-Key Rule (`GQL-FED-002`)**:
+> 1. **Version Floor**: `connect/v0.4` requires `federation_version: =2.14.1` (or newer) in `supergraph.yaml` and **Apollo Router `v2.15.0+`**.
+> 2. **Quoted Keys Are String Literals in `v0.4`**: `connect/v0.4` unified `selection:` with JSON grammar, so a bare quoted string on the right-hand side (`nextLink: "@odata.nextLink"` or `currency: "USD"`) returns that **constant literal text**, NOT the upstream JSON property! To extract OData / special-character keys (`@odata.nextLink`, `@odata.count`, `statecode@OData.Community.Display.V1.FormattedValue`), always prefix with **`$.`** (`nextLink: $."@odata.nextLink"`), and run Apollo's `connect-migrate` tool when upgrading `v0.3 -> v0.4`.
 
 ## 3. WunderGraph Cosmo gRPC Subgraphs & HotChocolate Fusion
 

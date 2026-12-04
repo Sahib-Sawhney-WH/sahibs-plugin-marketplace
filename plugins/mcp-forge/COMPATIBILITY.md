@@ -1,6 +1,6 @@
-# MCP Forge Plugin Compatibility (`v1.0.1`)
+# MCP Forge Plugin Compatibility (`v1.0.2`)
 
-Targets **Model Context Protocol `2025-11-25`** (backward-compatible with `2025-06-18`; `stdio` & single-endpoint Streamable HTTP `/mcp`, Tasks `SEP-1686`, URL Elicitation) and **OAuth 2.1 (`RFC 9728`, `RFC 8707` & CIMD)** across Python, TypeScript, C#, and Go.
+Targets **Model Context Protocol `2025-11-25`** (backward-compatible with `2025-06-18`; `stdio` & single-endpoint Streamable HTTP `/mcp`, URL Elicitation, and *experimental* `SEP-1686` Tasks - note that the Python `mcp` SDK deprecated its `mcp.*.experimental` task helpers ahead of removal in `mcp 2.0` in favor of formal MCP extensions) and **OAuth 2.1 (`RFC 9728`, `RFC 8707` & CIMD)** across Python, TypeScript, C#, and Go.
 
 | Ecosystem | Recommended SDK | Avoid |
 | :--- | :--- | :--- |

@@ -42,19 +42,19 @@ npx skills add Sahib-Sawhney-WH/sahibs-plugin-marketplace/plugins/graphql-bridge
 
 ---
 
-## Plugin Catalog (`v2.10.0`)
+## Plugin Catalog (`v2.10.1`)
 
 | Plugin | Version | Focus & Guardrails | Footprint | Docs |
 | :--- | :--- | :--- | :--- | :--- |
 | **`apex`** | `v1.2.1` | Adaptive spec rigor, opt-in `/apex:autopilot`, multi-model `Scout`/`Builder`/`Judge` routing, proof-only verification & anti-slop checks | 10 skills · 21 commands · 6 agents · Node hooks | [README](plugins/apex/README.md) |
 | **`dapr`** | `v3.4.1` | 100% open-source CNCF Dapr (`v1.19+`) & `dapr-agents` (`v1.x`), multi-cloud solution planner, 1.19 upgrade scanner, BinaryStore/Vector/RAG & SVG/PNG diagrams | 11 skills · 20 commands · 11 agents · AST/YAML hooks | [README](plugins/dapr/README.md) |
-| **`dataverse`** | `v2.1.0` | Microsoft Dataverse (`v9.2`), Dynamics 365 & Power Platform across Python (`v1.0 GA`), .NET `IPlugin`, PCF Virtual React, `pac` CLI ALM & hardened 22-tool MCP server | 11 skills · 12 commands · 6 agents · MCP + XML/AST hooks | [README](plugins/dataverse/README.md) |
+| **`dataverse`** | `v2.1.1` | Microsoft Dataverse (`v9.2`), Dynamics 365 & Power Platform across Python (`v1.0 GA`), .NET `IPlugin`, PCF Virtual React, `pac` CLI ALM & hardened 22-tool MCP server | 11 skills · 12 commands · 6 agents · MCP + XML/AST hooks | [README](plugins/dataverse/README.md) |
 | **`otel`** | `v1.0.1` | OpenTelemetry (`SemConv v1.29+` & `GenAI` `gen_ai.provider.name`), polyglot structured JSON logging (`structlog`, `[LoggerMessage]`, `pino`, `slog`), PII redaction, Collector & burn-rate SLOs | 9 skills · 12 commands · 6 agents · Code/Collector hooks | [README](plugins/otel/README.md) |
-| **`mcp-forge`** | `v1.0.1` | Production MCP (`2025-11-25` Streamable HTTP & `stdio`), OAuth 2.1 (`RFC 9728`/`8707`/CIMD), anti-confused-deputy, Skills-over-MCP & live `stdio` conformance/token probe | 8 skills · 10 commands · 5 agents · Probe CLI + hooks | [README](plugins/mcp-forge/README.md) |
+| **`mcp-forge`** | `v1.0.2` | Production MCP (`2025-11-25` Streamable HTTP & `stdio`), OAuth 2.1 (`RFC 9728`/`8707`/CIMD), anti-confused-deputy, Skills-over-MCP & live `stdio` conformance/token probe | 8 skills · 10 commands · 5 agents · Probe CLI + hooks | [README](plugins/mcp-forge/README.md) |
 | **`cloud-iac`** | `v1.0.1` | Zero-trust Azure Bicep (AVM), OpenTofu `1.11+` & Terraform `1.11+`, collision-free VNet/VPC CIDR & `privatelink.*` DNS planner, OIDC subject pinning & `moved`/`import` refactors | 8 skills · 10 commands · 5 agents · Network CLI + hooks | [README](plugins/cloud-iac/README.md) |
 | **`k8s-platform`** | `v1.0.1` | Kubernetes Gateway API `v1` (`Ingress` converter CLI), Argo CD `ApplicationSet`s, KEDA, Karpenter `v1`, External Secrets `v1`, Restricted Pod Security & drain-safe PDBs | 8 skills · 10 commands · 5 agents · Multi-CRD hooks | [README](plugins/k8s-platform/README.md) |
-| **`auth-zerotrust`** | `v1.0.1` | OAuth 2.1 + PKCE (`S256`), OIDC, Entra ID v2.0 & cached OBO, Workload Identity, Passkeys (`__Host-` cookies) & Fine-Grained AuthZ (`OpenFGA`, `SpiceDB`, `OPA 1.0+`, `Cedar`) | 8 skills · 10 commands · 5 agents · Auth/Policy hooks | [README](plugins/auth-zerotrust/README.md) |
-| **`graphql-bridge`** | `v1.0.1` | GraphQL Protocol Translation (`Dapr`, `@connect v0.4` REST, `Cosmo` gRPC, OData), Semantic Anti-Corruption Layers (`ACL`), Federation v2.12, `DataLoader` `N+1` guardrails & SHA-256 `i18n` Localization | 9 skills · 10 commands · 5 agents · Planner CLI + hooks | [README](plugins/graphql-bridge/README.md) |
+| **`auth-zerotrust`** | `v1.0.2` | OAuth 2.1 + PKCE (`S256`), OIDC, Entra ID v2.0 & cached OBO, Workload Identity, Passkeys (`__Host-` cookies) & Fine-Grained AuthZ (`OpenFGA`, `SpiceDB`, `OPA 1.0+`, `Cedar`) | 8 skills · 10 commands · 5 agents · Auth/Policy hooks | [README](plugins/auth-zerotrust/README.md) |
+| **`graphql-bridge`** | `v1.0.2` | GraphQL Protocol Translation (`Dapr`, `@connect v0.4` REST/OData, `Cosmo` gRPC), Semantic Anti-Corruption Layers (`ACL`), Federation v2.14+, `DataLoader` `N+1` guardrails & SHA-256 `i18n` Localization | 9 skills · 10 commands · 5 agents · Planner CLI + hooks | [README](plugins/graphql-bridge/README.md) |
 
 ---
 
@@ -62,19 +62,19 @@ npx skills add Sahib-Sawhney-WH/sahibs-plugin-marketplace/plugins/graphql-bridge
 
 ```text
 sahibs-plugin-marketplace/
-├── .claude-plugin/marketplace.json   # Claude Code marketplace manifest (v2.10.0)
-├── .cursor-plugin/marketplace.json   # Cursor marketplace manifest (v2.10.0)
+├── .claude-plugin/marketplace.json   # Claude Code marketplace manifest (v2.10.1)
+├── .cursor-plugin/marketplace.json   # Cursor marketplace manifest (v2.10.1)
 ├── .github/workflows/ci.yml          # Cross-OS validation, CLI self-tests & Pytest CI pipeline
 ├── plugins/
 │   ├── apex/                         # v1.2.1 Adaptive Spec, Multi-Model Routing & Lean Code
 │   ├── dapr/                         # v3.4.1 CNCF Dapr (1.19+) & Dapr Agents (1.x)
-│   ├── dataverse/                    # v2.1.0 Microsoft Dataverse, D365 & 22-Tool MCP Server
+│   ├── dataverse/                    # v2.1.1 Microsoft Dataverse, D365 & 22-Tool MCP Server
 │   ├── otel/                         # v1.0.1 OpenTelemetry, Structured Logging & Burn-Rate SRE
-│   ├── mcp-forge/                    # v1.0.1 MCP 2025-11-25 Security, Skills & Live Probe
+│   ├── mcp-forge/                    # v1.0.2 MCP 2025-11-25 Security, Skills & Live Probe
 │   ├── cloud-iac/                    # v1.0.1 Zero-Trust Bicep, OpenTofu/Terraform & Private DNS
 │   ├── k8s-platform/                 # v1.0.1 Gateway API v1, Argo CD, KEDA, Karpenter & Kyverno
-│   ├── auth-zerotrust/               # v1.0.1 OAuth 2.1, Entra ID OBO, OpenFGA, OPA & Cedar
-│   └── graphql-bridge/               # v1.0.1 Protocol Translation, Semantic ACL, Dapr BFF & i18n
+│   ├── auth-zerotrust/               # v1.0.2 OAuth 2.1, Entra ID OBO, OpenFGA, OPA & Cedar
+│   └── graphql-bridge/               # v1.0.2 Protocol Translation, Semantic ACL, Dapr BFF & i18n
 ├── LICENSE
 └── README.md
 ```

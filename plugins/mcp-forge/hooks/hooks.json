@@ -1,5 +1,5 @@
 {
-  "description": "Real-time post-edit MCP 2025-06-18+ stdio purity, OAuth 2.1 security, path/shell safety & token-budget guardrail",
+  "description": "Real-time post-edit MCP 2025-11-25 stdio purity, OAuth 2.1 security, path/shell safety & token-budget guardrail",
   "hooks": {
     "PostToolUse": [
       {

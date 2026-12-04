@@ -70,28 +70,48 @@ READONLY_SQL_DISALLOWED_RE = re.compile(
     r"\b(INSERT|UPDATE|DELETE|DROP|ALTER|TRUNCATE|CREATE|EXEC|EXECUTE|MERGE|GRANT|REVOKE)\b",
     re.IGNORECASE,
 )
-BLOCKED_PATH_PARTS = {
-    ".git",
-    ".ssh",
-    ".aws",
-    ".azure",
-    ".gnupg",
-    ".kube",
-    ".claude",
-    ".cursor",
-}
-BLOCKED_FILENAMES = {
-    ".env",
-    ".bashrc",
-    ".bash_profile",
-    ".zshrc",
-    ".profile",
-    ".npmrc",
-    ".pypirc",
-    ".netrc",
+BLOCKED_KEY_FILENAMES = {
     "id_rsa",
     "id_ed25519",
+    "id_ecdsa",
+    "id_dsa",
+    "credentials",
+    "credentials.json",
+    "application_default_credentials.json",
 }
+BLOCKED_KEY_EXTENSIONS = {".pem", ".pfx", ".p12", ".key", ".kdbx", ".jks"}
+SAFE_DOWNLOAD_EXTENSIONS = {
+    ".pdf",
+    ".png",
+    ".jpg",
+    ".jpeg",
+    ".gif",
+    ".webp",
+    ".svg",
+    ".tif",
+    ".tiff",
+    ".bmp",
+    ".txt",
+    ".md",
+    ".csv",
+    ".tsv",
+    ".json",
+    ".xml",
+    ".xlsx",
+    ".xls",
+    ".docx",
+    ".doc",
+    ".pptx",
+    ".ppt",
+    ".rtf",
+    ".msg",
+    ".eml",
+    ".zip",
+    ".mp3",
+    ".mp4",
+    ".wav",
+}
+DEFAULT_DOWNLOAD_SUBDIR = "dataverse-downloads"
 MAX_DIRECT_DOWNLOAD_BYTES = 128 * 1024 * 1024
 
 STANDARD_PLURALS: Dict[str, str] = {
@@ -249,26 +269,72 @@ def validate_readonly_sql(sql: str) -> Optional[str]:
     return None
 
 
-def resolve_safe_local_path(raw_path: str, must_exist: bool = False) -> Path:
+def _default_workspace_root() -> Path:
+    ws_env = _clean_env_value(os.environ.get("DATAVERSE_WORKSPACE_ROOT"))
+    if ws_env:
+        return Path(ws_env).expanduser().resolve()
+    return Path.cwd().resolve()
+
+
+def resolve_safe_local_path(raw_path: str, must_exist: bool = False, for_write: bool = False) -> Path:
     """
-    Resolve local file path safely, ALWAYS enforcing directory containment:
-    - Uses `DATAVERSE_ALLOWED_FILE_ROOT` when configured, otherwise defaults to `Path.cwd().resolve()`.
-    - Blocks sensitive dotfiles and credential directories on both upload and download.
+    Resolve local file path safely with strict directory & file-type allowlisting:
+    - Rejects ALL dot-prefixed path components (`.env`, `.envrc`, `.vscode/`, `.git/`, `.ssh/`, `.bashrc`, etc.)
+      and private credential/key files on both upload and download.
+    - When `DATAVERSE_ALLOWED_FILE_ROOT` is unset:
+      * Reads (`for_write=False`) are confined to the workspace root.
+      * Writes (`for_write=True`, `dataverse_download_file`) are confined exclusively to
+        `<workspace>/dataverse-downloads/` AND restricted to safe document/media/data extensions.
     """
     if not raw_path or not str(raw_path).strip():
         raise ValueError("File path cannot be empty.")
-    allowed_root_env = _clean_env_value(os.environ.get("DATAVERSE_ALLOWED_FILE_ROOT"))
-    allowed_root = Path(allowed_root_env).expanduser().resolve() if allowed_root_env else Path.cwd().resolve()
-    target = Path(raw_path).expanduser().resolve()
 
-    if not target.is_relative_to(allowed_root):
+    workspace_root = _default_workspace_root()
+    allowed_root_env = _clean_env_value(os.environ.get("DATAVERSE_ALLOWED_FILE_ROOT"))
+    if allowed_root_env:
+        allowed_root = Path(allowed_root_env).expanduser().resolve()
+        rel_base = allowed_root
+    elif for_write:
+        allowed_root = (workspace_root / DEFAULT_DOWNLOAD_SUBDIR).resolve()
+        rel_base = workspace_root
+    else:
+        allowed_root = workspace_root
+        rel_base = workspace_root
+
+    raw_p = Path(raw_path).expanduser()
+    # Check raw segments first so a dotfile like `.bashrc` or `.envrc` is flagged clearly even outside `dataverse-downloads/`
+    if any(part.startswith(".") and part not in {".", ".."} for part in raw_p.parts):
         raise ValueError(
-            f"File path '{target}' is outside allowed root '{allowed_root}' (configure DATAVERSE_ALLOWED_FILE_ROOT to change root)."
+            f"Access to dotfile or hidden directory path '{raw_path}' (e.g. .env, .envrc, .vscode, .git, .ssh) is blocked."
         )
 
-    rel_parts = [p.lower() for p in target.relative_to(allowed_root).parts]
-    if any(part in BLOCKED_PATH_PARTS for part in rel_parts) or target.name.lower() in BLOCKED_FILENAMES or target.name.lower().startswith(".env."):
-        raise ValueError(f"Access to sensitive dotfile or credential path '{target.name}' is blocked.")
+    target = (raw_p if raw_p.is_absolute() else (rel_base / raw_p)).resolve()
+    if not target.is_relative_to(allowed_root):
+        hint = (
+            f"Write paths default to '{allowed_root}' (pass 'dataverse-downloads/<file>' or set DATAVERSE_ALLOWED_FILE_ROOT)."
+            if (for_write and not allowed_root_env)
+            else "Configure DATAVERSE_ALLOWED_FILE_ROOT to change the allowed root."
+        )
+        raise ValueError(f"File path '{target}' is outside allowed root '{allowed_root}'. {hint}")
+
+    rel_parts = target.relative_to(allowed_root).parts
+    if not rel_parts:
+        raise ValueError(f"Target path '{target}' must point to a file, not the root directory itself.")
+    if any(part.startswith(".") for part in rel_parts):
+        raise ValueError(
+            f"Access to dotfile or hidden directory path '{target.name}' (e.g. .env, .envrc, .vscode, .git, .ssh) is blocked."
+        )
+
+    low_name = target.name.lower()
+    low_ext = target.suffix.lower()
+    if low_name in BLOCKED_KEY_FILENAMES or low_ext in BLOCKED_KEY_EXTENSIONS:
+        raise ValueError(f"Access to credential or private-key file '{target.name}' is blocked.")
+
+    if for_write and low_ext not in SAFE_DOWNLOAD_EXTENSIONS:
+        raise ValueError(
+            f"Download target '{target.name}' has disallowed or missing extension '{low_ext or '<none>'}'. "
+            f"Allowed document/data extensions: {sorted(SAFE_DOWNLOAD_EXTENSIONS)}."
+        )
 
     if must_exist and not target.is_file():
         raise FileNotFoundError(f"Local file not found: {target}")
@@ -1207,7 +1273,7 @@ def _sync_download_file(
     file_attribute: str,
     output_path: str,
 ) -> Dict[str, Any]:
-    safe_out = resolve_safe_local_path(output_path, must_exist=False)
+    safe_out = resolve_safe_local_path(output_path, must_exist=False, for_write=True)
     clean_id = validate_guid(record_id)
     clean_attr = validate_identifier(file_attribute, "file_attribute")
     sess = get_or_auto_connect_session()

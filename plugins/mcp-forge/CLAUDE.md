@@ -1,6 +1,6 @@
 # CLAUDE.md - MCP Forge Plugin
 
-See [`AGENTS.md`](./AGENTS.md) for the skill routing table and [`rules/AGENTS.md`](./rules/AGENTS.md) for MCP `2025-06-18+` protocol, security, and token-budget invariants.
+See [`AGENTS.md`](./AGENTS.md) for the skill routing table and [`rules/AGENTS.md`](./rules/AGENTS.md) for MCP `2025-11-25` protocol, security, and token-budget invariants.
 
 ## Plugin Verification
 

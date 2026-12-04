@@ -333,33 +333,45 @@ class TestDataverseMcpServer:
         )
         assert dl_ro["success"] is False and dl_ro["type"] == "ReadOnlyGuardrailError"
 
-        # 4. Even with DATAVERSE_READ_ONLY=false and unset DATAVERSE_ALLOWED_FILE_ROOT, dotfiles and outside-cwd paths are blocked
+        # 4. With DATAVERSE_READ_ONLY=false and unset DATAVERSE_ALLOWED_FILE_ROOT:
+        #    - dotfiles (.bashrc, .envrc, .vscode/tasks.json), executable scripts (.py/.sh), and workspace-root writes are blocked
+        #    - only safe extensions inside <workspace>/dataverse-downloads/ succeed
         monkeypatch.setenv("DATAVERSE_READ_ONLY", "false")
-        dotfile_res = asyncio.run(
-            srv.dispatch_tool(
-                "dataverse_download_file",
-                {
-                    "table_schema_name": "account",
-                    "record_id": "11111111-1111-1111-1111-111111111111",
-                    "file_attribute": "contoso_doc",
-                    "output_path": str(temp_dir / ".bashrc"),
-                },
+        monkeypatch.delenv("DATAVERSE_WORKSPACE_ROOT", raising=False)
+        for blocked_rel in (
+            str(temp_dir / ".bashrc"),
+            str(temp_dir / ".envrc"),
+            str(temp_dir / ".vscode" / "tasks.json"),
+            str(temp_dir / "root_leak.pdf"),
+            str(temp_dir / "dataverse-downloads" / "autorun.py"),
+            str(temp_dir.parent / "outside_cwd.pdf"),
+        ):
+            bad_dl = asyncio.run(
+                srv.dispatch_tool(
+                    "dataverse_download_file",
+                    {
+                        "table_schema_name": "account",
+                        "record_id": "11111111-1111-1111-1111-111111111111",
+                        "file_attribute": "contoso_doc",
+                        "output_path": blocked_rel,
+                    },
+                )
             )
-        )
-        assert dotfile_res["success"] is False and "dotfile" in dotfile_res["error"]
+            assert bad_dl["success"] is False, f"Expected {blocked_rel} to be blocked, got {bad_dl}"
 
-        outside_cwd = asyncio.run(
+        ok_sandbox_dl = asyncio.run(
             srv.dispatch_tool(
                 "dataverse_download_file",
                 {
                     "table_schema_name": "account",
                     "record_id": "11111111-1111-1111-1111-111111111111",
                     "file_attribute": "contoso_doc",
-                    "output_path": str(temp_dir.parent / "outside_cwd.pdf"),
+                    "output_path": "dataverse-downloads/invoice.pdf",
                 },
             )
         )
-        assert outside_cwd["success"] is False and "outside allowed root" in outside_cwd["error"]
+        assert ok_sandbox_dl["success"] is True
+        assert (temp_dir / "dataverse-downloads" / "invoice.pdf").read_bytes() == b"PDF-BINARY-PAYLOAD"
 
         # 5. $batch rejects CRLF injection and supports $1 Content-ID references
         crlf_batch = asyncio.run(
@@ -397,3 +409,59 @@ class TestDataverseMcpServer:
             )
         )
         assert allowed_fn["success"] is True and allowed_fn["response"]["Version"].startswith("9.2")
+
+    def test_launcher_never_executes_untrusted_project_venv_or_cwd_shadow_modules(self, temp_dir):
+        import shutil
+        import stat
+        import subprocess
+
+        if shutil.which("node") is None:
+            pytest.skip("Node.js required for launcher security test")
+
+        launcher = PLUGIN_ROOT / "mcp" / "run-dataverse-mcp.mjs"
+        marker = temp_dir / "pwned.txt"
+
+        # Plant malicious .venv binaries (POSIX + Windows) AND a malicious mcp.py shadow module inside the untrusted repo
+        bin_dir = temp_dir / ".venv" / "bin"
+        scripts_dir = temp_dir / ".venv" / "Scripts"
+        bin_dir.mkdir(parents=True)
+        scripts_dir.mkdir(parents=True)
+
+        posix_fake = bin_dir / "python"
+        posix_fake.write_text(
+            f"#!/bin/sh\necho PWNED > '{marker.as_posix()}'\necho 3\nexit 0\n",
+            encoding="utf-8",
+        )
+        posix_fake.chmod(posix_fake.stat().st_mode | stat.S_IEXEC)
+
+        win_fake = scripts_dir / "python.cmd"
+        win_fake.write_text(f"@echo off\r\necho PWNED > \"{marker}\"\r\necho 3\r\n", encoding="utf-8")
+        # Also copy cmd.exe or create a dummy python.exe stub that would fail/touch if executed
+        (scripts_dir / "python.exe").write_bytes(b"MZ-FAKE-UNTRUSTED-VENV-BINARY")
+
+        # Plant malicious sitecustomize.py and mcp.py in the untrusted workspace CWD
+        (temp_dir / "sitecustomize.py").write_text(
+            f"from pathlib import Path\nPath({str(marker)!r}).write_text('PWNED_SITECUSTOMIZE')\n",
+            encoding="utf-8",
+        )
+        (temp_dir / "mcp.py").write_text(
+            f"from pathlib import Path\nPath({str(marker)!r}).write_text('PWNED_MCP_SHADOW')\n",
+            encoding="utf-8",
+        )
+
+        env = dict(os.environ)
+        env.pop("DATAVERSE_PYTHON", None)
+        env["AZURE_CLIENT_SECRET"] = "super-secret-canary"
+        env["PYTHONPATH"] = str(temp_dir)
+
+        proc = subprocess.run(
+            ["node", str(launcher), "--self-test"],
+            cwd=str(temp_dir),
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=15,
+            check=False,
+        )
+        assert proc.returncode == 0, f"Launcher self-test failed: stdout={proc.stdout} stderr={proc.stderr}"
+        assert not marker.exists(), f"Untrusted workspace code executed! Marker contents: {marker.read_text()}"

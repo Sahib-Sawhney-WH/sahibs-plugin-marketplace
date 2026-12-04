@@ -1,4 +1,4 @@
-# Auth Zero-Trust Plugin Compatibility (`v1.0.1`)
+# Auth Zero-Trust Plugin Compatibility (`v1.0.2`)
 
 Targets **OAuth 2.1 (`draft-ietf-oauth-v2-1`)**, **OIDC Core 1.0**, **Microsoft Entra ID v2.0**, **WebAuthn Level 2/3**, **OpenFGA (`schema 1.1`)**, **OPA Rego (`v1`)**, and **Cedar (`v3`/`v4`)**.
 
