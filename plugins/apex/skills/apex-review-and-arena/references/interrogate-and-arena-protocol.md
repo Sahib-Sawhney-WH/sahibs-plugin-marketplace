@@ -2,15 +2,21 @@
 
 ## 1. Opt-In Worktree Isolation for `/apex:arena`
 
-Create isolated scratch worktrees **only** during parallel `/apex:arena` runs so candidates never collide on shared files (`Separate Before Serializing Shared State`):
+Create isolated scratch worktrees **only** during parallel `/apex:arena` runs so candidates never collide on shared files (`Separate Before Serializing Shared State`), running **one plain git command per Bash call** (never `&&` chains):
 ```bash
 git worktree add -b apex-arena-1 .apex/worktrees/arena-1 HEAD
+```
+```bash
 git worktree add -b apex-arena-2 .apex/worktrees/arena-2 HEAD
 ```
-After grafting the winning solution back into the user's primary branch and verifying tests pass, **always** clean up scratch worktrees and temp branches:
+After grafting the winning solution back into the user's primary branch, verifying tests pass, and confirming `git -C .apex/worktrees/arena-<k> status --porcelain` is clean, remove scratch worktrees and temp branches with separate plain commands (never `--force` over uncommitted user files):
 ```bash
-git worktree remove --force .apex/worktrees/arena-1
-git worktree remove --force .apex/worktrees/arena-2
+git worktree remove .apex/worktrees/arena-1
+```
+```bash
+git worktree remove .apex/worktrees/arena-2
+```
+```bash
 git branch -D apex-arena-1 apex-arena-2
 ```
 

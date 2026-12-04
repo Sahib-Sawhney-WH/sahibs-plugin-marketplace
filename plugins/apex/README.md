@@ -1,4 +1,4 @@
-# Apex (`v1.4.0`)
+# Apex (`v1.4.1`)
 
 [![Validate Plugins](https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace/actions/workflows/ci.yml/badge.svg)](https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace/actions/workflows/ci.yml)
 
@@ -28,7 +28,7 @@ For Cursor marketplace installs, add `Sahib-Sawhney-WH/sahibs-plugin-marketplace
 
 ---
 
-## How It Works (`v1.4.0`)
+## How It Works (`v1.4.1`)
 
 Small changes should not get stuck in a 20-minute spec loop, and multi-task plans should never drift into 9-task inline context bloat. Under `delegation="subagent"` (default), the main chat owns the architecture, Short Contract or Plan, `.apex/ledger/`, `.apex/decisions.tsv`, and verdicts - **never production code above `Surgical`**:
 
@@ -36,7 +36,7 @@ Small changes should not get stuck in a 20-minute spec loop, and multi-task plan
 | :--- | :--- | :--- |
 | `Surgical` | `1-2` already-known files AND `<30 LOC`, clear fix | Edit inline (`0` `Agent` calls), run a real verification command, strip slop, report. |
 | `Tactical` | `3-5` files OR `30-250 LOC`, clear goal | Post a 3-line **Short Contract** + checklist and dispatch **at least one** `apex:slice-builder` worker (`1-worker floor`, naming why 1 worker vs `parallel-wave`) + `apex:spec-auditor` (`--inline` opts out). |
-| `Architectural` | Ambiguous scope, API/schema boundary, `6+` files / `>250 LOC` | Pin verbatim `file:line` signatures at plan time via `apex:scout`, align on a spec + plan, ask **Subagent-driven (Recommended) vs Inline** (plain `"approved"` defaults to Subagent-driven, recorded in `.apex/ledger/`), and dispatch **every** task via `task_brief.py` -> `apex:slice-builder` + `apex:spec-auditor`. |
+| `Architectural` | Ambiguous scope, API/schema boundary, `6+` files / `>250 LOC` | Pin verbatim `file:line` signatures at plan time via `apex:scout`, align on a spec + plan, ask **1. Subagent-driven (Recommended - loads `apex:execute`) vs 2. Inline** (plain `"approved"` defaults to `apex:execute`, recorded in `.apex/ledger/`), and dispatch **every** task via `task_brief.py --emit-all .apex/briefs` -> `apex:slice-builder` -> per-task commit -> `apex:spec-auditor`. |
 | `Autopilot` (opt-in) | `/apex:autopilot`, `/apex:go --auto`, or *"don't block"* | Logs a falsifiable Exit Predicate + `delegation` ruling in `.apex/decisions.tsv`, executes saved plans or new goals through per-task `task_brief.py` -> `apex:slice-builder` + `apex:spec-auditor` workers without asking, and pauses **only** on the 4 Hard Gates. |
 
 **Lean Test & Safe CI Hygiene**: Apex requires every committed test to pin a real recorded runtime shape or a reachable safety invariant (1 parametrized test per behavior), classifies `/apex:interrogate` reachability without dropping security/data-loss bugs, requires the full test suite at `/apex:ship` unless `verify_evidence.py --ship --tier affected` confirms an automated CI full-suite workflow (`EVD-002`), and scans Python & JS/TS test diffs (`lean_diff_check.py`) for session-cached repo-walk memory hogs (`TEST-001`), `2^N` boolean flag grids (`TEST-002`), and mock `return X -> assert X` tautologies (`TEST-003`).

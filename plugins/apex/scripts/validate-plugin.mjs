@@ -139,10 +139,10 @@ if (canonicalVersion) {
       manifestErrors.push(`${dp}: does not mention current version v${canonicalVersion}`);
     }
   }
-  if (canonicalVersion === '1.4.0') {
+  if (canonicalVersion === '1.4.1') {
     for (const dp of pluginDocPaths) {
       if (!existsSync(dp)) continue;
-      const stale = readFileSync(dp, 'utf8').match(/\bv1\.[0123]\.\d+\b/g);
+      const stale = readFileSync(dp, 'utf8').match(/\bv1\.(?:[0123]\.\d+|4\.0)\b/g);
       if (stale) {
         manifestErrors.push(`${dp}: contains stale version reference "${stale[0]}" (expected v${canonicalVersion})`);
       }
@@ -375,20 +375,26 @@ for (const pf of walkTextFiles(root)) {
     delegationErrors.push(`${pf}: contains retired legacy contract terminology (use "Short Contract")`);
   }
 }
-const taskBriefScript = join(skillsRoot, 'apex-execute-and-tdd', 'scripts', 'task_brief.py');
-if (!existsSync(taskBriefScript)) {
-  delegationErrors.push('skills/apex-execute-and-tdd/scripts/task_brief.py missing');
+for (const relRef of [
+  ['apex-execute-and-tdd', 'scripts', 'task_brief.py'],
+  ['apex-execute-and-tdd', 'references', 'builder-house-rules.md'],
+  ['apex-execute-and-tdd', 'references', 'auditor-house-rules.md'],
+]) {
+  if (!existsSync(join(skillsRoot, ...relRef))) {
+    delegationErrors.push(`skills/${relRef.join('/')} missing`);
+  }
 }
 const execSkillText = readFileSync(join(skillsRoot, 'apex-execute-and-tdd', 'SKILL.md'), 'utf8');
-for (const token of ['subagent_type', 'apex:slice-builder', 'apex:spec-auditor', 'task_brief.py']) {
+for (const token of ['subagent_type', 'apex:slice-builder', 'apex:spec-auditor', 'task_brief.py', 'builder-house-rules.md', 'auditor-house-rules.md']) {
   if (!execSkillText.includes(token)) {
     delegationErrors.push(`skills/apex-execute-and-tdd/SKILL.md: missing literal delegation token "${token}"`);
   }
 }
 const specPlanText = readFileSync(join(skillsRoot, 'apex-spec-and-plan', 'SKILL.md'), 'utf8');
-if (!specPlanText.includes('Subagent-driven (Recommended)')) {
-  delegationErrors.push('skills/apex-spec-and-plan/SKILL.md: missing "Subagent-driven (Recommended)" approval handoff');
+const planCmdText = readFileSync(join(commandsDir, 'plan.md'), 'utf8');
+if (!specPlanText.includes('loads `apex:execute`') || !planCmdText.includes('loads `apex:execute`')) {
+  delegationErrors.push('plan handoff must state Option 1 loads `apex:execute` in SKILL.md and commands/plan.md');
 }
-check('binary delegation invariants, task_brief.py & zero legacy contract phrasing', delegationErrors);
+check('binary delegation invariants, house rules, task_brief.py & zero legacy contract phrasing', delegationErrors);
 
 process.exit(failures === 0 ? 0 : 1);

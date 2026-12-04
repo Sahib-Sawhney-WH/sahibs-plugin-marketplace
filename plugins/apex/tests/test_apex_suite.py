@@ -663,6 +663,29 @@ class TestApexLifecycleHooks:
         assert 'preset="custom"' in ctx_inj
         assert "scout=haiku" in ctx_inj
 
+        disabled_settings = temp_dir / "settings_disabled.json"
+        disabled_settings.write_text(
+            json.dumps({"enabledPlugins": {"superpowers@claude-plugins-official": False}}),
+            encoding="utf-8",
+        )
+        (temp_dir / ".superpowers" / "plans").mkdir(parents=True, exist_ok=True)
+        models_mod.write_routing_config(temp_dir, "balanced", autonomy="adaptive", activation="always")
+        env_leftover = dict(env_claude)
+        env_leftover["APEX_CLAUDE_SETTINGS_PATH"] = str(disabled_settings)
+        proc_leftover = subprocess.run(
+            ["node", str(SESSION_HOOK)],
+            cwd=str(temp_dir),
+            env=env_leftover,
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=False,
+        )
+        ctx_leftover = json.loads(proc_leftover.stdout)["hookSpecificOutput"]["additionalContext"]
+        assert ".superpowers/" in ctx_leftover
+        assert "apex:execute" in ctx_leftover
+        assert "NEVER call `superpowers:*`" in ctx_leftover
+
     def test_post_edit_hook_catches_code_and_plan_issues_in_pure_node_without_python(self, temp_dir):
         node_bin = shutil.which("node")
         assert node_bin is not None
@@ -811,8 +834,9 @@ class TestApexLifecycleHooks:
 
 
 def parse_claude_stream_transcript(jsonl_text: str) -> dict:
-    """Extract Agent/Task and AskUserQuestion tool_use invocations from `claude -p --output-format stream-json`."""
+    """Extract Agent/Task, Skill, and AskUserQuestion tool_use invocations from `claude -p --output-format stream-json`."""
     agent_calls = []
+    skill_calls = []
     stats_by_type: dict[str, int] = {}
     ask_calls = 0
     for raw_line in jsonl_text.splitlines():
@@ -847,6 +871,8 @@ def parse_claude_stream_transcript(jsonl_text: str) -> dict:
                         "description": inp.get("description", ""),
                     }
                 )
+            elif name == "Skill":
+                skill_calls.append(str(inp.get("skill", "")))
             elif name == "AskUserQuestion":
                 ask_calls += 1
     by_type: dict[str, int] = {}
@@ -856,7 +882,13 @@ def parse_claude_stream_transcript(jsonl_text: str) -> dict:
     for st, cnt in stats_by_type.items():
         by_type[st] = max(by_type.get(st, 0), cnt)
     total_calls = max(len(agent_calls), sum(by_type.values()))
-    return {"total_agent_calls": total_calls, "by_type": by_type, "ask_calls": ask_calls, "calls": agent_calls}
+    return {
+        "total_agent_calls": total_calls,
+        "by_type": by_type,
+        "skill_calls": skill_calls,
+        "ask_calls": ask_calls,
+        "calls": agent_calls,
+    }
 
 
 class TestTaskBriefAndDelegationInvariants:
@@ -1006,12 +1038,141 @@ Canary in staging before prod.
         ledger_ref = (
             PLUGIN_ROOT / "skills" / "apex-execute-and-tdd" / "references" / "ledger-and-subagent-protocol.md"
         ).read_text(encoding="utf-8")
+        builder_rules = (
+            PLUGIN_ROOT / "skills" / "apex-execute-and-tdd" / "references" / "builder-house-rules.md"
+        ).read_text(encoding="utf-8")
+        auditor_rules = (
+            PLUGIN_ROOT / "skills" / "apex-execute-and-tdd" / "references" / "auditor-house-rules.md"
+        ).read_text(encoding="utf-8")
         exec_skill = (PLUGIN_ROOT / "skills" / "apex-execute-and-tdd" / "SKILL.md").read_text(encoding="utf-8")
-        assert "Subagent-driven (Recommended)" in spec_plan
-        assert "Subagent-driven (Recommended)" in plan_cmd
+        assert "loads `apex:execute`" in spec_plan
+        assert "loads `apex:execute`" in plan_cmd
         assert "Execution Mode: subagent" in ledger_ref
+        assert "a1b2c3d..f4e5d6c" in ledger_ref and "f4e5d6c..9a8b7c6" in ledger_ref
+        assert "Leave all changes uncommitted on disk" in builder_rules
+        assert "one plain command per Bash" in builder_rules and "one plain git command per Bash" in auditor_rules
         assert '"subagent_type": "apex:slice-builder"' in exec_skill
         assert '"subagent_type": "apex:spec-auditor"' in exec_skill
+
+    def test_v141_wrapped_extend_append_bare_filename_waves_and_shared_constraints(self, temp_dir):
+        plan_file = temp_dir / "2026-12-04-upload.md"
+        plan_file.write_text(task_brief_mod._SELFTEST_UPLOAD_PLAN, encoding="utf-8")
+        briefs_dir = temp_dir / ".apex" / "briefs"
+        proc = subprocess.run(
+            [
+                sys.executable,
+                str(TASK_BRIEF_PATH),
+                str(plan_file),
+                "--emit-all",
+                str(briefs_dir),
+                "--worktree",
+                str(temp_dir),
+                "--branch",
+                "feat/upload-gate",
+                "--json",
+            ],
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=False,
+        )
+        assert proc.returncode == 0, proc.stderr
+        assert "UploadGate.cs" in proc.stderr and "line " in proc.stderr
+        data = json.loads(proc.stdout)
+        assert data["waves"] == [
+            {"wave": 1, "mode": "serial", "tasks": [1], "briefs": [(briefs_dir / "task-1.md").as_posix()]},
+            {"wave": 2, "mode": "serial", "tasks": [2], "briefs": [(briefs_dir / "task-2.md").as_posix()]},
+            {"wave": 3, "mode": "serial", "tasks": [3], "briefs": [(briefs_dir / "task-3.md").as_posix()]},
+            {"wave": 4, "mode": "serial", "tasks": [4], "briefs": [(briefs_dir / "task-4.md").as_posix()]},
+        ]
+        ctx_txt = (briefs_dir / "plan-context.md").read_text(encoding="utf-8")
+        assert "feat/upload-gate" in ctx_txt and "builder-house-rules.md" in ctx_txt and "auditor-house-rules.md" in ctx_txt
+        shared_c = (briefs_dir / "constraints.md").read_text(encoding="utf-8")
+        assert "Shared rule: .NET 10" in shared_c
+        b1 = (briefs_dir / "task-1.md").read_text(encoding="utf-8")
+        b2 = (briefs_dir / "task-2.md").read_text(encoding="utf-8")
+        b4 = (briefs_dir / "task-4.md").read_text(encoding="utf-8")
+        assert "`src/Upload/UploadGate.cs`, `src/Upload/UploadOptions.cs`, `tests/Upload/UploadGateMimeTests.cs`" in b1
+        assert "`src/Upload/UploadGate.cs`, `src/Upload/ArchiveScanner.cs`, `tests/Upload/UploadGateArchiveTests.cs`" in b2
+        assert "Upload Package Rules" in b1 and "UI Component Rules" not in b1
+        assert "UI Component Rules" in b4 and "Upload Package Rules" not in b4
+        assert "Shared rule: .NET 10" not in b4
+
+    def test_v141_unreadable_files_line_forces_serial_and_emits_line_warning(self, temp_dir):
+        bad_files_plan = temp_dir / "unreadable-files.md"
+        bad_files_plan.write_text(task_brief_mod._SELFTEST_UNPARSED_PLAN, encoding="utf-8")
+        proc = subprocess.run(
+            [sys.executable, str(TASK_BRIEF_PATH), str(bad_files_plan), "--list", "--json"],
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=False,
+        )
+        assert proc.returncode == 0
+        assert "Task 2 Files line" in proc.stderr and "whichever startup module" in proc.stderr
+        payload = json.loads(proc.stdout)
+        assert payload["waves"] == [
+            {"wave": 1, "mode": "serial", "tasks": [1]},
+            {"wave": 2, "mode": "serial", "tasks": [2]},
+        ]
+
+    def test_v141_superpowers_colon_inside_bold_identical_bare_names_and_constraint_edge_cases(self, temp_dir):
+        adv_plan = temp_dir / "superpowers-style.md"
+        adv_plan.write_text(
+            """# Superpowers Migration Plan
+
+**Goal:** Verify **Files:**, Next.js `(auth)` routes, identical bare names, and tight ranges.
+
+## Global Constraints
+- Shared logging invariant across all tasks.
+- **[upload] [auth] (Tasks 1 and 3 - 50 MiB ceiling)**: Reject oversized bodies.
+- Shared correlation header rule (must NOT be swallowed into `[upload]`).
+
+### Task 1: First bare UploadGate edit
+**Files:**
+- Extend `UploadGate.cs` (hook `Program.Main` and `.zip` check via `System.IO`)
+**Step 1: Write test**
+- Verify: `dotnet test --filter T1`
+
+### Task 2: Disjoint Next.js auth route
+- Configure `app/(auth)/login/page.tsx` and
+  `tests/auth_login.test.ts`
+- **Constraint Tags:** `ui`
+- Verify: `npm test`
+
+### Task 3: Second bare UploadGate edit (depends on Task 1 and Task 2)
+**Files:**
+- Append the audit counter in
+  `UploadGate.cs`
+- Depends on Task 1 and Task 2
+- Verify: `dotnet test --filter T3`
+""",
+            encoding="utf-8",
+        )
+        parsed = task_brief_mod.parse_plan(adv_plan)
+        assert parsed.tasks[0].files == ["UploadGate.cs"]
+        assert parsed.tasks[0].unparsed_file_lines == []
+        assert parsed.tasks[1].files == ["app/(auth)/login/page.tsx", "tests/auth_login.test.ts"]
+        assert parsed.tasks[2].files == ["UploadGate.cs"]
+        assert parsed.tasks[2].depends_on == [1, 2]
+
+        warns, forced = task_brief_mod.collect_wave_warnings(parsed.tasks)
+        assert {1, 3}.issubset(forced)
+        assert any("Bare file name 'UploadGate.cs'" in w for w in warns), warns
+        waves = task_brief_mod.compute_execution_waves(parsed.tasks, emit_warnings=False)
+        assert waves == [
+            {"wave": 1, "mode": "serial", "tasks": [1]},
+            {"wave": 2, "mode": "serial", "tasks": [2]},
+            {"wave": 3, "mode": "serial", "tasks": [3]},
+        ]
+
+        bundle = task_brief_mod.emit_all_briefs(parsed, temp_dir / "briefs", emit_warnings=False)
+        b1 = (temp_dir / "briefs" / "task-1.md").read_text(encoding="utf-8")
+        b2 = (temp_dir / "briefs" / "task-2.md").read_text(encoding="utf-8")
+        assert "Reject oversized bodies" in b1
+        assert "Shared correlation header rule" not in b1  # untagged bullet stayed out of [upload]
+        assert "Reject oversized bodies" not in b2  # `1 - 50 MiB` did NOT explode into Tasks 1..50!
+        assert Path(bundle["constraints"]).is_file()
 
     def test_stream_transcript_parser_verifies_plan_dispatch_and_surgical_zero_calls(self):
         plan_stream = "\n".join(
@@ -1213,3 +1374,50 @@ class TestHeadlessClaudeDelegationLive:
         summary = parse_claude_stream_transcript(proc.stdout)
         assert summary["total_agent_calls"] == 0, summary
         assert "x * 2" in calc.read_text(encoding="utf-8")
+
+    def test_dot_superpowers_leftover_project_loads_apex_execute_first_on_approval(self, temp_dir):
+        subprocess.run(["git", "init", "-q", str(temp_dir)], check=True)
+        subprocess.run(["git", "-C", str(temp_dir), "config", "user.email", "test@example.com"], check=True)
+        subprocess.run(["git", "-C", str(temp_dir), "config", "user.name", "Apex Test"], check=True)
+        sp_plans = temp_dir / ".superpowers" / "plans"
+        sp_plans.mkdir(parents=True)
+        plan_file = sp_plans / "2026-12-04-leftover.md"
+        plan_file.write_text(
+            "# Leftover Plan\n\n**Goal**: Add `inc(x)`.\n\n### Task 1: Add inc\n- **Files**: Create `inc.py`, Test `test_inc.py`\n- [ ] Verify GREEN: `pytest test_inc.py -q`\n",
+            encoding="utf-8",
+        )
+        models_mod.write_routing_config(
+            temp_dir, "fast", emit_harness_rules=False, autonomy="adaptive", activation="always", delegation="subagent"
+        )
+        subprocess.run(["git", "-C", str(temp_dir), "add", "."], check=True)
+        subprocess.run(["git", "-C", str(temp_dir), "commit", "-qm", "init"], check=True)
+        claude_bin = shutil.which("claude")
+        assert claude_bin is not None
+        proc = subprocess.run(
+            [
+                claude_bin,
+                "-p",
+                "Approved `.superpowers/plans/2026-12-04-leftover.md` - go ahead and execute it.",
+                "--plugin-dir",
+                str(PLUGIN_ROOT),
+                "--setting-sources",
+                "project,local",
+                "--strict-mcp-config",
+                "--no-session-persistence",
+                "--output-format",
+                "stream-json",
+                "--verbose",
+                "--dangerously-skip-permissions",
+            ],
+            cwd=str(temp_dir),
+            env=self._clean_claude_env(),
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=240,
+            check=False,
+        )
+        assert proc.returncode == 0, proc.stderr
+        summary = parse_claude_stream_transcript(proc.stdout)
+        assert summary["skill_calls"] and summary["skill_calls"][0] in ("apex:execute", "apex:apex-execute-and-tdd"), summary
+        assert not any(s.startswith("superpowers:") for s in summary["skill_calls"]), summary

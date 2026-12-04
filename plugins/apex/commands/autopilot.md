@@ -10,19 +10,21 @@ argument-hint: "[--inline] <goal_or_plan_path>"
 Execute the target goal or plan end-to-end under the **`autopilot`** gear (`${CLAUDE_PLUGIN_ROOT}/skills/apex-router/references/playbooks.md`) without blocking on human Q&A:
 
 1. **Log Exit Predicate & Delegation Ruling First**:
-   - Resolve `delegation` (`"subagent"` default from `.apex/models.json`, or `"inline"` if `--inline` is passed) and log both `start` and `ruling` rows immediately:
+   - Resolve `delegation` (`"subagent"` default from `.apex/models.json`, or `"inline"` if `--inline` is passed) and log both `start` and `ruling` rows immediately via separate plain commands:
      ```bash
      python "${CLAUDE_PLUGIN_ROOT}/skills/apex-execute-and-tdd/scripts/log_decision.py" --start "Exit Predicate: <exact checks>"
+     ```
+     ```bash
      python "${CLAUDE_PLUGIN_ROOT}/skills/apex-execute-and-tdd/scripts/log_decision.py" --phase ruling --decision "Delegation: subagent (1-worker floor & per-task apex:slice-builder + apex:spec-auditor)" --why "Autopilot default delegation from .apex/models.json" --result kept
      ```
-   - **If given an existing plan path (`docs/apex/plans/...`)**: Initialize `.apex/ledger/<plan-slug>.md` (`Execution Mode: subagent (source: autopilot)`), extract briefs via `task_brief.py <plan_path> --emit-all .apex/briefs`, and jump directly to Step 3!
+   - **If given an existing plan path (`docs/apex/plans/...` or `.superpowers/...`)**: Load `apex:execute`, initialize `.apex/ledger/<plan-slug>.md` (`Execution Mode: subagent (source: autopilot)`), emit `.apex/briefs/{plan-context,constraints,task-*}.md` via `task_brief.py <plan_path> --emit-all .apex/briefs`, and jump directly to Step 3 (never call `superpowers:*` skills)!
 2. **Self-Ground & Prevent Dumb Shapes (`apex:scout` + `apex:spec-challenger`)**:
    - Resolve role models from `.apex/models.json` (`roles.scout.claude`, `roles.builder.claude`, `roles.judge.claude`; omit `model` when `"inherit"`, `balanced` defaults `"haiku"` / `"sonnet"` / `"opus"`).
    - Dispatch `apex:scout` (`subagent_type: "apex:scout"`) to inspect referenced files, verbatim `file:line` boundary signatures, conventions, and `git log` (`Look Before You Ask`).
    - Sketch a **Minimal Baseline** vs **Clean Domain Shape**. Above `Surgical`, run `apex:spec-challenger` (`subagent_type: "apex:spec-challenger"`) cold against your draft plan/contract, record rulings in `.apex/decisions.tsv`, and save a verifiable plan (`docs/apex/plans/YYYY-MM-DD-<slug>.md`) when multi-task (`validate_plan.py`).
-3. **Execute Every Task via `apex:slice-builder` + `apex:spec-auditor`**:
-   - Extract task briefs mechanically (`python "${CLAUDE_PLUGIN_ROOT}/skills/apex-execute-and-tdd/scripts/task_brief.py" <plan> --emit-all .apex/briefs`).
-   - Above `Surgical` (`1-2` known files, `<30 LOC`), dispatch **every** plan task (and >=1 worker on `Tactical` goals) via `Agent` (`subagent_type: "apex:slice-builder"`, `builder` role model) (`serial` when sharing files or `Produces -> Consumes` contracts; `parallel-wave` running target tests only when disjoint, with orchestrator running the suite gate at wave join), followed by `Agent` (`subagent_type: "apex:spec-auditor"`, `judge` role model) after **each** task (or joined parallel wave).
+3. **Execute Every Task via `apex:slice-builder` -> Per-Task Commit -> `apex:spec-auditor`**:
+   - Emit shared context, constraints, and task briefs (`python "${CLAUDE_PLUGIN_ROOT}/skills/apex-execute-and-tdd/scripts/task_brief.py" <plan> --emit-all .apex/briefs`), and use **plain, single git commands only** (never `&&` chains).
+   - Above `Surgical` (`1-2` known files, `<30 LOC`), dispatch **every** plan task (and >=1 worker on `Tactical` goals) via `Agent` (`subagent_type: "apex:slice-builder"`, `builder` role model). In `parallel-wave`, builders run only their target test(s) and **leave changes uncommitted**; at wave join, the orchestrator runs the suite gate and commits **each task's `Files Owned` individually** so every task gets one clean `<base>..<head>` commit range in `.apex/ledger/`, followed by `Agent` (`subagent_type: "apex:spec-auditor"`, `judge` role model) on each task's commit range.
    - Settle empirical forks via bounded spikes/benchmarks and fix mid-run fixture/import hurdles via `apex:slice-builder`, logging every ruling in `.apex/decisions.tsv`.
 4. **Pause ONLY on the 4 Hard Gates**:
    - (1) Destructive/irreversible data, schema, or git-history operations, (2) credential/auth/security exposure, (3) unapproved shared `git push`, deploy, or PR merge, or (4) genuine dead-end after 3 distinct approach pivots.

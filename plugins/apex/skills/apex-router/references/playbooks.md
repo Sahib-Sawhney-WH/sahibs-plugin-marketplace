@@ -5,14 +5,14 @@
 
 1. **Log Exit Predicate & Delegation Ruling First**:
    - Initialize `.apex/decisions.tsv` (`log_decision.py --start "Exit Predicate: <exact checks>"`) and immediately log a `ruling` row recording `Delegation: subagent` (default from `.apex/models.json`) or `Delegation: inline` (only if `--inline` or `delegation="inline"`).
-   - **If given an existing plan path (`docs/apex/plans/...`)**: Create `.apex/ledger/<plan-slug>.md`, run `task_brief.py <plan> --emit-all .apex/briefs`, and jump straight to Step 3's per-task `/apex:execute` dispatch loop.
+   - **If given an existing plan path (`docs/apex/plans/...` or `.superpowers/...`)**: Load `apex:execute`, create `.apex/ledger/<plan-slug>.md`, run `task_brief.py <plan> --emit-all .apex/briefs`, and jump straight to Step 3's per-task dispatch loop (never invoke `superpowers:*` skills).
 2. **Self-Ground & Run `apex:spec-challenger` (When Starting From a Goal)**:
    - Resolve role models from `.apex/models.json` (`roles.<role>.claude`; omit `model` when `"inherit"`, `balanced` defaults `"haiku"` / `"sonnet"` / `"opus"`).
    - Dispatch `apex:scout` (`subagent_type: "apex:scout"`) to trace affected files, verbatim `file:line` signatures, conventions, and recent commits (`Look Before You Ask`).
    - Sketch a **Minimal Baseline** vs **Clean Domain Shape**. Above `Surgical`, run `apex:spec-challenger` (`subagent_type: "apex:spec-challenger"`) cold against your draft plan/contract to surface uncovered failure inputs, log rulings in `.apex/decisions.tsv`, and save a verifiable plan (`docs/apex/plans/YYYY-MM-DD-<slug>.md`) when multi-task (`validate_plan.py`).
-3. **Execute Through `apex:slice-builder` + `apex:spec-auditor` & Prototype Over Asking**:
-   - Extract task briefs via `task_brief.py` (never copy 7-field briefs by hand or read target files in main chat at dispatch time).
-   - Dispatch **every** plan task (and >=1 worker on `Tactical` goals) via `Agent` (`subagent_type: "apex:slice-builder"`) (`serial` when sharing files or `Produces -> Consumes` contracts, `parallel-wave` running target tests only when disjoint, with orchestrator running the suite gate at wave join), and run `Agent` (`subagent_type: "apex:spec-auditor"`) after each task (or joined parallel wave).
+3. **Execute Through `apex:slice-builder` -> Per-Task Commit -> `apex:spec-auditor`**:
+   - Emit `.apex/briefs/{plan-context,constraints,task-*}.md` via `task_brief.py --emit-all .apex/briefs` (never hand-write `HOUSE-RULES.md`, `AUDITOR.md`, or repeated global constraints), and run **plain, single git commands only** (never `&&` chains).
+   - Dispatch **every** plan task (and >=1 worker on `Tactical` goals) via `Agent` (`subagent_type: "apex:slice-builder"`). In `parallel-wave`, builders run only target tests and **leave changes uncommitted**; at wave join, the orchestrator runs the suite gate and commits **each task's `Files Owned` individually** (`<task_base>..<task_head>`), then runs `Agent` (`subagent_type: "apex:spec-auditor"`) on each task's commit range.
    - Settle empirical forks via bounded spikes/benchmarks, fix local fixture/import hurdles via `apex:slice-builder`, and log every ruling in `.apex/decisions.tsv`.
 4. **Pause Only on the 4 Hard Gates**:
    - (a) Destructive/irreversible data, schema, or git-history operations, (b) credential/auth/security exposure, (c) unapproved shared `git push`, deploy, or PR merge, or (d) genuine dead-end after 3 distinct approach pivots.

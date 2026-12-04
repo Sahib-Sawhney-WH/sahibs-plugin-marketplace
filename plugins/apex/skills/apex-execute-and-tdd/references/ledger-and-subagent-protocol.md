@@ -1,33 +1,52 @@
-# Ledger Format, Literal `apex:*` Agent Calls & Bounded Fix Loop
+# Ledger Format, Wave-Join Commits, Literal `apex:*` Calls & Fix Loop
 
-## 1. `.apex/ledger/<plan-slug>.md` Template
+## 1. `.apex/ledger/<plan-slug>.md` Template (Including 2-Builder `parallel-wave` Commit Ranges)
 ```markdown
 # Apex Ledger - Plan: docs/apex/plans/2026-12-04-feature.md
 Initial BASE_SHA: a1b2c3d
-Execution Mode: subagent (source: default on approval | user selected subagent | autopilot models.json)
+Execution Mode: subagent (source: default on approval -> loaded `apex:execute`)
+Brief Bundle: `.apex/briefs/plan-context.md` | `.apex/briefs/constraints.md`
 
 ## Rulings
 - Delegation: subagent - every plan task dispatches to `apex:slice-builder` + `apex:spec-auditor` - logged to `.apex/decisions.tsv`.
 - Ruling: Use UTC ISO-8601 strings on wire - matches existing `orders.py:42` - low cost if changed.
 
 ## Task Log
-- [x] Task 1: Token parser (`a1b2c3d..f4e5d6c`, mode=`serial`, brief=`.apex/briefs/task-1.md`) - `apex:slice-builder` DONE, `apex:spec-auditor` SPEC_PASS (pytest: 18 passed)
-- [ ] Task 2: Refresh middleware (in progress, base `f4e5d6c`, mode=`serial`, brief=`.apex/briefs/task-2.md`)
+- [x] Task 1: Token parser (`a1b2c3d..f4e5d6c`, Wave 1 `parallel-wave`, brief=`.apex/briefs/task-1.md`) - `apex:slice-builder` DONE (left uncommitted), committed at wave join, `apex:spec-auditor` SPEC_PASS
+- [x] Task 2: Slug formatter (`f4e5d6c..9a8b7c6`, Wave 1 `parallel-wave`, brief=`.apex/briefs/task-2.md`) - `apex:slice-builder` DONE (left uncommitted), committed at wave join, `apex:spec-auditor` SPEC_PASS (suite gate: 24 passed)
+- [ ] Task 3: Auth middleware (in progress, base `9a8b7c6`, Wave 2 `serial`, brief=`.apex/briefs/task-3.md`)
 ```
 
 ---
 
-## 2. Mechanical Brief Generation & Ad-Hoc Tactical Pointer Brief
+## 2. Mechanical Brief Bundle & Wave-Join Commit Sequence
 
-### A. For Saved Plans (`task_brief.py`)
-Never hand-copy 7-field briefs or read target source files in the orchestrator. Run once before Task 1:
+### A. Generate Shared Context + Constraints + Task Briefs (`task_brief.py`)
+Run once before Wave 1 (never hand-write `HOUSE-RULES.md`, `AUDITOR.md`, or repeated global constraints):
 ```bash
 python "${CLAUDE_SKILL_DIR}/scripts/task_brief.py" docs/apex/plans/2026-12-04-feature.md --emit-all .apex/briefs
 ```
-Each generated `.apex/briefs/task-<N>.md` file contains `Goal`, `Execution Mode` (`serial` | `parallel-wave`), `Files Owned`, `Global Constraints`, `Pinned Review Focus`, the full `Task N` specification with plan-time `Consumes` / `Produces` signatures, and the `<200`-word return contract.
+- Writes `.apex/briefs/plan-context.md` (worktree, branch, `BASE_SHA`, and exact paths to `builder-house-rules.md` & `auditor-house-rules.md`).
+- Writes `.apex/briefs/constraints.md` once and links it from every `task-<N>.md`, inlining **only** constraint groups tagged for Task `N`.
+- Fails closed to `serial` (with line-numbered stderr warnings) if any `Files` line yields no path or matches another task by bare filename.
 
-### B. For Planless `Tactical` Work (1-Worker Floor Above `Surgical`)
-Write `.apex/briefs/tactical-1.md` (10 lines: `Goal`, `Execution Mode: serial`, `Files Owned`, `Entry-Point Boundary`, `Consumes / Produces`, `Verify`, and `<200`-word receipt rule) and pass that path to `apex:slice-builder`.
+### B. Committing a `parallel-wave` Cleanly (Plain Single Git Commands Only)
+Builders sharing one checkout share one `.git/index`, so `parallel-wave` builders **leave edits uncommitted**. Once all builders in the wave return `DONE`:
+1. Run the project's suite gate in one plain command.
+2. Inspect `git status --short` (confirming only declared `Files Owned` changed).
+3. Stage and commit **Task 1's `Files Owned` alone** using separate plain commands (never `&&` chains):
+   - `git add -- src/auth/parser.py tests/test_parser.py`
+   - `git commit -m "feat(auth): add token parser (Task 1)"`
+   - `git rev-parse --short HEAD` -> record `a1b2c3d..f4e5d6c` on Task 1 in `.apex/ledger/<slug>.md`.
+4. Stage and commit **Task 2's `Files Owned` alone**:
+   - `git add -- src/util/slug.py tests/test_slug.py`
+   - `git commit -m "feat(util): add slug formatter (Task 2)"`
+   - `git rev-parse --short HEAD` -> record `f4e5d6c..9a8b7c6` on Task 2 in `.apex/ledger/<slug>.md`.
+5. Dispatch `apex:spec-auditor` against each task's clean `<base>..<head>` range!
+*(Alternative when a task itself requires git index/branch operations: create one `.apex/worktrees/task-<N>` per builder from `HEAD` and cherry-pick each commit at wave join.)*
+
+### C. For Planless `Tactical` Work (1-Worker Floor Above `Surgical`)
+Write `.apex/briefs/tactical-1.md` (`Goal`, `Execution Mode: serial`, `Builder House Rules` path, `Files Owned`, `Entry-Point Boundary`, `Consumes / Produces`, `Verify`) and pass that path to `apex:slice-builder`.
 
 ---
 
@@ -61,17 +80,17 @@ Read role models from `.apex/models.json` (`roles.scout.claude`, `roles.builder.
   "subagent_type": "apex:slice-builder",
   "model": "sonnet",
   "description": "Execute Task 1 brief",
-  "prompt": "Read and execute `.apex/briefs/task-1.md`. Stay strictly inside `Files Owned`, follow RED -> GREEN TDD and Lean Test Admission, and return a <200-word receipt."
+  "prompt": "Read `.apex/briefs/plan-context.md` and execute `.apex/briefs/task-1.md` (following linked `constraints.md` and `builder-house-rules.md`). Stay strictly inside `Files Owned`, use plain single git commands only, leave changes uncommitted if `parallel-wave`, and return a <200-word receipt."
 }
 ```
 
-### 4. `apex:spec-auditor` (`judge` role - after EVERY task or joined parallel wave)
+### 4. `apex:spec-auditor` (`judge` role - audits each task's `<base>..<head>` commit range)
 ```json
 {
   "subagent_type": "apex:spec-auditor",
   "model": "opus",
-  "description": "Audit Task 1 diff against brief",
-  "prompt": "Compare `git diff a1b2c3d..f4e5d6c` against `.apex/briefs/task-1.md` and the Short Contract/Spec. Flag missing requirements, YAGNI scope creep, or zero-value test bloat. Return `Verdict: SPEC_PASS | SPEC_FAIL` with `file:line` citations."
+  "description": "Audit Task 1 commit range",
+  "prompt": "Read `.apex/briefs/plan-context.md` and audit `git diff a1b2c3d..f4e5d6c` against `.apex/briefs/task-1.md` and `auditor-house-rules.md` using plain single git commands. Return `Verdict: SPEC_PASS | SPEC_FAIL` with `file:line` citations."
 }
 ```
 
@@ -81,7 +100,7 @@ Read role models from `.apex/models.json` (`roles.scout.claude`, `roles.builder.
   "subagent_type": "apex:adversarial-judge",
   "model": "opus",
   "description": "Adversarial safety & invariant review",
-  "prompt": "Audit `git diff a1b2c3d..HEAD` against `docs/apex/specs/2026-12-04-feature.md` for concurrency races, security/data-loss defects, and reachability-classified edge cases."
+  "prompt": "Audit `git diff a1b2c3d..HEAD` against `docs/apex/specs/2026-12-04-feature.md` using plain single git commands for concurrency races, security/data-loss defects, and reachability-classified edge cases."
 }
 ```
 
@@ -109,5 +128,5 @@ Read role models from `.apex/models.json` (`roles.scout.claude`, `roles.builder.
 
 ## 4. Bounded 3-Round Fix Loop (Zero Test Compounding)
 When `apex:spec-auditor` or `apex:adversarial-judge` reports a `Critical` or `Important` blocking defect (entry-point reachable, public helper, or security/data-loss):
-- **Round 1-2**: Dispatch fix to `apex:slice-builder` -> run scoped `apex:spec-auditor` re-review on the new diff. Fix at the highest structural level (`type/boundary > 1 added row in existing parametrized table > new test`); delete ephemeral review repro scripts instead of committing one new test function per review nit!
+- **Round 1-2**: Dispatch fix to `apex:slice-builder` -> commit fix on owned files -> run scoped `apex:spec-auditor` re-review on the new commit range. Fix at the highest structural level (`type/boundary > 1 added row in existing parametrized table > new test`); delete ephemeral review repro scripts!
 - **Round 3 (Escalation Cap)**: Escalate `apex:slice-builder` to the `judge` model tier (`opus`). If still unresolved after Round 3, **halt loop**, record open ruling in `.apex/ledger/<plan-slug>.md`, and surface the architectural conflict cleanly.

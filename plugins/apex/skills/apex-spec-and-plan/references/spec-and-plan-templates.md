@@ -44,8 +44,15 @@
 
 **Goal**: <One sentence>
 **Spec**: `docs/apex/specs/YYYY-MM-DD-<slug>.md`
-**Global Constraints**:
-- <Exact constraint 1>
+
+## Global Constraints
+- <Workspace-wide constraint written once into `.apex/briefs/constraints.md`>
+
+### [backend] Backend / Boundary Rules (Tasks 1-2)
+- <Inlined by `task_brief.py` ONLY into Tasks 1-2 (and any task declaring `Constraint Tags: backend`)>
+
+### [ui] Frontend Accessibility Rules (Task 3)
+- <Inlined by `task_brief.py` ONLY into Task 3>
 
 ## Review Focus (Top Failure Modes Pinned to Tasks)
 1. <Empty/malformed boundary input> -> pinned in Task 1 test
@@ -55,7 +62,9 @@
 ---
 
 ### Task 1: <Focused Deliverable>
-- **Files**: Create `src/module/parser.py`, Test `tests/test_parser.py`
+- **Files**: Create `src/module/parser.py`, Extend `src/module/registry.py`,
+  and Test `tests/test_parser.py`
+- **Constraint Tags**: `backend`
 - **Entry-Point Boundary**: Public HTTP/CLI JSON payload (upstream router enforces UTF-8 & max body size at `src/http/router.py:48`)
 - **Interfaces**:
   - Consumes: raw `dict[str, Any]` boundary payload (`src/http/router.py:52`)
@@ -73,8 +82,8 @@
 Plan validated (`validate_plan.py` PASS) at `docs/apex/plans/YYYY-MM-DD-<slug>.md`.
 
 **Choose execution mode**:
-1. **Subagent-driven (Recommended)** - Every task dispatches via `task_brief.py` to `apex:slice-builder` + `apex:spec-auditor`.
+1. **Subagent-driven (Recommended - loads `apex:execute`)** - Loads `apex:execute`, emits `.apex/briefs/{plan-context,constraints,task-*}.md` via `task_brief.py`, and dispatches every task to `apex:slice-builder` + `apex:spec-auditor`.
 2. **Inline (`--inline`)** - Run tasks sequentially in this conversation.
 
-*(Plain "approved" / "go ahead" defaults to **Subagent-driven** and records the choice in `.apex/ledger/<slug>.md`.)*
+*(Plain "approved" / "go ahead" defaults to **Option 1: Subagent-driven (`apex:execute`)** and records the choice in `.apex/ledger/<slug>.md`.)*
 ```

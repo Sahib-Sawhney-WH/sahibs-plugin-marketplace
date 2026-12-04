@@ -33,19 +33,19 @@ python "${CLAUDE_SKILL_DIR}/scripts/validate_plan.py" docs/apex/plans/YYYY-MM-DD
 ```
 
 ### Mandatory Plan Anatomy ([references/spec-and-plan-templates.md](./references/spec-and-plan-templates.md))
-1. **Header & Global Constraints**: Goal, 2-3 sentence Architecture, Falsifiable Exit Predicate, and exact version/platform/naming constraints copied verbatim from the spec.
+1. **Header & Tagged Global Constraints**: Goal, 2-3 sentence Architecture, Falsifiable Exit Predicate, and `## Global Constraints`. Group domain-specific rules under `### [<tag>] <Group Name> (Tasks X-Y)` (or tag tasks via `- **Constraint Tags**: \`<tag>\``) so `task_brief.py` writes `.apex/briefs/constraints.md` once and inlines **only** matching groups into each task brief instead of repeating 100+ lines across every slice.
 2. **Review Focus (Top 5 Reachable Failure Inputs)**:
    - List the 5 realistic entry-point-reachable inputs, races, or failure conditions implied by the spec that naive happy-path tests miss, and **consolidate them as parametrized rows inside their owning task's test** under the Test Admission Gate (never unparametrized copy-pasted test clones or boundary-impossible synthetic nits).
-3. **Plan-Time Verbatim Signature Pinning (`Files` + `Interfaces` + `Entry-Point Boundary` + `Verify`)**:
-   - Pin verbatim `Consumes` / `Produces` type and function signatures (with `file:line` citations gathered by `apex:scout` during planning) **inside each task block at plan time**. Because contracts are already pinned in the plan, the orchestrator **never** reads target source files at dispatch time; `task_brief.py` extracts each task straight into `.apex/briefs/task-<N>.md`.
-   - Each task names exact `Create:` / `Modify:` / `Test:` paths, its `Entry-Point Boundary`, a fail-first behavioral test assertion, and an exact runnable tiered `Verify:` command. Zero `"TBD"` hand-waving.
+3. **Plan-Time Verbatim Signature Pinning & Explicit Backticked `Files`**:
+   - Pin verbatim `Consumes` / `Produces` type and function signatures (with `file:line` citations gathered by `apex:scout` during planning) **inside each task block at plan time**.
+   - Put **every** touched file path in backticks with its full repo-relative folder (`src/module/file.ext`) inside the task's `Files` block (any verb - `Create`, `Modify`, `Extend`, `Append`, `Test` - works across wrapped lines; unbackticked prose lines or bare filenames force `task_brief.py` to fall back to `serial` with a warning).
 
 ### Mandatory Execution Handoff Question (`adaptive` & `collaborative` Gears)
 Whenever you present a saved Plan (or a `collaborative` Short Contract) for approval, end with this explicit execution choice:
 > **Execution mode** once approved:
-> 1. **Subagent-driven (Recommended)** - Every task dispatches via `task_brief.py` to a fresh `apex:slice-builder` worker (`serial` on shared files, `parallel-wave` on disjoint files) + `apex:spec-auditor` after each task.
+> 1. **Subagent-driven (Recommended - loads `apex:execute`)** - Immediately load `apex:execute`, run `task_brief.py --emit-all .apex/briefs`, and dispatch every task to a fresh `apex:slice-builder` worker (`serial` on shared files, `parallel-wave` uncommitted on disjoint files with per-task orchestrator commits at join) + `apex:spec-auditor` after each task (never invoke `superpowers:*` skills, including on `.superpowers/` plans).
 > 2. **Inline (`--inline`)** - Execute tasks sequentially in this main conversation.
-> *(Replying "approved" / "go ahead" without specifying a mode defaults to **1: Subagent-driven**, recorded in `.apex/ledger/<slug>.md`.)*
+> *(Replying "approved" / "go ahead" without specifying a mode defaults to **1: Subagent-driven (`apex:execute`)**, recorded in `.apex/ledger/<slug>.md`.)*
 
 *(In `autopilot` gear, never ask this question: read `delegation` from `.apex/models.json` [default `"subagent"`], log the delegation ruling to `.apex/decisions.tsv`, record `Execution Mode: subagent (source: autopilot default)` in `.apex/ledger/<slug>.md`, and immediately start [`../apex-execute-and-tdd/SKILL.md`](../apex-execute-and-tdd/SKILL.md).)*
 
