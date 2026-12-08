@@ -1,0 +1,414 @@
+/**
+ * Apex enforcement checks (`hooks/core/checks.mjs`)
+ * ================================================
+ * Host-neutral rules behind the PreToolUse and Stop hooks. Each returns `null` when the call
+ * is fine, or `{ id, decision: 'deny' | 'ask', reason }`.
+ *
+ * Check ids (skip any with `APEX_ENFORCE_SKIP=id,id` or `.apex/models.json` `"enforce": ["!id"]`,
+ * or turn all off with `APEX_ENFORCE=off` / `"enforce": "off"`):
+ *   git-chain          one plain git command per shell call
+ *   hard-gates         push, merge, deploy, publish, destructive git/fs/DB ops need human approval
+ *   shell-writes       file writes through `python -c`, heredocs, `sed -i` go back to Write/Edit
+ *   subagent-git       read-only apex:* roles never mutate git; builders never push or rewrite history
+ *   orchestrator-edits main session does not edit files outside .apex/ while a subagent plan is mid-run
+ *   plan-block         CRITICAL plan findings block (post-edit hook)
+ *   ledger-stop        commit-then-audit ledger state checked before the turn ends (Stop hook)
+ */
+
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { isAbsolute, join, relative, resolve } from 'node:path';
+
+const LEDGER_MAX_AGE_MS = 12 * 60 * 60 * 1000;
+
+function readModels(cwd) {
+  const p = join(cwd, '.apex', 'models.json');
+  if (!existsSync(p)) return {};
+  try {
+    const cfg = JSON.parse(readFileSync(p, 'utf8'));
+    return cfg && typeof cfg === 'object' ? cfg : {};
+  } catch {
+    return {};
+  }
+}
+
+export function loadConfig(cwd) {
+  const cfg = readModels(cwd);
+  const env = (k) => (process.env[k] || '').trim().toLowerCase();
+  const activation = ['on-demand', 'always'].includes(env('APEX_ACTIVATION')) ? env('APEX_ACTIVATION') : cfg.activation === 'on-demand' ? 'on-demand' : 'always';
+  const delegation = ['subagent', 'inline'].includes(env('APEX_DELEGATION')) ? env('APEX_DELEGATION') : cfg.delegation === 'inline' ? 'inline' : 'subagent';
+  const skip = new Set(env('APEX_ENFORCE_SKIP').split(',').map((s) => s.trim()).filter(Boolean));
+  if (Array.isArray(cfg.enforce)) for (const s of cfg.enforce) if (typeof s === 'string' && s.startsWith('!')) skip.add(s.slice(1));
+  const off = env('APEX_ENFORCE') === 'off' || cfg.enforce === 'off';
+  return { activation, delegation, enabled: (id) => !off && !skip.has(id) };
+}
+
+/** Split a shell command into top-level segments, ignoring quoted text, comments, and heredoc bodies. */
+export function splitTopLevel(cmd) {
+  const segments = [];
+  let current = '';
+  let quote = '';
+  const heredocs = [];
+  const push = () => {
+    if (current.trim()) segments.push(current.trim());
+    current = '';
+  };
+  for (let i = 0; i < cmd.length; i += 1) {
+    const ch = cmd[i];
+    if (quote) {
+      if (quote === '"' && ch === '\\' && i + 1 < cmd.length) {
+        current += ch + cmd[i + 1];
+        i += 1;
+        continue;
+      }
+      if (ch === quote) quote = '';
+      current += ch;
+      continue;
+    }
+    if (ch === '\\' && i + 1 < cmd.length) {
+      current += ch + cmd[i + 1];
+      i += 1;
+      continue;
+    }
+    if (ch === "'" || ch === '"') {
+      quote = ch;
+      current += ch;
+      continue;
+    }
+    if (ch === '#' && (i === 0 || /\s/.test(cmd[i - 1]))) {
+      while (i + 1 < cmd.length && cmd[i + 1] !== '\n') i += 1;
+      continue;
+    }
+    if (ch === '<' && cmd[i + 1] === '<' && cmd[i + 2] !== '<') {
+      const m = cmd.slice(i).match(/^<<(-?)\s*(['"]?)([A-Za-z_][A-Za-z0-9_]*)\2/);
+      if (m) {
+        heredocs.push({ word: m[3], strip: m[1] === '-' });
+        current += m[0];
+        i += m[0].length - 1;
+        continue;
+      }
+    }
+    if (ch === '\n') {
+      if (heredocs.length > 0) {
+        let pos = i + 1;
+        for (const { word, strip } of heredocs) {
+          while (pos < cmd.length) {
+            const nl = cmd.indexOf('\n', pos);
+            const end = nl === -1 ? cmd.length : nl;
+            const line = cmd.slice(pos, end);
+            pos = end + 1;
+            if ((strip ? line.replace(/^\t+/, '') : line) === word) break;
+          }
+        }
+        heredocs.length = 0;
+        current += ' <heredoc>';
+        i = pos - 1;
+      }
+      push();
+      continue;
+    }
+    if ((ch === '&' && cmd[i + 1] === '&') || (ch === '|' && cmd[i + 1] === '|')) {
+      push();
+      i += 1;
+      continue;
+    }
+    if (ch === ';') {
+      push();
+      continue;
+    }
+    if (ch === '&' && cmd[i - 1] !== '>' && cmd[i - 1] !== '<' && cmd[i + 1] !== '>') {
+      push();
+      continue;
+    }
+    current += ch;
+  }
+  push();
+  return segments;
+}
+
+/** Words of a segment with leading `(`/`{`, env assignments, and `sudo`/`command` stripped. */
+function words(segment) {
+  const w = segment.replace(/^[({\s]+/, '').split(/\s+/).filter(Boolean);
+  let k = 0;
+  while (k < w.length && (/^[A-Za-z_][A-Za-z0-9_]*=/.test(w[k]) || w[k] === 'sudo' || w[k] === 'command')) k += 1;
+  return w.slice(k);
+}
+
+function program(segment) {
+  const head = words(segment)[0] || '';
+  return head.split(/[\\/]/).pop().replace(/\.exe$/i, '').toLowerCase();
+}
+
+/** `git` subcommand after global options like `-C <dir>` / `-c k=v`. */
+function gitSubcommand(segment) {
+  const w = words(segment);
+  if (program(segment) !== 'git') return '';
+  for (let k = 1; k < w.length; k += 1) {
+    if (w[k] === '-C' || w[k] === '-c' || w[k] === '--git-dir' || w[k] === '--work-tree') {
+      k += 1;
+      continue;
+    }
+    if (w[k].startsWith('-')) continue;
+    return w[k];
+  }
+  return '';
+}
+
+/** Blank out the contents of '...' and "..." strings so operators inside them are ignored. */
+function maskQuotes(text) {
+  let out = '';
+  let quote = '';
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i];
+    if (quote) {
+      if (quote === '"' && ch === '\\' && i + 1 < text.length) {
+        out += '  ';
+        i += 1;
+        continue;
+      }
+      if (ch === quote) {
+        quote = '';
+        out += ch;
+      } else out += ' ';
+      continue;
+    }
+    if (ch === "'" || ch === '"') quote = ch;
+    out += ch;
+  }
+  return out;
+}
+
+/** Pipeline stages of one segment (`git log | head`), split outside quotes. */
+function pipelineParts(segment) {
+  const masked = maskQuotes(segment);
+  const parts = [];
+  let start = 0;
+  for (let i = 0; i < masked.length; i += 1) {
+    if (masked[i] === '|' && masked[i - 1] !== '>' && masked[i + 1] !== '|' && masked[i + 1] !== '&') {
+      parts.push(segment.slice(start, i));
+      start = i + 1;
+    }
+  }
+  parts.push(segment.slice(start));
+  return parts.map((s) => s.trim()).filter(Boolean);
+}
+
+export function checkGitChain(command) {
+  const segments = splitTopLevel(command);
+  if (segments.length < 2 || !segments.some((s) => program(s) === 'git')) return null;
+  const listed = segments.map((s, n) => `  ${n + 1}. ${s.length > 120 ? `${s.slice(0, 117)}...` : s}`).join('\n');
+  return {
+    id: 'git-chain',
+    decision: 'deny',
+    reason:
+      'Apex runs one plain git command per shell call (no `&&`, `||`, `;`, `&`, or multi-line chains). ' +
+      `Run these as ${segments.length} separate calls, using \`git -C <dir>\` instead of \`cd <dir> && git\`:\n${listed}`,
+  };
+}
+
+const LOCAL_KUBE_CONTEXT_RE = /--(?:kube-)?context[=\s]+["']?(?:orbstack|docker-desktop|minikube|kind-[\w.-]+|k3d-[\w.-]+|rancher-desktop|colima)\b/;
+
+function hardGateReason(segment) {
+  const p = program(segment);
+  const text = ` ${words(segment).join(' ')} `;
+  if (p === 'git') {
+    const sub = gitSubcommand(segment);
+    if (sub === 'push') return /\s(?:--dry-run|-n)\b/.test(text) ? null : 'git push (shared side effect)';
+    if (sub === 'reset' && /\s--hard\b/.test(text)) return 'git reset --hard (discards work)';
+    if (sub === 'clean' && /\s-[a-zA-Z]*f/.test(text)) return 'git clean -f (deletes untracked files)';
+    if (sub === 'branch' && /\s(?:-D|--delete\s+--force|-d\s+-f)\b/.test(text)) return 'git branch -D (deletes a branch)';
+    if ((sub === 'checkout' || sub === 'restore') && /\s(?:--\s+)?\.(?:\s|$)/.test(text) && !/\s--staged\b/.test(text)) return `git ${sub} . (discards all working-tree changes)`;
+    if (sub === 'filter-branch' || sub === 'filter-repo') return `git ${sub} (rewrites history)`;
+    if (sub === 'update-ref' && /\s-d\b/.test(text)) return 'git update-ref -d (deletes a ref)';
+    return null;
+  }
+  if (p === 'gh') {
+    if (/\spr\s+merge\b/.test(text)) return 'gh pr merge (shared side effect)';
+    if (/\srelease\s+(?:create|delete)\b/.test(text)) return 'gh release (shared side effect)';
+    if (/\srepo\s+(?:delete|archive|rename|edit)\b/.test(text)) return 'gh repo change (shared side effect)';
+    if (/\sworkflow\s+run\b/.test(text)) return 'gh workflow run (triggers CI/CD)';
+    return null;
+  }
+  if (p === 'kubectl' || p === 'oc') {
+    if (/\s--dry-run\b/.test(text) || LOCAL_KUBE_CONTEXT_RE.test(text)) return null;
+    if (/\s(?:apply|create|delete|replace|patch|scale|rollout|drain|cordon|uncordon|edit|set|label|annotate|taint)\b/.test(text)) return `${p} write against a non-local context`;
+    return null;
+  }
+  if (p === 'helm') {
+    if (/\s--dry-run\b/.test(text) || LOCAL_KUBE_CONTEXT_RE.test(text)) return null;
+    if (/\s(?:install|upgrade|uninstall|delete|rollback)\b/.test(text)) return 'helm release change against a non-local context';
+    return null;
+  }
+  if (p === 'terraform' || p === 'tofu' || p === 'terragrunt') {
+    if (/\s(?:apply|destroy|import|taint)\b/.test(text) || /\sstate\s+(?:rm|mv|push)\b/.test(text)) return `${p} infrastructure change`;
+    return null;
+  }
+  if (p === 'pulumi' && /\s(?:up|destroy|refresh\s+--yes)\b/.test(text)) return 'pulumi infrastructure change';
+  if (p === 'az' && (/\sdeployment\b.*\s(?:create|delete)\b/.test(text) || /\sgroup\s+delete\b/.test(text) || /\s(?:webapp|functionapp|containerapp)\b.*\s(?:deploy|up|delete)\b/.test(text))) return 'Azure deployment change';
+  if (p === 'aws' && /\s(?:cloudformation\s+(?:deploy|delete-stack)|s3\s+rm\b.*--recursive|ecs\s+update-service|lambda\s+update-function-code)\b/.test(text)) return 'AWS deployment change';
+  if (p === 'gcloud' && /\s(?:deploy|delete)\b/.test(text)) return 'gcloud deploy/delete';
+  if ((p === 'docker' || p === 'podman') && /\s(?:push|system\s+prune|volume\s+(?:rm|prune))\b/.test(text)) return `${p} push/prune`;
+  if ((p === 'npm' || p === 'pnpm' || p === 'yarn' || p === 'bun') && /\s(?:publish|unpublish|deprecate)\b/.test(text)) return `${p} publish`;
+  if ((p === 'twine' && /\supload\b/.test(text)) || (p === 'dotnet' && /\snuget\s+push\b/.test(text)) || (p === 'cargo' && /\spublish\b/.test(text))) return 'package publish';
+  if (p === 'rm' && /\s-[a-zA-Z]*[rR][a-zA-Z]*\b/.test(text) && /\s(?:\/|~\/?|\$HOME\/?|\.\.?\/?|\*|\.git\/?)(?:\s|$)/.test(text)) return 'recursive delete of a root, home, parent, or .git path';
+  if (/\b(?:DROP\s+(?:TABLE|DATABASE|SCHEMA)|TRUNCATE\s+TABLE)\b/i.test(segment) && /^(?:psql|mysql|sqlcmd|sqlite3|mongosh|cqlsh|bq|snow)$/.test(p)) return 'destructive SQL';
+  return null;
+}
+
+export function checkHardGates(command) {
+  const hits = [];
+  for (const seg of splitTopLevel(command)) for (const part of pipelineParts(seg)) {
+    const why = hardGateReason(part);
+    if (why) hits.push(why);
+  }
+  if (hits.length === 0) return null;
+  return {
+    id: 'hard-gates',
+    decision: 'ask',
+    reason: `Apex Hard Gate: ${[...new Set(hits)].join('; ')}. This needs explicit human approval, in every gear including autopilot.`,
+  };
+}
+
+const WRITE_API_RE =
+  /(?:\bopen\s*\([^)]*,\s*(?:mode\s*=\s*)?["'][wax]b?\+?["']|\.write_(?:text|bytes)\s*\(|\bwrite(?:File|FileSync)\s*\(|\bappendFile(?:Sync)?\s*\(|\bcreateWriteStream\s*\(|\bshutil\.(?:copy\w*|move)\s*\(|\bos\.(?:replace|rename)\s*\(|\bFile\.(?:write|open)\b|\bspurt\b)/;
+const GUARDED_EXT_RE = /\.(?:py|pyi|ts|tsx|js|jsx|mjs|cjs|cs|go|rs|java|kt|rb|php|swift|c|cc|cpp|h|hpp|sh|ps1|md|mdx|json|ya?ml|toml|tf|bicep|sql|html|css|scss|vue|svelte)$/i;
+const REDIRECT_TARGET_RE = /(?:>>?|\btee\s+(?:-a\s+)?)\s*["']?([^\s"'|;&<>()]+)/g;
+
+function isScratchPath(p) {
+  const n = p.replace(/\\/g, '/');
+  return n === '/dev/null' || n.startsWith('/tmp/') || n.startsWith('/dev/') || /(?:^|\/)\.apex\//.test(n) || n.startsWith('.apex/') || n.startsWith('$TMPDIR') || n.startsWith('${TMPDIR');
+}
+
+export function checkShellWrites(command) {
+  const issues = [];
+  const hasHeredoc = /<<-?\s*['"]?[A-Za-z_]/.test(command);
+  for (const seg of splitTopLevel(command)) for (const part of pipelineParts(seg)) {
+    const p = program(part);
+    const w = words(part);
+    if (/^(?:python[0-9.]*|py|node|deno|bun|ruby|perl|php|pwsh|powershell)$/.test(p)) {
+      const inline = w.some((x) => /^-(?:c|e|-eval|Command|p?i)$/.test(x) || /^-[a-z]*e$/.test(x)) || (hasHeredoc && /<</.test(part));
+      if (p === 'perl' && w.some((x) => /^-[a-zA-Z]*i/.test(x))) issues.push('perl -i in-place edit');
+      else if (inline && WRITE_API_RE.test(command)) issues.push(`inline ${p} script that writes files`);
+    }
+    if (p === 'sed' && w.some((x) => /^-[a-zA-Z]*i/.test(x) || x === '--in-place' || x.startsWith('--in-place='))) issues.push('sed -i in-place edit');
+    if (/^(?:cat|tee|echo|printf)$/.test(p) || (hasHeredoc && /<</.test(part))) {
+      for (const m of maskQuotes(part).matchAll(REDIRECT_TARGET_RE)) {
+        const target = m[1];
+        if (!target || target.startsWith('&') || isScratchPath(target)) continue;
+        if (GUARDED_EXT_RE.test(target)) issues.push(`shell redirect writing ${target}`);
+      }
+    }
+  }
+  if (issues.length === 0) return null;
+  return {
+    id: 'shell-writes',
+    decision: 'deny',
+    reason:
+      `Apex: ${[...new Set(issues)].join('; ')}. Shell-side writes skip Apex's edit checks. ` +
+      'Use the Write/Edit tools for source, plan, and doc files (or a committed script file for generated data). Scratch output under /tmp/ or .apex/ is fine.',
+  };
+}
+
+const READ_ONLY_ROLES = new Set(['scout', 'investigator', 'spec-auditor', 'adversarial-judge', 'spec-challenger']);
+const WRITER_ROLES = new Set(['slice-builder', 'deslopper']);
+const MUTATING_GIT = new Set(['add', 'commit', 'stash', 'checkout', 'switch', 'restore', 'reset', 'rebase', 'merge', 'cherry-pick', 'revert', 'clean', 'push', 'pull', 'tag', 'am', 'apply', 'rm', 'mv', 'worktree', 'branch', 'update-ref', 'filter-branch', 'filter-repo', 'commit-tree', 'notes']);
+const WRITER_FORBIDDEN_GIT = new Set(['push', 'pull', 'rebase', 'merge', 'reset', 'stash', 'checkout', 'switch', 'restore', 'clean', 'cherry-pick', 'revert', 'filter-branch', 'filter-repo', 'update-ref', 'tag', 'branch', 'worktree']);
+
+export function apexRole(agentType) {
+  const m = String(agentType || '').toLowerCase().match(/(?:^|:)([a-z-]+)$/);
+  const role = m ? m[1] : '';
+  return READ_ONLY_ROLES.has(role) || WRITER_ROLES.has(role) ? role : '';
+}
+
+export function checkSubagentGit(command, agentType) {
+  const role = apexRole(agentType);
+  if (!role) return null;
+  const banned = READ_ONLY_ROLES.has(role) ? MUTATING_GIT : WRITER_FORBIDDEN_GIT;
+  for (const seg of splitTopLevel(command)) for (const part of pipelineParts(seg)) {
+    const sub = gitSubcommand(part);
+    if (!sub || !banned.has(sub)) continue;
+    if (sub === 'branch' && !/\s-(?:d|D|m|M|c|C|f)\b|\s--(?:delete|move|copy|force)\b/.test(` ${part} `) && words(part).length <= 3) continue;
+    if (sub === 'worktree' && /\sworktree\s+list\b/.test(` ${part} `)) continue;
+    return {
+      id: 'subagent-git',
+      decision: 'deny',
+      reason: READ_ONLY_ROLES.has(role)
+        ? `Apex: \`apex:${role}\` is a read-only role and never changes git state (\`git ${sub}\`). Report findings; the orchestrator owns commits.`
+        : `Apex: \`apex:${role}\` never runs \`git ${sub}\`. Builders may only \`git add -- <Files Owned>\` and commit when serial; the orchestrator owns pushes, branches, and history.`,
+    };
+  }
+  return null;
+}
+
+function recentLedgers(cwd) {
+  const dir = join(cwd, '.apex', 'ledger');
+  if (!existsSync(dir)) return [];
+  const now = Date.now();
+  const out = [];
+  let names = [];
+  try {
+    names = readdirSync(dir).filter((n) => n.endsWith('.md'));
+  } catch {
+    return [];
+  }
+  for (const name of names) {
+    const path = join(dir, name);
+    try {
+      if (now - statSync(path).mtimeMs > LEDGER_MAX_AGE_MS) continue;
+      out.push({ name, text: readFileSync(path, 'utf8') });
+    } catch {
+      continue;
+    }
+  }
+  return out;
+}
+
+const TASK_LINE_RE = /^\s*-\s*\[([ xX])\]\s+((?:Task|Slice)\s+\d+)/i;
+const RANGE_RE = /\b[0-9a-f]{7,40}\.\.[0-9a-f]{7,40}\b/i;
+const VERDICT_RE = /\bSPEC_(PASS|FAIL)\b/g;
+
+/** An unchecked task in a recent subagent-mode ledger means a plan is mid-execution. */
+export function activeSubagentPlan(cwd) {
+  for (const { name, text } of recentLedgers(cwd)) {
+    const mode = (text.match(/^Execution Mode:\s*([A-Za-z-]+)/im) || [])[1] || 'subagent';
+    if (mode.toLowerCase() !== 'subagent') continue;
+    if (text.split(/\r?\n/).some((l) => (l.match(TASK_LINE_RE) || [])[1] === ' ')) return name;
+  }
+  return '';
+}
+
+export function checkOrchestratorEdit(paths, cwd, agentId, delegation) {
+  if (agentId || delegation !== 'subagent' || paths.length === 0) return null;
+  const ledger = activeSubagentPlan(cwd);
+  if (!ledger) return null;
+  const outside = paths.filter((p) => {
+    const rel = relative(cwd, isAbsolute(p) ? p : resolve(cwd, p)).replace(/\\/g, '/');
+    return !(rel.startsWith('.apex/') || rel.startsWith('docs/apex/'));
+  });
+  if (outside.length === 0) return null;
+  return {
+    id: 'orchestrator-edits',
+    decision: 'deny',
+    reason:
+      `Apex: plan in .apex/ledger/${ledger} is mid-run in subagent mode, so the orchestrator does not edit ${outside.join(', ')}. ` +
+      'Dispatch the change to `apex:slice-builder` with a task brief (fix rounds included). The orchestrator only writes .apex/ and docs/apex/. ' +
+      'If the plan was abandoned or the user switched to inline, set `Execution Mode: inline` in the ledger first.',
+  };
+}
+
+export function ledgerFindings(cwd) {
+  const findings = [];
+  for (const { name, text } of recentLedgers(cwd)) {
+    for (const line of text.split(/\r?\n/)) {
+      const task = line.match(TASK_LINE_RE);
+      if (!task) continue;
+      const hasRange = RANGE_RE.test(line);
+      const verdicts = [...line.matchAll(VERDICT_RE)].map((m) => m[1].toUpperCase());
+      const last = verdicts[verdicts.length - 1];
+      const where = `.apex/ledger/${name} ${task[2]}`;
+      if (hasRange && !last) findings.push(`[LEDGER-001] ${where}: committed but never audited. Run \`apex:spec-auditor\` on its commit range.`);
+      else if (hasRange && last === 'FAIL') findings.push(`[LEDGER-002] ${where}: latest verdict is SPEC_FAIL. Send the fix commit back to \`apex:spec-auditor\` and record the new verdict.`);
+      else if (!hasRange && last === 'PASS') findings.push(`[LEDGER-003] ${where}: SPEC_PASS with no commit range. Commit the task, record \`<base>..<head>\`, then audit that range.`);
+    }
+  }
+  return findings;
+}

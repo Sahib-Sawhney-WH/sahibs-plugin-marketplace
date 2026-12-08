@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "apex",
-  "version": "1.4.1",
+  "version": "1.4.2",
   "description": "Scales spec and verification rigor to task size, with binary subagent delegation (1-worker floor above Surgical & mechanical task_brief.py extraction), lean code & test-bloat checks, and an opt-in autopilot that logs every decision.",
   "author": {
     "name": "Sahib Sawhney",

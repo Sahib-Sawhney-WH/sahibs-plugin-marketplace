@@ -1,4 +1,4 @@
-# Apex (`v1.4.1`)
+# Apex (`v1.4.2`)
 
 [![Validate Plugins](https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace/actions/workflows/ci.yml/badge.svg)](https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace/actions/workflows/ci.yml)
 
@@ -28,7 +28,7 @@ For Cursor marketplace installs, add `Sahib-Sawhney-WH/sahibs-plugin-marketplace
 
 ---
 
-## How It Works (`v1.4.1`)
+## How It Works (`v1.4.2`)
 
 Small changes should not get stuck in a 20-minute spec loop, and multi-task plans should never drift into 9-task inline context bloat. Under `delegation="subagent"` (default), the main chat owns the architecture, Short Contract or Plan, `.apex/ledger/`, `.apex/decisions.tsv`, and verdicts - **never production code above `Surgical`**:
 
@@ -41,7 +41,31 @@ Small changes should not get stuck in a 20-minute spec loop, and multi-task plan
 
 **Lean Test & Safe CI Hygiene**: Apex requires every committed test to pin a real recorded runtime shape or a reachable safety invariant (1 parametrized test per behavior), classifies `/apex:interrogate` reachability without dropping security/data-loss bugs, requires the full test suite at `/apex:ship` unless `verify_evidence.py --ship --tier affected` confirms an automated CI full-suite workflow (`EVD-002`), and scans Python & JS/TS test diffs (`lean_diff_check.py`) for session-cached repo-walk memory hogs (`TEST-001`), `2^N` boolean flag grids (`TEST-002`), and mock `return X -> assert X` tautologies (`TEST-003`).
 
-Guardrails are active by default (`--activation always`), and the edit hook runs in Node.js (~30-40ms per edit, no Python startup). To keep Apex dormant in a repo until you type `/apex:*`, run `/apex:setup --activation on-demand`; to default a repo to inline execution, run `/apex:setup --delegation inline`.
+Guardrails are active by default (`--activation always`), and every hook runs in Node.js (~30-40ms, no Python startup). To keep Apex dormant in a repo until you type `/apex:*`, run `/apex:setup --activation on-demand`; to default a repo to inline execution, run `/apex:setup --delegation inline`.
+
+### Enforced Rules (`v1.4.2`)
+
+Skill text tells the model what to do; these hooks stop it when it drifts. Each check returns a real deny, ask, or block decision on the host, not advice:
+
+| Check id | Hook | Rule enforced |
+| :--- | :--- | :--- |
+| `git-chain` | PreToolUse (shell) | One plain git command per call: denies `git` joined with `&&`, `\|\|`, `;`, `&`, or newlines (quotes, heredoc bodies, and pipes are fine). |
+| `hard-gates` | PreToolUse (shell) | Asks for human approval on `git push`, `gh pr merge`, releases, destructive git (`reset --hard`, `clean -f`, `branch -D`, `checkout .`), `kubectl`/`helm` writes outside local contexts (`orbstack`, `kind-*`, `minikube`, ...), `terraform`/`tofu apply`, cloud deploys, package publishes, `rm -rf` on root/home/parent/`.git`, and `DROP`/`TRUNCATE` SQL. Applies in every gear, autopilot included. |
+| `shell-writes` | PreToolUse (shell) | Denies file writes that bypass the edit checks: inline `python`/`node` scripts that write files, `sed -i`/`perl -i`, and heredoc or `cat`/`tee` redirects into source, plan, or doc files. `/tmp/` and `.apex/` are allowed. |
+| `subagent-git` | PreToolUse (shell) | Read-only roles (`scout`, `investigator`, `spec-auditor`, `adversarial-judge`, `spec-challenger`) never change git state; `slice-builder`/`deslopper` never push, pull, rebase, reset, stash, switch branches, or rewrite history. |
+| `orchestrator-edits` | PreToolUse (edit) | While a subagent-mode plan in `.apex/ledger/` has open tasks, the main session may only edit `.apex/` and `docs/apex/`; code changes, fix rounds included, go to `apex:slice-builder`. |
+| `plan-block` | PostToolUse (edit) | CRITICAL plan findings (`PLAN-001`, `PLAN-003`) block until the plan is fixed. Code findings stay advisory. |
+| `ledger-stop` | Stop | Sends the agent back once if a ledger task was committed but never audited (`LEDGER-001`), still sits on `SPEC_FAIL` (`LEDGER-002`), or passed audit without a commit range (`LEDGER-003`). |
+
+Opt out per repo with `.apex/models.json` `"enforce": ["!hard-gates"]` (or `"enforce": "off"`), or per shell with `APEX_ENFORCE_SKIP=hard-gates,shell-writes` / `APEX_ENFORCE=off`.
+
+**Other agents**: Claude Code loads these hooks from the plugin. For Codex, Copilot CLI, Cursor, Gemini CLI, or Antigravity, register the same guards in a repo (existing hooks are kept; re-running is safe):
+
+```bash
+python "${CLAUDE_PLUGIN_ROOT}/scripts/install_hooks.py" --host all --repo .    # or --host codex|copilot|cursor|gemini|antigravity
+```
+
+Hosts without a reliable "ask" decision from hooks (Codex, Cursor) block Hard Gates instead and tell the agent to have the user run the command. Cursor, Copilot, and Antigravity cannot block after an edit, so `plan-block` findings arrive as context there.
 
 ---
 
@@ -77,8 +101,8 @@ Guardrails are active by default (`--activation always`), and the edit hook runs
 
 - **10 skills (`skills/`)**: `apex-router`, `apex-spec-and-plan`, `apex-model-routing`, `apex-execute-and-tdd`, `apex-debug-and-forensics`, `apex-verify-and-prove`, `apex-lean-and-unslop`, `apex-review-and-arena`, `apex-understand-and-codify`, `apex-shared`.
 - **7 subagents (`agents/`)**: `scout`, `investigator`, `spec-challenger`, `slice-builder`, `spec-auditor`, `adversarial-judge`, `deslopper` (invoked as `apex:<name>` with explicit role models and on-demand `Skill` access).
-- **2 hooks (`hooks/`)**: `session-bootstrap.mjs` (`SessionStart` ~145-token router bootstrap) and `post-edit-lean-guard.mjs` (`PostToolUse`, Node.js).
-- **6 stdlib Python CLI scripts**: `configure_models.py`, `task_brief.py`, `log_decision.py`, `lean_diff_check.py`, `verify_evidence.py`, `validate_plan.py`.
+- **4 hooks (`hooks/`)**: `session-bootstrap.mjs` (`SessionStart` ~145-token router bootstrap), `pre-tool-guard.mjs` (`PreToolUse`), `post-edit-lean-guard.mjs` (`PostToolUse`), and `stop-ledger-audit.mjs` (`Stop`), sharing `core/checks.mjs` (rules) and `core/host.mjs` (Claude Code, Codex, Copilot CLI, Cursor, Gemini CLI & Antigravity formats).
+- **7 stdlib Python CLI scripts**: `configure_models.py`, `install_hooks.py`, `task_brief.py`, `log_decision.py`, `lean_diff_check.py`, `verify_evidence.py`, `validate_plan.py`.
 
 ---
 
@@ -87,6 +111,7 @@ Guardrails are active by default (`--activation always`), and the edit hook runs
 ```bash
 node scripts/validate-plugin.mjs
 python scripts/configure_models.py --self-test
+python scripts/install_hooks.py --self-test
 python skills/apex-execute-and-tdd/scripts/task_brief.py --self-test
 python skills/apex-execute-and-tdd/scripts/log_decision.py --self-test
 python skills/apex-lean-and-unslop/scripts/lean_diff_check.py --self-test

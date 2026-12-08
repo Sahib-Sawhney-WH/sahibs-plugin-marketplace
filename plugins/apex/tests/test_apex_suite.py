@@ -891,6 +891,152 @@ def parse_claude_stream_transcript(jsonl_text: str) -> dict:
     }
 
 
+PRE_TOOL_HOOK = PLUGIN_ROOT / "hooks" / "pre-tool-guard.mjs"
+STOP_HOOK = PLUGIN_ROOT / "hooks" / "stop-ledger-audit.mjs"
+INSTALL_HOOKS_PATH = PLUGIN_ROOT / "scripts" / "install_hooks.py"
+
+ENFORCE_LEDGER = """# Apex Ledger - Plan: docs/apex/plans/feat.md
+Execution Mode: subagent (source: default)
+## Task Log
+- [x] Task 1: Parser (`a1b2c3d..f4e5d6c`) - `apex:spec-auditor` SPEC_PASS
+- [x] Task 2: Formatter (`f4e5d6c..9a8b7c6`) - `apex:slice-builder` DONE
+- [x] Task 3: Fix (`9a8b7c6..1111111`) - SPEC_FAIL round 1
+- [x] Task 4: Lint - `apex:spec-auditor` SPEC_PASS
+- [ ] Task 5: Auth (in progress, base `1111111`)
+"""
+
+
+def _run_hook(script: Path, payload: dict, cwd: Path, host: str = "claude", env_extra: dict | None = None) -> dict | None:
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("APEX_", "CURSOR_", "COPILOT_"))}
+    env.update(env_extra or {})
+    proc = subprocess.run(
+        ["node", str(script), "--host", host],
+        cwd=str(cwd),
+        env=env,
+        input=json.dumps(payload),
+        capture_output=True,
+        text=True,
+        timeout=10,
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stderr
+    return json.loads(proc.stdout) if proc.stdout.strip() else None
+
+
+def _decision(host: str, out: dict | None) -> str | None:
+    if out is None:
+        return None
+    if host in ("claude", "codex"):
+        return out["hookSpecificOutput"]["permissionDecision"]
+    if host == "copilot":
+        return out["permissionDecision"]
+    if host == "cursor":
+        return out["permission"]
+    return out["decision"]
+
+
+def _shell(host: str, command: str, agent_type: str = "") -> dict:
+    if host == "copilot":
+        return {"toolName": "bash", "toolArgs": json.dumps({"command": command})}
+    if host == "cursor":
+        return {"hook_event_name": "beforeShellExecution", "command": command}
+    if host == "gemini":
+        return {"tool_name": "run_shell_command", "tool_input": {"command": command}}
+    if host == "antigravity":
+        return {"toolCall": {"name": "run_command", "args": {"CommandLine": command}}}
+    payload = {"tool_name": "Bash", "tool_input": {"command": command}}
+    if agent_type:
+        payload.update(agent_id="a1", agent_type=agent_type)
+    return payload
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="Node.js required for hook tests")
+class TestApexEnforcementHooks:
+    @pytest.mark.parametrize(
+        "host,command,agent_type,expected",
+        [
+            ("claude", "git add . && git commit -m 'a; b'", "", "deny"),
+            ("claude", "cd repo && git status", "", "deny"),
+            ("claude", "git commit -m \"$(cat <<'EOF'\nfix: a; b && c\nEOF\n)\"", "", None),
+            ("claude", "git log --oneline | head -5 2>&1", "", None),
+            ("claude", "git -C repo push -u origin feat", "", "ask"),
+            ("claude", "git push --dry-run", "", None),
+            ("claude", "kubectl --context orbstack apply -f x.yaml", "", None),
+            ("claude", "kubectl apply -f x.yaml", "", "ask"),
+            ("claude", "rm -rf ~", "", "ask"),
+            ("claude", "rm -rf ./build", "", None),
+            ("claude", "python3 - <<'EOF'\nopen('src/a.py', 'w').write('x')\nEOF", "", "deny"),
+            ("claude", "python3 -c \"print(open('a').read())\"", "", None),
+            ("claude", "sed -i s/a/b/ src/x.ts", "", "deny"),
+            ("claude", "cat > src/x.py <<EOF\nprint(1)\nEOF", "", "deny"),
+            ("claude", "cat > /tmp/x.py <<EOF\nprint(1)\nEOF", "", None),
+            ("claude", "git commit -m x", "apex:spec-auditor", "deny"),
+            ("claude", "git diff a1b2c3d..f4e5d6c", "apex:spec-auditor", None),
+            ("claude", "git push", "apex:slice-builder", "deny"),
+            ("claude", "git add -- src/a.py", "apex:slice-builder", None),
+            ("codex", "git push", "", "deny"),
+            ("copilot", "git add a && git commit", "", "deny"),
+            ("cursor", "git push", "", "deny"),
+            ("gemini", "git add a; git commit -m x", "", "deny"),
+            ("gemini", "git push", "", "ask"),
+            ("antigravity", "git push", "", "ask"),
+        ],
+    )
+    def test_pre_tool_guard_decides_per_host(self, temp_dir, host, command, agent_type, expected):
+        out = _run_hook(PRE_TOOL_HOOK, _shell(host, command, agent_type), temp_dir, host)
+        assert _decision(host, out) == expected, out
+
+    def test_opt_outs_and_on_demand_silence_shell_checks(self, temp_dir):
+        chain = _shell("claude", "git add . && git commit -m x")
+        assert _run_hook(PRE_TOOL_HOOK, chain, temp_dir, env_extra={"APEX_ENFORCE": "off"}) is None
+        assert _run_hook(PRE_TOOL_HOOK, chain, temp_dir, env_extra={"APEX_ENFORCE_SKIP": "git-chain"}) is None
+        assert _run_hook(PRE_TOOL_HOOK, chain, temp_dir, env_extra={"APEX_ACTIVATION": "on-demand"}) is None
+        (temp_dir / ".apex").mkdir()
+        (temp_dir / ".apex" / "models.json").write_text(json.dumps({"enforce": ["!git-chain"]}), encoding="utf-8")
+        assert _run_hook(PRE_TOOL_HOOK, chain, temp_dir) is None
+
+    def test_orchestrator_edits_and_ledger_stop_follow_the_ledger(self, temp_dir):
+        ledger = temp_dir / ".apex" / "ledger" / "feat.md"
+        ledger.parent.mkdir(parents=True)
+        ledger.write_text(ENFORCE_LEDGER, encoding="utf-8")
+        edit = {"tool_name": "Edit", "cwd": str(temp_dir), "tool_input": {"file_path": str(temp_dir / "src" / "a.py")}}
+
+        assert _decision("claude", _run_hook(PRE_TOOL_HOOK, edit, temp_dir)) == "deny"
+        assert _run_hook(PRE_TOOL_HOOK, {**edit, "agent_id": "b1", "agent_type": "apex:slice-builder"}, temp_dir) is None
+        assert _run_hook(PRE_TOOL_HOOK, {**edit, "tool_input": {"file_path": str(ledger)}}, temp_dir) is None
+        patch = {"tool_name": "apply_patch", "cwd": str(temp_dir), "tool_input": {"command": "*** Begin Patch\n*** Update File: src/a.py\n*** End Patch"}}
+        assert _decision("codex", _run_hook(PRE_TOOL_HOOK, patch, temp_dir, "codex")) == "deny"
+
+        stop = _run_hook(STOP_HOOK, {"cwd": str(temp_dir), "stop_hook_active": False}, temp_dir)
+        assert stop["decision"] == "block"
+        assert all(code in stop["reason"] for code in ("LEDGER-001", "LEDGER-002", "LEDGER-003"))
+        assert "Task 1:" not in stop["reason"]
+        assert _run_hook(STOP_HOOK, {"cwd": str(temp_dir), "stop_hook_active": True}, temp_dir) is None
+        assert "followup_message" in _run_hook(STOP_HOOK, {"workspace_roots": [str(temp_dir)], "loop_count": 0}, temp_dir, "cursor")
+        assert _run_hook(STOP_HOOK, {"cwd": str(temp_dir), "continuationActive": False}, temp_dir, "antigravity")["decision"] == "continue"
+
+        ledger.write_text(ENFORCE_LEDGER.replace("Execution Mode: subagent", "Execution Mode: inline"), encoding="utf-8")
+        assert _run_hook(PRE_TOOL_HOOK, edit, temp_dir) is None
+
+    def test_critical_plan_findings_block_and_code_findings_stay_advisory(self, temp_dir):
+        plan = temp_dir / "docs" / "apex" / "plans" / "p.md"
+        plan.parent.mkdir(parents=True)
+        plan.write_text("# Plan\n### Task 1: Do auth\nUpdate as needed.\n", encoding="utf-8")
+        code = temp_dir / "b.py"
+        code.write_text("try:\n    x()\nexcept Exception:\n    pass\n", encoding="utf-8")
+
+        out = _run_hook(POST_EDIT_HOOK, {"tool_name": "Write", "tool_input": {"file_path": str(plan)}}, temp_dir)
+        assert out["decision"] == "block" and "PLAN-003" in out["reason"]
+        assert _run_hook(POST_EDIT_HOOK, {"tool_name": "write_file", "tool_input": {"file_path": str(plan)}}, temp_dir, "gemini")["decision"] == "deny"
+        out = _run_hook(POST_EDIT_HOOK, {"tool_name": "Write", "tool_input": {"file_path": str(code)}}, temp_dir)
+        assert "decision" not in out and "SLOP-003" in out["hookSpecificOutput"]["additionalContext"]
+        assert _run_hook(POST_EDIT_HOOK, {"tool_name": "Write", "tool_input": {"file_path": str(plan)}}, temp_dir, env_extra={"APEX_ENFORCE_SKIP": "plan-block"}).get("decision") is None
+
+    def test_installer_self_test(self):
+        proc = subprocess.run([sys.executable, str(INSTALL_HOOKS_PATH), "--self-test"], capture_output=True, text=True, timeout=30, check=False)
+        assert proc.returncode == 0, proc.stdout + proc.stderr
+
+
 class TestTaskBriefAndDelegationInvariants:
     def test_task_brief_computes_disjoint_waves_and_emits_scoped_brief_files(self, temp_dir):
         fixture_plan = temp_dir / "2026-12-04-fixture.md"
