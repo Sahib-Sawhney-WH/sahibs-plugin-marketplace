@@ -139,10 +139,10 @@ if (canonicalVersion) {
       manifestErrors.push(`${dp}: does not mention current version v${canonicalVersion}`);
     }
   }
-  if (canonicalVersion === '1.4.2') {
+  if (canonicalVersion === '1.4.3') {
     for (const dp of pluginDocPaths) {
       if (!existsSync(dp)) continue;
-      const stale = readFileSync(dp, 'utf8').match(/\bv1\.(?:[0123]\.\d+|4\.[01])\b/g);
+      const stale = readFileSync(dp, 'utf8').match(/\bv1\.(?:[0123]\.\d+|4\.[012])\b/g);
       if (stale) {
         manifestErrors.push(`${dp}: contains stale version reference "${stale[0]}" (expected v${canonicalVersion})`);
       }

@@ -1,4 +1,4 @@
-# Apex (`v1.4.2`)
+# Apex (`v1.4.3`)
 
 [![Validate Plugins](https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace/actions/workflows/ci.yml/badge.svg)](https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace/actions/workflows/ci.yml)
 
@@ -28,7 +28,7 @@ For Cursor marketplace installs, add `Sahib-Sawhney-WH/sahibs-plugin-marketplace
 
 ---
 
-## How It Works (`v1.4.2`)
+## How It Works (`v1.4.3`)
 
 Small changes should not get stuck in a 20-minute spec loop, and multi-task plans should never drift into 9-task inline context bloat. Under `delegation="subagent"` (default), the main chat owns the architecture, Short Contract or Plan, `.apex/ledger/`, `.apex/decisions.tsv`, and verdicts - **never production code above `Surgical`**:
 
@@ -43,7 +43,7 @@ Small changes should not get stuck in a 20-minute spec loop, and multi-task plan
 
 Guardrails are active by default (`--activation always`), and every hook runs in Node.js (~30-40ms, no Python startup). To keep Apex dormant in a repo until you type `/apex:*`, run `/apex:setup --activation on-demand`; to default a repo to inline execution, run `/apex:setup --delegation inline`.
 
-### Enforced Rules (`v1.4.2`)
+### Enforced Rules (`v1.4.3`)
 
 Skill text tells the model what to do; these hooks stop it when it drifts. Each check returns a real deny, ask, or block decision on the host, not advice:
 
