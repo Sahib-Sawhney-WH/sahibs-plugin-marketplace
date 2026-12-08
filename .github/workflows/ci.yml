@@ -50,6 +50,7 @@ jobs:
       - name: Run Apex CLI validator, task brief, decision logger & model-router self-tests
         run: |
           python plugins/apex/scripts/configure_models.py --self-test
+          python plugins/apex/scripts/install_hooks.py --self-test
           python plugins/apex/skills/apex-execute-and-tdd/scripts/task_brief.py --self-test
           python plugins/apex/skills/apex-execute-and-tdd/scripts/log_decision.py --self-test
           python plugins/apex/skills/apex-lean-and-unslop/scripts/lean_diff_check.py --self-test

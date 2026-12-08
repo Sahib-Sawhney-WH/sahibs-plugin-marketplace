@@ -1,5 +1,5 @@
 {
-  "description": "Apex SessionStart adaptive triage + multi-model bootstrap and PostToolUse real-time anti-slop code guardrail",
+  "description": "Apex SessionStart router bootstrap, PreToolUse guard (single git commands, Hard Gates, shell-side writes, subagent git roles, orchestrator edits mid-plan), PostToolUse anti-slop check (blocking on CRITICAL plan findings), and Stop commit-then-audit ledger check",
   "hooks": {
     "SessionStart": [
       {
@@ -13,6 +13,18 @@
         ]
       }
     ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Write|Edit|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/pre-tool-guard.mjs\"",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
     "PostToolUse": [
       {
         "matcher": "Write|Edit|MultiEdit",
@@ -21,6 +33,17 @@
             "type": "command",
             "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/post-edit-lean-guard.mjs\"",
             "timeout": 10
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/stop-ledger-audit.mjs\"",
+            "timeout": 5
           }
         ]
       }

@@ -9,62 +9,23 @@
  *   and leftover debug traps (`SLOP-004`) on code edits.
  * - Flags missing task structure, file paths, proof commands, or vague placeholders
  *   (`PLAN-001..004`) strictly on `docs/apex/plans/*.md` and `.apex/plans/*.md` edits.
+ * - In Claude Code, a plan edit with any CRITICAL finding returns `decision: "block"` so the
+ *   plan is fixed before work continues; code findings stay advisory.
  */
 
 import { existsSync, readFileSync, statSync } from 'node:fs';
-import { basename, extname, join } from 'node:path';
+import { basename, extname, isAbsolute, resolve } from 'node:path';
+import { loadConfig } from './core/checks.mjs';
+import { detectHost, emitPostEdit, normalize, readEvent } from './core/host.mjs';
 
-function resolveActivationMode() {
-  const envMode = (process.env.APEX_ACTIVATION || '').trim().toLowerCase();
-  if (envMode === 'on-demand' || envMode === 'always') return envMode;
-  const modelsPath = join(process.cwd(), '.apex', 'models.json');
-  if (existsSync(modelsPath)) {
-    try {
-      const cfg = JSON.parse(readFileSync(modelsPath, 'utf8'));
-      if (cfg.activation === 'on-demand') return 'on-demand';
-    } catch {
-      return 'always';
-    }
-  }
-  return 'always';
-}
+const host = detectHost();
+const event = readEvent();
+if (!event) process.exit(0);
+const call = normalize(host, event);
+const cfg = loadConfig(call.cwd);
+if (cfg.activation === 'on-demand' || call.kind !== 'edit') process.exit(0);
 
-if (resolveActivationMode() === 'on-demand') {
-  process.exit(0);
-}
-
-let rawStdin = '';
-try {
-  rawStdin = readFileSync(0, 'utf8');
-} catch {
-  process.exit(0);
-}
-if (!rawStdin.trim()) process.exit(0);
-
-let event;
-try {
-  event = JSON.parse(rawStdin);
-} catch {
-  process.exit(0);
-}
-
-const toolInput = event?.tool_input || {};
-const filePath = toolInput.file_path || toolInput.path || '';
-if (!filePath || !existsSync(filePath)) process.exit(0);
-
-const base = basename(filePath);
-if (base === 'lean_diff_check.py' || base === 'post-edit-lean-guard.mjs' || base === 'test_apex_suite.py') {
-  process.exit(0);
-}
-
-try {
-  if (statSync(filePath).size > 2 * 1024 * 1024) process.exit(0);
-} catch {
-  process.exit(0);
-}
-
-const normalized = filePath.replace(/\\/g, '/').toLowerCase();
-const ext = extname(filePath).toLowerCase();
+const SELF_FILES = new Set(['lean_diff_check.py', 'post-edit-lean-guard.mjs', 'test_apex_suite.py']);
 const codeExts = new Set(['.py', '.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs', '.cs', '.go', '.rs', '.java']);
 const jsLikeExts = new Set(['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs', '.cs', '.java']);
 
@@ -263,41 +224,39 @@ function scanPlanText(text, label) {
   return out;
 }
 
-let text = '';
-try {
-  text = readFileSync(filePath, 'utf8');
-} catch {
-  process.exit(0);
+function scanFile(rawPath) {
+  const filePath = isAbsolute(rawPath) ? rawPath : resolve(call.cwd, rawPath);
+  const base = basename(filePath);
+  if (SELF_FILES.has(base) || !existsSync(filePath)) return null;
+  let text;
+  try {
+    if (statSync(filePath).size > 2 * 1024 * 1024) return null;
+    text = readFileSync(filePath, 'utf8');
+  } catch {
+    return null;
+  }
+  const normalized = filePath.replace(/\\/g, '/').toLowerCase();
+  const ext = extname(filePath).toLowerCase();
+  const isApexPlan = ext === '.md' && (normalized.includes('/docs/apex/plans/') || normalized.includes('/.apex/plans/'));
+  let findings = [];
+  if (isApexPlan) findings = scanPlanText(text, base);
+  else if (codeExts.has(ext)) findings = scanCodeText(text, base, ext);
+  if (findings.length === 0) return null;
+  const lines = findings.slice(0, 5).map((f) => `- [${f.code}] (${f.severity}) ${f.location}: ${f.message} -> Fix: ${f.fix}`);
+  return {
+    msg: `Apex edit check flagged ${findings.length} issue(s) in ${base}:\n${lines.join('\n')}`,
+    block: isApexPlan && findings.some((f) => f.severity === 'CRITICAL'),
+    base,
+  };
 }
 
-let findings = [];
-const isApexPlan =
-  ext === '.md' &&
-  (normalized.includes('/docs/apex/plans/') || normalized.includes('/.apex/plans/'));
-if (isApexPlan) {
-  findings = scanPlanText(text, base);
-} else if (codeExts.has(ext)) {
-  findings = scanCodeText(text, base, ext);
+const reports = call.paths.map(scanFile).filter(Boolean);
+if (reports.length === 0) process.exit(0);
+
+const block = cfg.enabled('plan-block') && reports.some((r) => r.block);
+let message = reports.map((r) => r.msg).join('\n');
+if (block) {
+  const plans = reports.filter((r) => r.block).map((r) => r.base).join(', ');
+  message += `\nFix the CRITICAL plan findings in ${plans} before dispatching or editing any task.`;
 }
-
-if (findings.length === 0) process.exit(0);
-
-const lines = findings.slice(0, 5).map(
-  (f) => `- [${f.code}] (${f.severity}) ${f.location}: ${f.message} -> Fix: ${f.fix}`,
-);
-const msg = `Apex edit check flagged ${findings.length} issue(s) in ${base}:\n${lines.join('\n')}`;
-
-if (process.env.CURSOR_PLUGIN_ROOT && !process.env.CLAUDE_PLUGIN_ROOT) {
-  process.stdout.write(JSON.stringify({ additional_context: msg }));
-} else if (process.env.COPILOT_CLI) {
-  process.stdout.write(JSON.stringify({ additionalContext: msg }));
-} else {
-  process.stdout.write(
-    JSON.stringify({
-      hookSpecificOutput: {
-        hookEventName: 'PostToolUse',
-        additionalContext: msg,
-      },
-    }),
-  );
-}
+emitPostEdit(host, message, block);

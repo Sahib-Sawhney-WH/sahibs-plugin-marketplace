@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/marketplace.schema.json",
   "name": "sahibs-plugin-marketplace",
-  "version": "2.12.1",
+  "version": "2.12.2",
   "description": "Nine production engineering plugins: Apex, CNCF Dapr & Dapr Agents, Microsoft Dataverse, OpenTelemetry & Structured Logging, MCP Forge, Cloud IaC, Kubernetes Platform, Zero-Trust Auth, and GraphQL Bridge",
   "owner": {
     "name": "Sahib Sawhney",
@@ -11,7 +11,7 @@
     {
       "name": "apex",
       "description": "Scales spec and verification rigor to task size, with binary subagent delegation (1-worker floor above Surgical, fail-closed task_brief.py wave extraction & wave-join commits), lean code & test-bloat checks, and an opt-in autopilot that logs every decision.",
-      "version": "1.4.1",
+      "version": "1.4.2",
       "source": "./plugins/apex",
       "category": "development"
     },

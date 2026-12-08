@@ -11,6 +11,15 @@ Configure role-based model assignments, session activation, workspace alignment 
 python "${CLAUDE_PLUGIN_ROOT}/scripts/configure_models.py" --preset balanced --activation always --autonomy adaptive --delegation subagent --emit-rules
 ```
 
+### Enforcement Hooks on Other Agents
+Claude Code enforces Apex rules through the plugin's hooks. To get the same guards (single git commands, Hard Gate approvals, shell-write and subagent-git blocks, orchestrator edit block mid-plan, plan block, ledger stop check) in Codex, Copilot CLI, Cursor, Gemini CLI, or Antigravity, run in the target repo:
+
+```bash
+python "${CLAUDE_PLUGIN_ROOT}/scripts/install_hooks.py" --host all --repo .
+```
+
+Skip individual checks with `.apex/models.json` `"enforce": ["!<check-id>"]` (ids: `git-chain`, `hard-gates`, `shell-writes`, `subagent-git`, `orchestrator-edits`, `plan-block`, `ledger-stop`) or turn all off with `"enforce": "off"`.
+
 ### Delegation Modes (`--delegation`)
 - `subagent` (Default): `Surgical` (`1-2` known files, `<30 LOC`) runs inline (`0` `Agent` calls); **everything above `Surgical` has a 1-worker floor** (`Tactical` dispatches `>=1` `apex:slice-builder` + `apex:spec-auditor`; saved plans dispatch **every** task via `task_brief.py` to `apex:slice-builder` + `apex:spec-auditor`; `--inline` opts out per run). Also overridable per shell via `APEX_DELEGATION=subagent|inline`.
 - `inline`: Executes tasks inline in the main conversation unless `--subagents`, `/apex:execute`, or `/apex:arena` is explicitly requested.

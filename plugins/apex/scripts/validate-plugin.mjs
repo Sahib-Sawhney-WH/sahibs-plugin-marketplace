@@ -7,7 +7,7 @@
  *   3. Every skill folder under skills/ has a valid SKILL.md with matching kebab-case `name` and clean YAML `description`
  *   4. Total visible skill description budget (< 4,500 chars)
  *   5. Support skill `apex-shared` hides itself in Claude/Copilot AND Codex (`agents/openai.yaml`)
- *   6. Every `commands/*.md`, `agents/*.md`, and `hooks/hooks.json` (SessionStart + PostToolUse) is valid
+ *   6. Every `commands/*.md`, `agents/*.md`, and `hooks/hooks.json` (SessionStart, PreToolUse, PostToolUse, Stop) is valid
  *   7. Every Markdown relative link AND backtick `references/...` / `scripts/...` path inside skills/ resolves on disk!
  */
 
@@ -139,10 +139,10 @@ if (canonicalVersion) {
       manifestErrors.push(`${dp}: does not mention current version v${canonicalVersion}`);
     }
   }
-  if (canonicalVersion === '1.4.1') {
+  if (canonicalVersion === '1.4.2') {
     for (const dp of pluginDocPaths) {
       if (!existsSync(dp)) continue;
-      const stale = readFileSync(dp, 'utf8').match(/\bv1\.(?:[0123]\.\d+|4\.0)\b/g);
+      const stale = readFileSync(dp, 'utf8').match(/\bv1\.(?:[0123]\.\d+|4\.[01])\b/g);
       if (stale) {
         manifestErrors.push(`${dp}: contains stale version reference "${stale[0]}" (expected v${canonicalVersion})`);
       }
@@ -267,10 +267,12 @@ if (!existsSync(hooksJson)) {
 } else {
   try {
     const parsedHooks = JSON.parse(readFileSync(hooksJson, 'utf8'));
-    if (!parsedHooks.hooks || !Array.isArray(parsedHooks.hooks.SessionStart) || !Array.isArray(parsedHooks.hooks.PostToolUse)) {
-      hookErrors.push('hooks/hooks.json: expected both SessionStart and PostToolUse arrays');
+    for (const event of ['SessionStart', 'PreToolUse', 'PostToolUse', 'Stop']) {
+      if (!parsedHooks.hooks || !Array.isArray(parsedHooks.hooks[event])) {
+        hookErrors.push(`hooks/hooks.json: expected a ${event} array`);
+      }
     }
-    for (const script of ['session-bootstrap.mjs', 'post-edit-lean-guard.mjs']) {
+    for (const script of ['session-bootstrap.mjs', 'pre-tool-guard.mjs', 'post-edit-lean-guard.mjs', 'stop-ledger-audit.mjs', 'core/host.mjs', 'core/checks.mjs']) {
       if (!existsSync(join(root, 'hooks', script))) {
         hookErrors.push(`hooks/${script} missing`);
       }
@@ -279,7 +281,7 @@ if (!existsSync(hooksJson)) {
     hookErrors.push(`hooks/hooks.json: invalid JSON (${e.message})`);
   }
 }
-check('hooks/hooks.json, session-bootstrap.mjs & post-edit-lean-guard.mjs valid', hookErrors);
+check('hooks/hooks.json (SessionStart, PreToolUse, PostToolUse, Stop) & hook scripts valid', hookErrors);
 
 // 4. Relative links & phantom `references/*.md` check
 function walkMd(dir, out = []) {
