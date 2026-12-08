@@ -55,7 +55,7 @@ Skill text tells the model what to do; these hooks stop it when it drifts. Each 
 | `subagent-git` | PreToolUse (shell) | Read-only roles (`scout`, `investigator`, `spec-auditor`, `adversarial-judge`, `spec-challenger`) never change git state; `slice-builder`/`deslopper` never push, pull, rebase, reset, stash, switch branches, or rewrite history. |
 | `orchestrator-edits` | PreToolUse (edit) | While a subagent-mode plan in `.apex/ledger/` has open tasks, the main session may only edit `.apex/` and `docs/apex/`; code changes, fix rounds included, go to `apex:slice-builder`. |
 | `plan-block` | PostToolUse (edit) | CRITICAL plan findings (`PLAN-001`, `PLAN-003`) block until the plan is fixed. Code findings stay advisory. |
-| `ledger-stop` | Stop | Sends the agent back once if a ledger task was committed but never audited (`LEDGER-001`), still sits on `SPEC_FAIL` (`LEDGER-002`), or passed audit without a commit range (`LEDGER-003`). |
+| `ledger-stop` | Stop | Sends the agent back once if a ledger task was committed but never audited (`LEDGER-001`), still sits on `SPEC_FAIL` (`LEDGER-002`), or passed audit without a commit range (`LEDGER-003`). An `AUDIT_PENDING` marker recorded after the latest verdict counts as an audit in progress. |
 
 Opt out per repo with `.apex/models.json` `"enforce": ["!hard-gates"]` (or `"enforce": "off"`), or per shell with `APEX_ENFORCE_SKIP=hard-gates,shell-writes` / `APEX_ENFORCE=off`.
 
