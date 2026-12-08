@@ -1,4 +1,4 @@
-# Apex Compatibility (`v1.4.2`)
+# Apex Compatibility (`v1.4.3`)
 
 Works with any codebase (Python, TypeScript/JavaScript, Rust, Go, C#/.NET, Java, C++, SQL, Terraform/Bicep/Kubernetes).
 

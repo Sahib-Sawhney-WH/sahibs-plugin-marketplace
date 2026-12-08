@@ -269,8 +269,16 @@ export function checkHardGates(command) {
 }
 
 const WRITE_API_RE =
-  /(?:\bopen\s*\([^)]*,\s*(?:mode\s*=\s*)?["'][wax]b?\+?["']|\.write_(?:text|bytes)\s*\(|\bwrite(?:File|FileSync)\s*\(|\bappendFile(?:Sync)?\s*\(|\bcreateWriteStream\s*\(|\bshutil\.(?:copy\w*|move)\s*\(|\bos\.(?:replace|rename)\s*\(|\bFile\.(?:write|open)\b|\bspurt\b)/;
-const GUARDED_EXT_RE = /\.(?:py|pyi|ts|tsx|js|jsx|mjs|cjs|cs|go|rs|java|kt|rb|php|swift|c|cc|cpp|h|hpp|sh|ps1|md|mdx|json|ya?ml|toml|tf|bicep|sql|html|css|scss|vue|svelte)$/i;
+  /(?:\bopen\s*\([^)]*,\s*(?:mode\s*=\s*)?\\?["'][wax]b?\+?\\?["']|\.write_(?:text|bytes)\s*\(|\bwrite(?:File|FileSync)\s*\(|\bappendFile(?:Sync)?\s*\(|\bcreateWriteStream\s*\(|\bshutil\.(?:copy\w*|move)\s*\(|\bos\.(?:replace|rename)\s*\(|\bFile\.(?:write|open)\b|\bspurt\b)/;
+const GUARDED_EXTS = 'py|pyi|ts|tsx|js|jsx|mjs|cjs|cs|go|rs|java|kt|rb|php|swift|c|cc|cpp|h|hpp|sh|ps1|md|mdx|json|ya?ml|toml|tf|bicep|sql|html|css|scss|vue|svelte|tsv|txt';
+const GUARDED_EXT_RE = new RegExp(`\\.(?:${GUARDED_EXTS})$`, 'i');
+const PATHLIKE_RE = new RegExp(`(?:[\\w.~\${}-]+[\\/])*[\\w.-]+\\.(?:${GUARDED_EXTS})(?![\\w.])`, 'gi');
+
+/** True when the text names at least one file and every file it names is scratch (/tmp/, .apex/). */
+function onlyScratchTargets(text) {
+  const paths = text.match(PATHLIKE_RE) || [];
+  return paths.length > 0 && paths.every(isScratchPath);
+}
 const REDIRECT_TARGET_RE = /(?:>>?|\btee\s+(?:-a\s+)?)\s*["']?([^\s"'|;&<>()]+)/g;
 
 function isScratchPath(p) {
@@ -286,10 +294,11 @@ export function checkShellWrites(command) {
     const w = words(part);
     if (/^(?:python[0-9.]*|py|node|deno|bun|ruby|perl|php|pwsh|powershell)$/.test(p)) {
       const inline = w.some((x) => /^-(?:c|e|-eval|Command|p?i)$/.test(x) || /^-[a-z]*e$/.test(x)) || (hasHeredoc && /<</.test(part));
-      if (p === 'perl' && w.some((x) => /^-[a-zA-Z]*i/.test(x))) issues.push('perl -i in-place edit');
-      else if (inline && WRITE_API_RE.test(command)) issues.push(`inline ${p} script that writes files`);
+      if (p === 'perl' && w.some((x) => /^-[a-zA-Z]*i/.test(x))) {
+        if (!onlyScratchTargets(part)) issues.push('perl -i in-place edit');
+      } else if (inline && WRITE_API_RE.test(command) && !onlyScratchTargets(command)) issues.push(`inline ${p} script that writes files`);
     }
-    if (p === 'sed' && w.some((x) => /^-[a-zA-Z]*i/.test(x) || x === '--in-place' || x.startsWith('--in-place='))) issues.push('sed -i in-place edit');
+    if (p === 'sed' && w.some((x) => /^-[a-zA-Z]*i/.test(x) || x === '--in-place' || x.startsWith('--in-place=')) && !onlyScratchTargets(part)) issues.push('sed -i in-place edit');
     if (/^(?:cat|tee|echo|printf)$/.test(p) || (hasHeredoc && /<</.test(part))) {
       for (const m of maskQuotes(part).matchAll(REDIRECT_TARGET_RE)) {
         const target = m[1];
@@ -304,7 +313,7 @@ export function checkShellWrites(command) {
     decision: 'deny',
     reason:
       `Apex: ${[...new Set(issues)].join('; ')}. Shell-side writes skip Apex's edit checks. ` +
-      'Use the Write/Edit tools for source, plan, and doc files (or a committed script file for generated data). Scratch output under /tmp/ or .apex/ is fine.',
+      'Use the Write/Edit tools for source, plan, and doc files (or a committed script file for generated data). Shell writes are fine when every file they name is under /tmp/ or .apex/.',
   };
 }
 
