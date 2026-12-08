@@ -1015,6 +1015,13 @@ class TestApexEnforcementHooks:
         assert "followup_message" in _run_hook(STOP_HOOK, {"workspace_roots": [str(temp_dir)], "loop_count": 0}, temp_dir, "cursor")
         assert _run_hook(STOP_HOOK, {"cwd": str(temp_dir), "continuationActive": False}, temp_dir, "antigravity")["decision"] == "continue"
 
+        pending = ENFORCE_LEDGER.replace("- `apex:slice-builder` DONE", "- AUDIT_PENDING").replace("SPEC_FAIL round 1", "SPEC_FAIL round 1, re-audit of 9a8b7c6..1111111 in flight")
+        ledger.write_text(pending, encoding="utf-8")
+        reason = _run_hook(STOP_HOOK, {"cwd": str(temp_dir), "stop_hook_active": False}, temp_dir)["reason"]
+        assert "LEDGER-001" not in reason and "LEDGER-002" not in reason and "LEDGER-003" in reason
+        ledger.write_text(pending.replace("in flight", "in flight, SPEC_FAIL round 2"), encoding="utf-8")
+        assert "LEDGER-002" in _run_hook(STOP_HOOK, {"cwd": str(temp_dir), "stop_hook_active": False}, temp_dir)["reason"]
+
         ledger.write_text(ENFORCE_LEDGER.replace("Execution Mode: subagent", "Execution Mode: inline"), encoding="utf-8")
         assert _run_hook(PRE_TOOL_HOOK, edit, temp_dir) is None
 

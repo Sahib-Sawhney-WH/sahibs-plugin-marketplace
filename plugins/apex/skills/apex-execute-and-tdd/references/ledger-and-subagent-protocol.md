@@ -15,7 +15,10 @@ Brief Bundle: `.apex/briefs/plan-context.md` | `.apex/briefs/constraints.md`
 - [x] Task 1: Token parser (`a1b2c3d..f4e5d6c`, Wave 1 `parallel-wave`, brief=`.apex/briefs/task-1.md`) - `apex:slice-builder` DONE (left uncommitted), committed at wave join, `apex:spec-auditor` SPEC_PASS
 - [x] Task 2: Slug formatter (`f4e5d6c..9a8b7c6`, Wave 1 `parallel-wave`, brief=`.apex/briefs/task-2.md`) - `apex:slice-builder` DONE (left uncommitted), committed at wave join, `apex:spec-auditor` SPEC_PASS (suite gate: 24 passed)
 - [ ] Task 3: Auth middleware (in progress, base `9a8b7c6`, Wave 2 `serial`, brief=`.apex/briefs/task-3.md`)
+- [ ] Task 4: Rate limiter (`9a8b7c6..4d3e2f1`, Wave 2 `serial`) - `apex:spec-auditor` AUDIT_PENDING
 ```
+
+When you dispatch `apex:spec-auditor` on a commit range, append `AUDIT_PENDING` to that task line, and replace it with the verdict when the auditor returns. The `Stop` hook (`ledger-stop`) treats a range with no verdict, or with `SPEC_FAIL` as its latest verdict, as unfinished unless `AUDIT_PENDING` comes after that verdict.
 
 ---
 

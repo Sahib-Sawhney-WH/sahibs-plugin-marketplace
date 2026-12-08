@@ -365,6 +365,8 @@ function recentLedgers(cwd) {
 const TASK_LINE_RE = /^\s*-\s*\[([ xX])\]\s+((?:Task|Slice)\s+\d+)/i;
 const RANGE_RE = /\b[0-9a-f]{7,40}\.\.[0-9a-f]{7,40}\b/i;
 const VERDICT_RE = /\bSPEC_(PASS|FAIL)\b/g;
+/** A dispatched audit recorded after the last verdict (`AUDIT_PENDING`, "audit in flight", "re-audit of X in flight"). */
+const PENDING_RE = /\bAUDIT_PENDING\b|\b(?:re-?)?audit\b[^;\n]{0,80}?\bin flight\b/gi;
 
 /** An unchecked task in a recent subagent-mode ledger means a plan is mid-execution. */
 export function activeSubagentPlan(cwd) {
@@ -402,9 +404,12 @@ export function ledgerFindings(cwd) {
       const task = line.match(TASK_LINE_RE);
       if (!task) continue;
       const hasRange = RANGE_RE.test(line);
-      const verdicts = [...line.matchAll(VERDICT_RE)].map((m) => m[1].toUpperCase());
-      const last = verdicts[verdicts.length - 1];
+      const verdicts = [...line.matchAll(VERDICT_RE)];
+      const last = verdicts.length > 0 ? verdicts[verdicts.length - 1][1].toUpperCase() : undefined;
+      const lastVerdictAt = verdicts.length > 0 ? verdicts[verdicts.length - 1].index : -1;
+      const pending = [...line.matchAll(PENDING_RE)].some((m) => m.index > lastVerdictAt);
       const where = `.apex/ledger/${name} ${task[2]}`;
+      if (hasRange && pending) continue;
       if (hasRange && !last) findings.push(`[LEDGER-001] ${where}: committed but never audited. Run \`apex:spec-auditor\` on its commit range.`);
       else if (hasRange && last === 'FAIL') findings.push(`[LEDGER-002] ${where}: latest verdict is SPEC_FAIL. Send the fix commit back to \`apex:spec-auditor\` and record the new verdict.`);
       else if (!hasRange && last === 'PASS') findings.push(`[LEDGER-003] ${where}: SPEC_PASS with no commit range. Commit the task, record \`<base>..<head>\`, then audit that range.`);
