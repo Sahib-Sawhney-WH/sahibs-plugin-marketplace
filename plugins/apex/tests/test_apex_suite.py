@@ -1024,6 +1024,8 @@ class TestApexEnforcementHooks:
         assert _decision("claude", _run_hook(PRE_TOOL_HOOK, edit, temp_dir)) == "deny"
         assert _run_hook(PRE_TOOL_HOOK, {**edit, "agent_id": "b1", "agent_type": "apex:slice-builder"}, temp_dir) is None
         assert _run_hook(PRE_TOOL_HOOK, {**edit, "tool_input": {"file_path": str(ledger)}}, temp_dir) is None
+        memory = temp_dir.parent / "claude-memory" / "MEMORY.md"
+        assert _run_hook(PRE_TOOL_HOOK, {**edit, "tool_input": {"file_path": str(memory)}}, temp_dir) is None, "paths outside the repo are not covered"
         patch = {"tool_name": "apply_patch", "cwd": str(temp_dir), "tool_input": {"command": "*** Begin Patch\n*** Update File: src/a.py\n*** End Patch"}}
         assert _decision("codex", _run_hook(PRE_TOOL_HOOK, patch, temp_dir, "codex")) == "deny"
 

@@ -480,6 +480,7 @@ export function checkOrchestratorEdit(paths, cwd, agentId, delegation) {
   if (!ledger) return null;
   const outside = paths.filter((p) => {
     const rel = relative(cwd, isAbsolute(p) ? p : resolve(cwd, p)).replace(/\\/g, '/');
+    if (!rel || rel === '..' || rel.startsWith('../') || isAbsolute(rel)) return false;
     return !(rel.startsWith('.apex/') || rel.startsWith('docs/apex/'));
   });
   if (outside.length === 0) return null;
@@ -488,7 +489,7 @@ export function checkOrchestratorEdit(paths, cwd, agentId, delegation) {
     decision: 'deny',
     reason:
       `Apex: plan in .apex/ledger/${ledger} is mid-run in subagent mode, so the orchestrator does not edit ${outside.join(', ')}. ` +
-      'Dispatch the change to `apex:slice-builder` with a task brief (fix rounds included). The orchestrator only writes .apex/ and docs/apex/. ' +
+      'Dispatch the change to `apex:slice-builder` with a task brief (fix rounds included). Inside this repo the orchestrator only writes .apex/ and docs/apex/; files outside the repo are not covered. ' +
       'If the plan was abandoned or the user switched to inline, set `Execution Mode: inline` in the ledger first.',
   };
 }
