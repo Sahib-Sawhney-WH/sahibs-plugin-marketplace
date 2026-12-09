@@ -8,6 +8,7 @@
  * or turn all off with `APEX_ENFORCE=off` / `"enforce": "off"`):
  *   git-chain          one plain git command per shell call
  *   hard-gates         push, merge, deploy, publish, destructive git/fs/DB ops need human approval
+ *                      (kubectl/oc/helm writes to a loopback cluster or a `localKube` entry are local, core/kube.mjs)
  *   shell-writes       file writes through `python -c`, heredocs, `sed -i` go back to Write/Edit (repo files only)
  *   subagent-git       read-only apex:* roles never mutate git; builders never push or rewrite history
  *   orchestrator-edits main session does not edit files outside .apex/ while a subagent plan is mid-run
@@ -19,6 +20,7 @@
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { isAbsolute, join, relative, resolve } from 'node:path';
+import { kubeconfigAfter, targetsLocalCluster } from './kube.mjs';
 
 const LEDGER_MAX_AGE_MS = 12 * 60 * 60 * 1000;
 
@@ -41,7 +43,8 @@ export function loadConfig(cwd) {
   const skip = new Set(env('APEX_ENFORCE_SKIP').split(',').map((s) => s.trim()).filter(Boolean));
   if (Array.isArray(cfg.enforce)) for (const s of cfg.enforce) if (typeof s === 'string' && s.startsWith('!')) skip.add(s.slice(1));
   const off = env('APEX_ENFORCE') === 'off' || cfg.enforce === 'off';
-  return { activation, delegation, enabled: (id) => !off && !skip.has(id) };
+  const localKube = Array.isArray(cfg.localKube) ? cfg.localKube.filter((s) => typeof s === 'string') : [];
+  return { activation, delegation, localKube, enabled: (id) => !off && !skip.has(id) };
 }
 
 /** Split a shell command into top-level segments, ignoring quoted text, comments, and heredoc bodies. */
@@ -233,7 +236,7 @@ export function checkGitChain(command) {
 
 const LOCAL_KUBE_CONTEXT_RE = /--(?:kube-)?context[=\s]+["']?(?:orbstack|docker-desktop|minikube|kind-[\w.-]+|k3d-[\w.-]+|rancher-desktop|colima)\b/;
 
-function hardGateReason(segment) {
+function hardGateReason(segment, kube = {}) {
   const p = program(segment);
   const text = ` ${words(segment).join(' ')} `;
   if (p === 'git') {
@@ -254,13 +257,17 @@ function hardGateReason(segment) {
     if (/\sworkflow\s+run\b/.test(text)) return 'gh workflow run (triggers CI/CD)';
     return null;
   }
+  const local = () => {
+    const inline = segment.match(/(?:^|\s)KUBECONFIG=("[^"]*"|'[^']*'|\S+)\s+\S/);
+    return LOCAL_KUBE_CONTEXT_RE.test(text) || targetsLocalCluster({ words: words(segment), program: p, inlineKubeconfig: inline ? inline[1].replace(/^["']|["']$/g, '') : null, ...kube });
+  };
   if (p === 'kubectl' || p === 'oc') {
-    if (/\s--dry-run\b/.test(text) || LOCAL_KUBE_CONTEXT_RE.test(text)) return null;
+    if (/\s--dry-run\b/.test(text) || local()) return null;
     if (/\s(?:apply|create|delete|replace|patch|scale|rollout|drain|cordon|uncordon|edit|set|label|annotate|taint)\b/.test(text)) return `${p} write against a non-local context`;
     return null;
   }
   if (p === 'helm') {
-    if (/\s--dry-run\b/.test(text) || LOCAL_KUBE_CONTEXT_RE.test(text)) return null;
+    if (/\s--dry-run\b/.test(text) || local()) return null;
     if (/\s(?:install|upgrade|uninstall|delete|rollback)\b/.test(text)) return 'helm release change against a non-local context';
     return null;
   }
@@ -280,11 +287,15 @@ function hardGateReason(segment) {
   return null;
 }
 
-export function checkHardGates(command) {
+export function checkHardGates(command, { cwd, localKube = [] } = {}) {
   const hits = [];
-  for (const seg of splitTopLevel(command)) for (const part of pipelineParts(seg)) {
-    const why = hardGateReason(part);
-    if (why) hits.push(why);
+  let exported = null;
+  for (const seg of splitTopLevel(command)) {
+    for (const part of pipelineParts(seg)) {
+      const why = hardGateReason(part, { cwd, localKube, exported });
+      if (why) hits.push(why);
+    }
+    exported = kubeconfigAfter(seg, exported);
   }
   if (hits.length === 0) return null;
   return {

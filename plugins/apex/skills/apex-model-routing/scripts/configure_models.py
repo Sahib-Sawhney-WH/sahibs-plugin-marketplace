@@ -134,6 +134,10 @@ def render_markdown_rule(cfg: Dict[str, Any]) -> str:
     )
 
 
+# Hand-set enforcement keys that /apex:setup never generates, kept when the file is rewritten.
+USER_KEYS = ("enforce", "localKube")
+
+
 def write_routing_config(
     workspace: Path,
     preset: str = "balanced",
@@ -159,6 +163,14 @@ def write_routing_config(
     apex_dir = workspace / ".apex"
     apex_dir.mkdir(parents=True, exist_ok=True)
     out_json = apex_dir / "models.json"
+    if out_json.is_file():
+        try:
+            previous = json.loads(out_json.read_text(encoding="utf-8"))
+        except json.JSONDecodeError:
+            previous = {}
+        for key in USER_KEYS:
+            if isinstance(previous, dict) and key in previous:
+                cfg[key] = previous[key]
     out_json.write_text(json.dumps(cfg, indent=2) + "\n", encoding="utf-8")
 
     if emit_harness_rules:
