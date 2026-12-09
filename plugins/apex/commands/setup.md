@@ -18,7 +18,7 @@ Claude Code enforces Apex rules through the plugin's hooks. To get the same guar
 python "${CLAUDE_PLUGIN_ROOT}/scripts/install_hooks.py" --host all --repo .
 ```
 
-Skip individual checks with `.apex/models.json` `"enforce": ["!<check-id>"]` (ids: `git-chain`, `hard-gates`, `shell-writes`, `subagent-git`, `orchestrator-edits`, `surgical-ceiling`, `plan-block`, `ledger-stop`) or turn all off with `"enforce": "off"`.
+Skip individual checks with `.apex/models.json` `"enforce": ["!<check-id>"]` (ids: `git-chain`, `hard-gates`, `shell-writes`, `subagent-git`, `orchestrator-edits`, `surgical-ceiling`, `plan-block`, `ledger-stop`) or turn all off with `"enforce": "off"`. Mark extra clusters as local for the `hard-gates` check with `"localKube": ["<context-name>", "~/path/to/kubeconfig-or-folder/"]`; clusters whose API server is loopback (`127.0.0.1`, `localhost`) are already local. Rerunning setup keeps `enforce` and `localKube`.
 
 ### Delegation Modes (`--delegation`)
 - `subagent` (Default): `Surgical` (`1-2` known files, `<30 LOC`) runs inline (`0` `Agent` calls); **everything above `Surgical` has a 1-worker floor** (`Tactical` dispatches `>=1` `apex:slice-builder` + `apex:spec-auditor`; saved plans dispatch **every** task via `task_brief.py` to `apex:slice-builder` + `apex:spec-auditor`; `--inline` opts out per run). Also overridable per shell via `APEX_DELEGATION=subagent|inline`.

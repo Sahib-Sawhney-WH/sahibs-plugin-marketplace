@@ -33,7 +33,7 @@ const dormant = cfg.activation === 'on-demand';
 const results = [];
 if (call.kind === 'shell' && call.command) {
   if (cfg.enabled('subagent-git')) results.push(checkSubagentGit(call.command, call.agentType));
-  if (!dormant && cfg.enabled('hard-gates')) results.push(checkHardGates(call.command));
+  if (!dormant && cfg.enabled('hard-gates')) results.push(checkHardGates(call.command, { cwd: call.cwd, localKube: cfg.localKube }));
   if (!dormant && cfg.enabled('git-chain')) results.push(checkGitChain(call.command));
   if (!dormant && cfg.enabled('shell-writes')) results.push(checkShellWrites(call.command, call.cwd));
 } else if (call.kind === 'edit') {

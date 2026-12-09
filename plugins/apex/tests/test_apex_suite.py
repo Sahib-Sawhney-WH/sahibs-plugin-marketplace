@@ -484,6 +484,13 @@ Update as needed and handle edge cases appropriately.
         codes = {f.code for f in plan_mod.validate_plan_text(bad)}
         assert {"PLAN-002", "PLAN-003", "PLAN-004"}.issubset(codes)
 
+    def test_configure_models_keeps_hand_set_enforce_and_local_kube(self, temp_dir):
+        (temp_dir / ".apex").mkdir()
+        (temp_dir / ".apex" / "models.json").write_text(json.dumps({"enforce": ["!git-chain"], "localKube": ["stratos-k3s"]}), encoding="utf-8")
+        models_mod.write_routing_config(temp_dir, "fast", autonomy="autopilot")
+        cfg = json.loads((temp_dir / ".apex" / "models.json").read_text(encoding="utf-8"))
+        assert cfg["enforce"] == ["!git-chain"] and cfg["localKube"] == ["stratos-k3s"] and cfg["autonomy"] == "autopilot"
+
     def test_configure_models_writes_presets_autonomy_delegation_and_activation_modes(self, temp_dir):
         for preset in ("balanced", "max-rigor", "fast", "inherit"):
             for delegation in ("subagent", "inline"):
@@ -908,6 +915,7 @@ Execution Mode: subagent (source: default)
 
 def _run_hook(script: Path, payload: dict, cwd: Path, host: str = "claude", env_extra: dict | None = None) -> dict | None:
     env = {k: v for k, v in os.environ.items() if not k.startswith(("APEX_", "CURSOR_", "COPILOT_"))}
+    env["KUBECONFIG"] = str(cwd / ".no-kubeconfig")
     env.update(env_extra or {})
     proc = subprocess.run(
         ["node", str(script), "--host", host],
@@ -1012,6 +1020,51 @@ class TestApexEnforcementHooks:
     def test_pre_tool_guard_decides_per_host(self, temp_dir, host, command, agent_type, expected):
         out = _run_hook(PRE_TOOL_HOOK, _shell(host, command, agent_type), temp_dir, host)
         assert _decision(host, out) == expected, out
+
+    def test_hard_gate_treats_loopback_clusters_as_local(self, temp_dir):
+        home = temp_dir / "home"
+        lima = home / ".lima" / "stratos-k3s" / "copied-from-guest"
+        lima.mkdir(parents=True)
+        (lima / "kubeconfig.yaml").write_text(
+            "apiVersion: v1\nclusters:\n- cluster:\n    certificate-authority-data: AAAA\n    server: https://127.0.0.1:6443\n  name: default\n"
+            "contexts:\n- context:\n    cluster: default\n    user: default\n  name: default\n- context:\n    cluster: prod\n    user: default\n  name: prod\n"
+            "current-context: default\nkind: Config\nusers:\n- name: default\n  user:\n    token: x\n",
+            encoding="utf-8",
+        )
+        remote = home / ".kube" / "aks.yaml"
+        remote.parent.mkdir(parents=True)
+        remote.write_text(
+            "clusters:\n- name: aks\n  cluster:\n    server: \"https://127.0.0.1.aks-prod.hcp.eastus.azmk8s.io:443\"\n"
+            "contexts:\n- name: aks\n  context:\n    cluster: aks\ncurrent-context: aks\n",
+            encoding="utf-8",
+        )
+        env = {"HOME": str(home), "USERPROFILE": str(home)}
+        local_cfg = "$HOME/.lima/stratos-k3s/copied-from-guest/kubeconfig.yaml"
+
+        def decide(command, extra=None):
+            return _decision("claude", _run_hook(PRE_TOOL_HOOK, _shell("claude", command), temp_dir, env_extra={**env, **(extra or {})}))
+
+        field_report = (
+            f"export KUBECONFIG={local_cfg}; S=/private/tmp/s; kubectl -n stratos-sandbox delete pod probe-denied >/dev/null; "
+            "kubectl apply -f $S/probes.yaml 2>&1 | grep -c created; kubectl -n stratos-dev logs probe-default-deny"
+        )
+        assert decide(field_report) is None, "a Lima k3s cluster on 127.0.0.1 is local"
+        assert decide(f"KUBECONFIG={local_cfg} kubectl apply -f x.yaml") is None
+        assert decide(f"kubectl --kubeconfig ~/.lima/stratos-k3s/copied-from-guest/kubeconfig.yaml delete pod p") is None
+        assert decide(f"helm --kubeconfig {local_cfg} upgrade --install r ./chart") is None
+        assert decide("kubectl apply -f x.yaml", {"KUBECONFIG": str(lima / "kubeconfig.yaml")}) is None, "session KUBECONFIG counts"
+        assert decide(f"kubectl --kubeconfig {local_cfg} --context prod apply -f x.yaml") == "ask", "context with no known server"
+        assert decide(f"kubectl --kubeconfig {remote} apply -f x.yaml") == "ask", "hostname that only starts with 127.0.0.1"
+        assert decide(f"export KUBECONFIG={local_cfg}; unset KUBECONFIG; kubectl apply -f x.yaml") == "ask"
+        assert decide("export KUBECONFIG=$K/config; kubectl apply -f x.yaml") == "ask", "unknown variable"
+        assert decide("kubectl apply -f x.yaml") == "ask", "no kubeconfig on disk"
+
+        (temp_dir / ".apex").mkdir(exist_ok=True)
+        (temp_dir / ".apex" / "models.json").write_text(json.dumps({"localKube": ["aks", "~/.kube/aks.yaml"]}), encoding="utf-8")
+        assert decide(f"kubectl --kubeconfig {remote} apply -f x.yaml") is None, "localKube path entry"
+        (temp_dir / ".apex" / "models.json").write_text(json.dumps({"localKube": ["aks"]}), encoding="utf-8")
+        assert decide(f"kubectl --kubeconfig {remote} apply -f x.yaml") is None, "localKube context name (current-context)"
+        assert decide(f"kubectl --kubeconfig {local_cfg} --context prod apply -f x.yaml") == "ask"
 
     def test_opt_outs_and_on_demand_silence_shell_checks(self, temp_dir):
         chain = _shell("claude", "git add . && git commit -m x")

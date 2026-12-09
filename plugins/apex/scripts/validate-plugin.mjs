@@ -272,7 +272,7 @@ if (!existsSync(hooksJson)) {
         hookErrors.push(`hooks/hooks.json: expected a ${event} array`);
       }
     }
-    for (const script of ['session-bootstrap.mjs', 'pre-tool-guard.mjs', 'post-edit-lean-guard.mjs', 'stop-ledger-audit.mjs', 'core/host.mjs', 'core/checks.mjs', 'core/surgical.mjs']) {
+    for (const script of ['session-bootstrap.mjs', 'pre-tool-guard.mjs', 'post-edit-lean-guard.mjs', 'stop-ledger-audit.mjs', 'core/host.mjs', 'core/checks.mjs', 'core/surgical.mjs', 'core/kube.mjs']) {
       if (!existsSync(join(root, 'hooks', script))) {
         hookErrors.push(`hooks/${script} missing`);
       }
