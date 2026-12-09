@@ -969,6 +969,10 @@ class TestApexEnforcementHooks:
             ("claude", "sed -n 1,5p a.txt; git status; git log --oneline -3", "", None),
             ("claude", "git status && git add -A", "", "deny"),
             ("claude", "git branch --show-current && git branch -D old", "", "deny"),
+            ("claude", "python3 log_decision.py --summary 2>&1 | tail -25; echo ---; git log --since='2026-12-09 14:00' --format='%h %ad %s' | cut -c1-150; echo ---; git status --short | grep -v '^??' | wc -l; git rev-list --count origin/main..HEAD", "", None),
+            ("claude", "git -C r log -5; git -C r rev-list --count o..HEAD; git -C r diff --shortstat o..HEAD", "", None),
+            ("claude", "git symbolic-ref --short HEAD; git ls-remote origin; git cherry -v origin/main", "", None),
+            ("claude", "git symbolic-ref HEAD refs/heads/x; git status", "", "deny"),
             ("claude", "sort names.txt > notes.md", "", "deny"),
             ("claude", "jq . a.json > \"$F\"", "", "deny"),
             ("claude", "python3 scripts/gen.py > data/out.json", "", None),
@@ -1065,6 +1069,15 @@ class TestApexEnforcementHooks:
         (temp_dir / ".apex" / "models.json").write_text(json.dumps({"localKube": ["aks"]}), encoding="utf-8")
         assert decide(f"kubectl --kubeconfig {remote} apply -f x.yaml") is None, "localKube context name (current-context)"
         assert decide(f"kubectl --kubeconfig {local_cfg} --context prod apply -f x.yaml") == "ask"
+
+    def test_git_chain_lists_only_the_commands_that_change_the_repo(self, temp_dir):
+        chain = "cd repo && git status --short; echo ---; git add -A && git commit -m x && git log -1"
+        reason = _run_hook(PRE_TOOL_HOOK, _shell("claude", chain), temp_dir)["hookSpecificOutput"]["permissionDecisionReason"]
+        lines = reason.splitlines()
+        assert "Run these 2 on their own" in lines[0] and "git -C repo" in lines[0]
+        assert lines[1:3] == ["  1. git -C repo add -A", "  2. git -C repo commit -m x"]
+        assert lines[3].startswith("The other 3 steps (read-only git")
+        assert "echo" not in reason and "status --short" not in reason
 
     def test_opt_outs_and_on_demand_silence_shell_checks(self, temp_dir):
         chain = _shell("claude", "git add . && git commit -m x")

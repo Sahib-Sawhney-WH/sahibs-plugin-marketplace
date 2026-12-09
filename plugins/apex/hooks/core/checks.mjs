@@ -197,7 +197,7 @@ function pipelineParts(segment) {
   return parts.map((s) => s.trim()).filter(Boolean);
 }
 
-const READ_ONLY_GIT = new Set(['status', 'log', 'diff', 'show', 'rev-parse', 'ls-files', 'ls-tree', 'blame', 'describe', 'shortlog', 'cat-file', 'grep', 'merge-base', 'name-rev', 'for-each-ref', 'show-ref', 'whatchanged', 'count-objects', 'check-ignore', 'var', 'help', 'version']);
+const READ_ONLY_GIT = new Set(['status', 'log', 'diff', 'show', 'rev-parse', 'ls-files', 'ls-tree', 'blame', 'describe', 'shortlog', 'cat-file', 'grep', 'merge-base', 'name-rev', 'for-each-ref', 'show-ref', 'whatchanged', 'count-objects', 'check-ignore', 'var', 'help', 'version', 'rev-list', 'cherry', 'diff-tree', 'diff-index', 'diff-files', 'range-diff', 'ls-remote', 'show-branch', 'check-attr', 'check-ref-format', 'verify-commit', 'verify-tag', 'annotate']);
 
 /** A git segment that cannot change the repository, index, refs, or config. */
 function isReadOnlyGit(segment) {
@@ -205,6 +205,7 @@ function isReadOnlyGit(segment) {
   const text = ` ${words(segment).join(' ')} `;
   if (READ_ONLY_GIT.has(sub)) return !(sub === 'diff' && /\s--output[=\s]/.test(text));
   if (sub === 'branch') return !/\s(?:-[dDmMcCf]\b|--(?:delete|move|copy|force|set-upstream-to|unset-upstream|edit-description))/.test(text) && /\s(?:--show-current|--list|-[alrv]+|--all|--remotes|--contains|--merged|--no-merged)\b/.test(text);
+  if (sub === 'symbolic-ref') return /\ssymbolic-ref\s+(?:(?:-q|--quiet|--short)\s+)*\S+\s*$/.test(text) && !/\s-d\b|--delete\b/.test(text);
   if (sub === 'remote') return /\sremote(?:\s+-v)?\s*$/.test(text) || /\sremote\s+(?:-v\s+)?(?:show|get-url)\b/.test(text);
   if (sub === 'config') return /\s(?:--get(?:-all|-regexp)?|--list|-l)\b/.test(text);
   if (sub === 'stash') return /\sstash\s+(?:list|show)\b/.test(text);
@@ -218,19 +219,20 @@ export function checkGitChain(command) {
   const segments = splitTopLevel(command);
   const gitSegments = segments.filter((s) => program(s) === 'git');
   if (segments.length < 2 || gitSegments.length === 0) return null;
-  if (gitSegments.every(isReadOnlyGit)) return null;
+  const changing = gitSegments.filter((s) => !isReadOnlyGit(s));
+  if (changing.length === 0) return null;
   const cdSegment = segments.find((s) => program(s) === 'cd');
   const cdDir = cdSegment ? words(cdSegment)[1] || '<dir>' : '';
-  const calls = segments
-    .filter((s) => program(s) !== 'cd')
-    .map((s) => (cdDir && program(s) === 'git' && !/\s-C\s/.test(` ${s} `) ? s.replace(/^(\s*\S*git)\b/, `$1 -C ${cdDir}`) : s));
+  const calls = changing.map((s) => (cdDir && !/\s-C\s/.test(` ${s} `) ? s.replace(/^(\s*\S*git)\b/, `$1 -C ${cdDir}`) : s));
   const listed = calls.map((s, n) => `  ${n + 1}. ${s.length > 120 ? `${s.slice(0, 117)}...` : s}`).join('\n');
+  const rest = segments.length - changing.length - (cdSegment ? 1 : 0);
   return {
     id: 'git-chain',
     decision: 'deny',
     reason:
-      'Apex runs each git command that changes the repo as its own shell call (no `&&`, `||`, `;`, `&`, or multi-line chains; read-only git like `status`, `log`, `diff`, `show` may chain). ' +
-      `Run these as ${calls.length} separate calls${cdDir ? ` (\`cd\` is folded into \`git -C ${cdDir}\`; the shell folder may not persist between calls)` : ''}:\n${listed}`,
+      'Apex runs each git command that changes the repo as its own shell call (no `&&`, `||`, `;`, `&`, or multi-line chains). ' +
+      `Run ${calls.length === 1 ? 'this one' : `these ${calls.length}`} on ${calls.length === 1 ? 'its' : 'their'} own${cdDir ? ` (\`cd\` is folded into \`git -C ${cdDir}\`; the shell folder may not persist between calls)` : ''}:\n${listed}` +
+      (rest > 0 ? `\n${rest === 1 ? 'The other step' : `The other ${rest} steps`} (read-only git like \`status\`, \`log\`, \`diff\`, \`rev-list\`, and non-git commands) may stay chained in one call.` : ''),
   };
 }
 
