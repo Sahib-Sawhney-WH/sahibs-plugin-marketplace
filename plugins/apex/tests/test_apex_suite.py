@@ -1025,6 +1025,21 @@ class TestApexEnforcementHooks:
         out = _run_hook(PRE_TOOL_HOOK, _shell(host, command, agent_type), temp_dir, host)
         assert _decision(host, out) == expected, out
 
+    def test_hard_gate_prompt_names_the_gated_steps_of_a_chain(self, temp_dir):
+        chain = "S=/tmp/s; kubectl -n a delete pod p >/dev/null; kubectl apply -f $S/p.yaml 2>&1 | grep -c created; sleep 5; kubectl logs x"
+        out = _run_hook(PRE_TOOL_HOOK, _shell("claude", chain), temp_dir)
+        assert _decision("claude", out) == "ask", "chains still ask, they are not split"
+        reason = out["hookSpecificOutput"]["permissionDecisionReason"]
+        assert reason.splitlines()[0].startswith("[hard-gates] Apex Hard Gate on 2 of 5 steps: kubectl write against a non-local context.")
+        assert "  step 2: `kubectl -n a delete pod p >/dev/null`" in reason
+        assert "  step 3: `kubectl apply -f $S/p.yaml 2>&1 | grep -c created`" in reason
+        assert "kubectl logs" not in reason and "sleep" not in reason
+        single = _run_hook(PRE_TOOL_HOOK, _shell("claude", "git push"), temp_dir)["hookSpecificOutput"]["permissionDecisionReason"]
+        assert single == "[hard-gates] Apex Hard Gate: git push (shared side effect). This needs explicit human approval, in every gear including autopilot."
+        long_step = "kubectl apply -f " + "x" * 300 + ".yaml"
+        reason = _run_hook(PRE_TOOL_HOOK, _shell("claude", f"echo hi; {long_step}"), temp_dir)["hookSpecificOutput"]["permissionDecisionReason"]
+        assert reason.splitlines()[1].endswith("...`") and len(reason.splitlines()[1]) < 180
+
     def test_hard_gate_treats_loopback_clusters_as_local(self, temp_dir):
         home = temp_dir / "home"
         lima = home / ".lima" / "stratos-k3s" / "copied-from-guest"
