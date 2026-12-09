@@ -11,6 +11,7 @@
  *   shell-writes       file writes through `python -c`, heredocs, `sed -i` go back to Write/Edit
  *   subagent-git       read-only apex:* roles never mutate git; builders never push or rewrite history
  *   orchestrator-edits main session does not edit files outside .apex/ while a subagent plan is mid-run
+ *   surgical-ceiling   main session stops editing inline past 1-2 files / <30 LOC (core/surgical.mjs)
  *   plan-block         CRITICAL plan findings block (post-edit hook)
  *   ledger-stop        commit-then-audit ledger state checked before the turn ends (Stop hook)
  */
@@ -419,7 +420,7 @@ export function checkSubagentGit(command, agentType) {
   return null;
 }
 
-function recentLedgers(cwd) {
+export function recentLedgers(cwd) {
   const dir = join(cwd, '.apex', 'ledger');
   if (!existsSync(dir)) return [];
   const now = Date.now();
@@ -461,7 +462,7 @@ function inFlightNotes(line) {
 
 /** An unchecked task in a recent subagent-mode ledger means a plan is mid-execution. */
 /** The ledger's own `Execution Mode:` line wins; `.apex/models.json` delegation is the fallback. */
-function ledgerMode(text, fallback) {
+export function ledgerMode(text, fallback) {
   return ((text.match(EXEC_MODE_RE) || [])[1] || fallback || 'subagent').toLowerCase();
 }
 

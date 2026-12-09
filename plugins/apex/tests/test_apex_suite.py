@@ -1090,6 +1090,35 @@ class TestApexEnforcementHooks:
         assert _run_hook(STOP_HOOK, stop, temp_dir)["decision"] == "block", "an explicit subagent ledger beats an inline default"
         assert _decision("claude", _run_hook(PRE_TOOL_HOOK, edit, temp_dir)) == "deny"
 
+    @pytest.mark.skipif(shutil.which("git") is None, reason="git required")
+    def test_surgical_ceiling_sends_tactical_work_to_a_builder(self, temp_dir):
+        git = ["git", "-c", "user.email=a@b.c", "-c", "user.name=t", "-C", str(temp_dir)]
+        subprocess.run(["git", "init", "-q", str(temp_dir)], check=True)
+        subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", "init"], check=True)
+        env = {"APEX_STATE_DIR": str(temp_dir / ".state")}
+
+        def edit(rel, new="b\nc", session="s1", **extra):
+            payload = {"session_id": session, "cwd": str(temp_dir), "tool_name": "Edit", **extra,
+                       "tool_input": {"file_path": str(temp_dir / rel), "old_string": "a", "new_string": new}}
+            return _decision("claude", _run_hook(PRE_TOOL_HOOK, payload, temp_dir, env_extra=env))
+
+        assert edit("src/a.py") is None and edit("src/b.py") is None
+        assert edit("README.md") is None and edit(".apex/ledger/x.md") is None and edit("docs/apex/plans/p.md") is None
+        assert edit("src/c.py", agent_id="w1", agent_type="apex:slice-builder") is None, "builder edits are not counted"
+        assert edit("src/c.py") == "deny", "third code file crosses the ceiling"
+        assert edit("src/c.py", session="s2") is None, "tally is per session"
+        assert edit("src/big.py", new="\n".join(f"x{i}" for i in range(40)), session="s3") == "deny", "~30 LOC crosses the ceiling"
+
+        subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", "next"], check=True)
+        assert edit("src/c.py") is None, "a new commit starts a new task"
+
+        (temp_dir / ".apex" / "ledger").mkdir(parents=True, exist_ok=True)
+        (temp_dir / ".apex" / "ledger" / "t.md").write_text("Execution Mode: inline (source: user choice)\n", encoding="utf-8")
+        assert edit("src/d.py") is None and edit("src/e.py") is None, "user-chosen inline lifts the ceiling"
+        assert _run_hook(PRE_TOOL_HOOK, {"session_id": "s4", "cwd": str(temp_dir), "tool_name": "Edit",
+                         "tool_input": {"file_path": str(temp_dir / "src" / "f.py"), "old_string": "a", "new_string": "b"}},
+                         temp_dir, env_extra={**env, "APEX_ENFORCE_SKIP": "surgical-ceiling"}) is None
+
     def test_critical_plan_findings_block_and_code_findings_stay_advisory(self, temp_dir):
         plan = temp_dir / "docs" / "apex" / "plans" / "p.md"
         plan.parent.mkdir(parents=True)
