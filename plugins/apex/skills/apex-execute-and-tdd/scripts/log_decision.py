@@ -27,6 +27,8 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import os
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -70,6 +72,30 @@ def append_decision(
             handle.write("\t".join(HEADER) + "\n")
         handle.write("\t".join(row) + "\n")
     return tsv_path
+
+
+SESSION_MARKERS = ("ledger", "models.json", "briefs", "plans")
+
+
+def resolve_session_root(start: Path | None = None) -> Path:
+    """Apex session root: `APEX_ROOT`, else the nearest ancestor whose `.apex/` holds session state
+    (ledger, models.json, briefs, plans), else the git top level, else the current folder.
+    Keeps the decision log in one place when the shell's folder drifts into a subfolder or nested repo."""
+    env_root = os.environ.get("APEX_ROOT", "").strip()
+    if env_root:
+        return Path(env_root).resolve()
+    here = (start or Path.cwd()).resolve()
+    for folder in (here, *here.parents):
+        apex = folder / ".apex"
+        if apex.is_dir() and any((apex / m).exists() for m in SESSION_MARKERS):
+            return folder
+    try:
+        top = subprocess.run(["git", "rev-parse", "--show-toplevel"], cwd=str(here), capture_output=True, text=True, timeout=5, check=False)
+        if top.returncode == 0 and top.stdout.strip():
+            return Path(top.stdout.strip()).resolve()
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return here
 
 
 def read_latest_session_rows(tsv_path: Path, all_sessions: bool = False) -> List[List[str]]:
@@ -138,13 +164,28 @@ def _run_self_test() -> int:
         md = render_markdown_summary(tsv, all_sessions=False)
         assert "Exit Predicate" in md and "| `ruling` |" in md
 
-    print("PASS  log_decision.py self-test (append-only TSV, start-marker slicing & formula-injection escaping succeeded)")
+        root = Path(tmp).resolve() / "repo"
+        nested = root / "aegis" / "src"
+        nested.mkdir(parents=True)
+        (root / ".apex" / "ledger").mkdir(parents=True)
+        (root / "aegis" / ".apex").mkdir()
+        saved = os.environ.pop("APEX_ROOT", None)
+        try:
+            assert resolve_session_root(nested) == root, "drifted shell folder must resolve to the session root"
+            os.environ["APEX_ROOT"] = str(nested)
+            assert resolve_session_root(root) == nested.resolve(), "APEX_ROOT overrides discovery"
+        finally:
+            os.environ.pop("APEX_ROOT", None)
+            if saved is not None:
+                os.environ["APEX_ROOT"] = saved
+
+    print("PASS  log_decision.py self-test (append-only TSV, start-marker slicing, formula-injection escaping & session-root resolution succeeded)")
     return 0
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Append or summarize Apex decision trail (.apex/decisions.tsv)")
-    parser.add_argument("--file", default=".apex/decisions.tsv", help="Path to TSV decision log (default: .apex/decisions.tsv)")
+    parser.add_argument("--file", default=None, help="Path to TSV decision log (default: <session root>/.apex/decisions.tsv; root = APEX_ROOT, nearest .apex/ with ledger/models.json/briefs/plans, or git top level)")
     parser.add_argument("--start", default=None, help="Record a new session `start` row with the given Goal / Exit Predicate")
     parser.add_argument("--phase", default="ruling", help="Lifecycle phase: start, spec, spike, slice, debug, verify, ruling, pause")
     parser.add_argument("--decision", default=None, help="Decision or ruling made")
@@ -159,7 +200,7 @@ def main() -> None:
     if args.self_test:
         sys.exit(_run_self_test())
 
-    tsv_path = Path(args.file)
+    tsv_path = Path(args.file) if args.file else resolve_session_root() / ".apex" / "decisions.tsv"
     if args.summary:
         print(render_markdown_summary(tsv_path, all_sessions=args.all_sessions))
         return

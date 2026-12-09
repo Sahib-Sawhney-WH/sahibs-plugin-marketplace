@@ -18,7 +18,7 @@ Brief Bundle: `.apex/briefs/plan-context.md` | `.apex/briefs/constraints.md`
 - [ ] Task 4: Rate limiter (`9a8b7c6..4d3e2f1`, Wave 2 `serial`) - `apex:spec-auditor` AUDIT_PENDING
 ```
 
-When you dispatch `apex:spec-auditor` on a commit range, append `AUDIT_PENDING` to that task line, and replace it with the verdict when the auditor returns. The `Stop` hook (`ledger-stop`) treats a range with no verdict, or with `SPEC_FAIL` as its latest verdict, as unfinished unless `AUDIT_PENDING` comes after that verdict.
+When you dispatch `apex:spec-auditor` on a commit range, append `AUDIT_PENDING` to that task line; when a builder is working a `SPEC_FAIL` fix round, append `FIXING`. Replace the marker with the verdict when the worker returns. Keep one checklist line per task (`- [ ] Task 5b: ...` labels are fine) and write the mode as `Execution Mode: subagent|inline`; table-format ledgers cannot be checked. The `Stop` hook (`ledger-stop`) treats a range with no verdict, or with `SPEC_FAIL` as its latest verdict, as unfinished unless `AUDIT_PENDING` comes after that verdict.
 
 ---
 
