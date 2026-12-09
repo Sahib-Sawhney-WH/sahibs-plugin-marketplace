@@ -15,6 +15,13 @@ Schema (`ts\tphase\tdecision\twhy\tevidence\tresult`):
 - `evidence`: Concrete file:line, benchmark delta, or command output backing the choice
 - `result`:   Outcome (`active`, `kept`, `reverted`, `proven`, `blocked`)
 
+Premise check (DEC-001):
+- A `why` that claims something exists outside the code (existing users, customers,
+  production data, deployments, backward compatibility, "would break") must carry
+  `--evidence`, or be logged with `--assumption`, which stores it as `Assumption: ...`.
+  Unbacked claims are refused (exit 2) so an invented reason never reaches /apex:catchup.
+- `--summary` marks older rows that make such a claim without evidence as `(unverified)`.
+
 Safety:
 - Strips `\t`, `\r`, and `\n` so every entry stays strictly single-line TSV.
 - Prefixes leading `=`, `+`, `-`, or `@` with `'` to neutralize spreadsheet
@@ -28,6 +35,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -72,6 +80,38 @@ def append_decision(
             handle.write("\t".join(HEADER) + "\n")
         handle.write("\t".join(row) + "\n")
     return tsv_path
+
+
+_PEOPLE = r"(?:users|customers|clients|tenants|callers|consumers|integrations|partners|teams)"
+_THINGS = r"(?:deployments|installs|data|records|traffic|databases)"
+PREMISE_RE = re.compile(
+    r"\b(?:"
+    rf"(?:existing|live|real|legacy|production|prod)\s+(?:{_PEOPLE}|{_THINGS})"
+    rf"|current\s+{_PEOPLE}"
+    rf"|{_PEOPLE}\s+(?:already\s+)?(?:rely|depend|expect|are\s+using)\b"
+    r"|(?:in|on)\s+(?:production|prod)\b"
+    r"|already\s+(?:deployed|shipped|released|live|in\s+use|ran|run|migrated)"
+    r"|backwards?[-\s]compat\w*"
+    r"|breaking\s+change"
+    rf"|(?:would|will|could)\s+break\s+(?:\w+\s+){{0,2}}(?:{_PEOPLE}|{_THINGS})"
+    r"|in\s+the\s+wild"
+    r")",
+    re.IGNORECASE,
+)
+NO_EVIDENCE = {"", "n/a", "na", "none", "-", "tbd", "unknown"}
+ASSUMPTION_PREFIX = "Assumption: "
+
+
+def premise_claim(why: str) -> str | None:
+    """The phrase in `why` that asserts something exists outside the code, if any."""
+    if why.strip().lower().startswith(("assumption:", "(unverified)")):
+        return None
+    match = PREMISE_RE.search(why)
+    return match.group(0) if match else None
+
+
+def has_evidence(evidence: str) -> bool:
+    return evidence.strip().lower() not in NO_EVIDENCE
 
 
 SESSION_MARKERS = ("ledger", "models.json", "briefs", "plans")
@@ -124,6 +164,8 @@ def render_markdown_summary(tsv_path: Path, all_sessions: bool = False) -> str:
     ]
     for row in rows:
         padded = (row + ["n/a"] * 6)[:6]
+        if premise_claim(padded[3]) and not has_evidence(padded[4]):
+            padded[3] = f"(unverified) {padded[3]}"
         escaped = [cell.replace("|", "\\|") for cell in padded]
         out.append(f"| {escaped[0]} | `{escaped[1]}` | {escaped[2]} | {escaped[3]} | {escaped[4]} | `{escaped[5]}` |")
     return "\n".join(out)
@@ -164,6 +206,16 @@ def _run_self_test() -> int:
         md = render_markdown_summary(tsv, all_sessions=False)
         assert "Exit Predicate" in md and "| `ruling` |" in md
 
+        assert "existing users" in (premise_claim("Stricter rules would break some existing users") or "")
+        assert premise_claim("the current user owns the run") is None and premise_claim("safe before rollout to production") is None
+        assert premise_claim("Customers rely on the v1 route") and premise_claim("keeps backward compatibility")
+        assert premise_claim("already deployed to staging") and premise_claim("data in production")
+        assert premise_claim("narrow adapter writes poor summaries") is None
+        assert premise_claim("One server down shouldn't take everything offline") is None
+        assert premise_claim("Assumption: existing users have spaced IDs") is None
+        append_decision(tsv, phase="ruling", decision="Old unbacked", why="existing users need it", result="kept")
+        assert "(unverified) existing users need it" in render_markdown_summary(tsv)
+
         root = Path(tmp).resolve() / "repo"
         nested = root / "aegis" / "src"
         nested.mkdir(parents=True)
@@ -179,7 +231,7 @@ def _run_self_test() -> int:
             if saved is not None:
                 os.environ["APEX_ROOT"] = saved
 
-    print("PASS  log_decision.py self-test (append-only TSV, start-marker slicing, formula-injection escaping & session-root resolution succeeded)")
+    print("PASS  log_decision.py self-test (append-only TSV, start-marker slicing, formula-injection escaping, DEC-001 premise check & session-root resolution succeeded)")
     return 0
 
 
@@ -191,6 +243,7 @@ def main() -> None:
     parser.add_argument("--decision", default=None, help="Decision or ruling made")
     parser.add_argument("--why", default="n/a", help="Rationale for choosing this option over alternatives")
     parser.add_argument("--evidence", default="n/a", help="File:line, test command, or benchmark measurement")
+    parser.add_argument("--assumption", action="store_true", help="Log --why as an unverified assumption (stored as 'Assumption: ...'); required when --why claims users, data, deployments or compatibility without --evidence")
     parser.add_argument("--result", default="kept", help="Outcome tag (active, kept, reverted, proven, blocked)")
     parser.add_argument("--summary", action="store_true", help="Print Markdown summary of the latest session's decisions")
     parser.add_argument("--all-sessions", action="store_true", help="Include all historical sessions when rendering --summary")
@@ -220,11 +273,26 @@ def main() -> None:
     if not args.decision:
         parser.error("Provide --decision \"...\", --start \"...\", --summary, or --self-test")
 
+    why = args.why
+    claim = premise_claim(why)
+    if claim and args.assumption:
+        why = ASSUMPTION_PREFIX + why.strip()
+    elif claim and not has_evidence(args.evidence):
+        print(
+            f"DEC-001: --why claims something exists outside the code (\"{claim}\") with no --evidence. "
+            "Check it and add --evidence (file:line, query output, deployment manifest), "
+            "rewrite the reason, or pass --assumption to log it as 'Assumption: ...'.",
+            file=sys.stderr,
+        )
+        sys.exit(2)
+    elif args.assumption and not why.strip().lower().startswith("assumption:"):
+        why = ASSUMPTION_PREFIX + why.strip()
+
     append_decision(
         tsv_path,
         phase=args.phase,
         decision=args.decision,
-        why=args.why,
+        why=why,
         evidence=args.evidence,
         result=args.result,
     )

@@ -484,6 +484,21 @@ Update as needed and handle edge cases appropriately.
         codes = {f.code for f in plan_mod.validate_plan_text(bad)}
         assert {"PLAN-002", "PLAN-003", "PLAN-004"}.issubset(codes)
 
+    def test_log_decision_refuses_unbacked_premises(self, temp_dir):
+        script = PLUGIN_ROOT / "skills" / "apex-execute-and-tdd" / "scripts" / "log_decision.py"
+        tsv = temp_dir / "decisions.tsv"
+
+        def log(*extra):
+            return subprocess.run([sys.executable, "-I", str(script), "--file", str(tsv), "--decision", "IDs with spaces allowed", *extra], capture_output=True, text=True)
+
+        refused = log("--why", "Stricter rules would break some existing users")
+        assert refused.returncode == 2 and "DEC-001" in refused.stderr and not tsv.exists()
+        assert log("--why", "deployed users may have IDs with spaces", "--assumption").returncode == 0
+        assert log("--why", "keeps backward compatibility", "--evidence", "docs/api.md:12").returncode == 0
+        assert log("--why", "control characters can forge log lines").returncode == 0
+        rows = [line.split("\t")[3] for line in tsv.read_text(encoding="utf-8").splitlines()[1:]]
+        assert rows == ["Assumption: deployed users may have IDs with spaces", "keeps backward compatibility", "control characters can forge log lines"]
+
     def test_configure_models_keeps_hand_set_enforce_and_local_kube(self, temp_dir):
         (temp_dir / ".apex").mkdir()
         (temp_dir / ".apex" / "models.json").write_text(json.dumps({"enforce": ["!git-chain"], "localKube": ["stratos-k3s"]}), encoding="utf-8")
