@@ -289,22 +289,37 @@ function hardGateReason(segment, kube = {}) {
   return null;
 }
 
+/** One-line preview of a step for the approval prompt. */
+const stepPreview = (seg) => {
+  const flat = seg.replace(/\s+/g, ' ').trim();
+  return flat.length > 160 ? `${flat.slice(0, 157)}...` : flat;
+};
+
 export function checkHardGates(command, { cwd, localKube = [] } = {}) {
   const hits = [];
+  const gated = [];
+  const segments = splitTopLevel(command);
   let exported = null;
-  for (const seg of splitTopLevel(command)) {
+  segments.forEach((seg, i) => {
+    const reasons = [];
     for (const part of pipelineParts(seg)) {
       const why = hardGateReason(part, { cwd, localKube, exported });
-      if (why) hits.push(why);
+      if (why) reasons.push(why);
+    }
+    if (reasons.length > 0) {
+      hits.push(...reasons);
+      gated.push({ step: i + 1, seg });
     }
     exported = kubeconfigAfter(seg, exported);
-  }
+  });
   if (hits.length === 0) return null;
-  return {
-    id: 'hard-gates',
-    decision: 'ask',
-    reason: `Apex Hard Gate: ${[...new Set(hits)].join('; ')}. This needs explicit human approval, in every gear including autopilot.`,
-  };
+  const why = [...new Set(hits)].join('; ');
+  const reason =
+    segments.length > 1
+      ? `Apex Hard Gate on ${gated.length} of ${segments.length} steps: ${why}. Approving runs the whole command; this needs explicit human approval, in every gear including autopilot.\n` +
+        gated.map((g) => `  step ${g.step}: \`${stepPreview(g.seg)}\``).join('\n')
+      : `Apex Hard Gate: ${why}. This needs explicit human approval, in every gear including autopilot.`;
+  return { id: 'hard-gates', decision: 'ask', reason };
 }
 
 const WRITE_API_RE =
