@@ -1,7 +1,7 @@
 {
   "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
   "name": "sahibs-plugin-marketplace",
-  "version": "2.12.4",
+  "version": "2.12.5",
   "description": "Nine production engineering plugins for Claude Code, Antigravity, Cursor, Gemini CLI, Codex, and Copilot: Apex, CNCF Dapr & Dapr Agents, Microsoft Dataverse, OpenTelemetry & Structured Logging, MCP Forge, Cloud IaC, Kubernetes Platform, Zero-Trust Auth, and GraphQL Bridge (Protocol/ACL Translation & i18n)",
   "owner": {
     "name": "Sahib Sawhney",
@@ -11,7 +11,7 @@
     {
       "name": "apex",
       "description": "Scales spec and verification rigor to task size, with binary subagent delegation (1-worker floor above Surgical, fail-closed task_brief.py wave extraction & wave-join commits), code & test-bloat hygiene checks, PR shipping/babysitting, and an opt-in autopilot that logs every decision. Includes 10 skills, 21 /apex:* commands, 7 subagents, and Node hooks.",
-      "version": "1.4.4",
+      "version": "1.4.5",
       "author": {
         "name": "Sahib Sawhney",
         "email": "sahibsawhneyprofessional@gmail.com"

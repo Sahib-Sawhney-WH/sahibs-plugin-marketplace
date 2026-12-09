@@ -460,18 +460,22 @@ function inFlightNotes(line) {
 }
 
 /** An unchecked task in a recent subagent-mode ledger means a plan is mid-execution. */
-export function activeSubagentPlan(cwd) {
+/** The ledger's own `Execution Mode:` line wins; `.apex/models.json` delegation is the fallback. */
+function ledgerMode(text, fallback) {
+  return ((text.match(EXEC_MODE_RE) || [])[1] || fallback || 'subagent').toLowerCase();
+}
+
+export function activeSubagentPlan(cwd, fallback = 'subagent') {
   for (const { name, text } of recentLedgers(cwd)) {
-    const mode = (text.match(EXEC_MODE_RE) || [])[1] || 'subagent';
-    if (mode.toLowerCase() !== 'subagent') continue;
+    if (ledgerMode(text, fallback) !== 'subagent') continue;
     if (text.split(/\r?\n/).some((l) => (l.match(TASK_LINE_RE) || [])[1] === ' ')) return name;
   }
   return '';
 }
 
 export function checkOrchestratorEdit(paths, cwd, agentId, delegation) {
-  if (agentId || delegation !== 'subagent' || paths.length === 0) return null;
-  const ledger = activeSubagentPlan(cwd);
+  if (agentId || paths.length === 0) return null;
+  const ledger = activeSubagentPlan(cwd, delegation);
   if (!ledger) return null;
   const outside = paths.filter((p) => {
     const rel = relative(cwd, isAbsolute(p) ? p : resolve(cwd, p)).replace(/\\/g, '/');
@@ -488,9 +492,11 @@ export function checkOrchestratorEdit(paths, cwd, agentId, delegation) {
   };
 }
 
-export function ledgerFindings(cwd) {
+/** Inline plans run without `apex:spec-auditor`, so only subagent-mode ledgers are checked. */
+export function ledgerFindings(cwd, fallback = 'subagent') {
   const findings = [];
   for (const { name, text } of recentLedgers(cwd)) {
+    if (ledgerMode(text, fallback) !== 'subagent') continue;
     const lines = text.split(/\r?\n/);
     if (!lines.some((l) => TASK_LINE_RE.test(l)) && (RANGE_RE.test(text) || /\bSPEC_(?:PASS|FAIL)\b/.test(text))) {
       findings.push(`[LEDGER-004] .apex/ledger/${name}: records commits or verdicts but has no \`- [ ] Task N: ...\` checklist lines, so nothing in it can be checked. Rewrite each task as one checklist line.`);

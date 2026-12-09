@@ -1,4 +1,4 @@
-# AGENTS.md - Apex (`v1.4.4`)
+# AGENTS.md - Apex (`v1.4.5`)
 
 **Apex** unites two complementary engineering philosophies into one conflict-free adaptive workflow:
 1. **Prevent Building the Wrong Thing & Binary Plan Dispatch** (*Superpowers* lineage): Socratic spec discovery on ambiguous work, domain-vocabulary reframing, bite-sized verifiable plans with explicit `Subagent-driven` vs `Inline` approval handoffs, mechanical `task_brief.py` task extraction, 4-stage root-cause debugging (`apex:investigator`), and per-task `apex:spec-auditor` + reachability-classified `apex:adversarial-judge` review.

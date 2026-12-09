@@ -1,6 +1,6 @@
 {
   "name": "apex",
-  "version": "1.4.4",
+  "version": "1.4.5",
   "description": "Scales spec and verification rigor to task size, with binary subagent delegation (1-worker floor above Surgical & mechanical task_brief.py extraction), lean code & test-bloat checks, and an opt-in autopilot that logs every decision.",
   "contextFileName": "GEMINI.md"
 }

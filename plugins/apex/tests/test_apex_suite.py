@@ -1048,8 +1048,9 @@ class TestApexEnforcementHooks:
     def test_ledger_parsing_handles_real_world_formats(self, temp_dir):
         ledger_dir = temp_dir / ".apex" / "ledger"
         ledger_dir.mkdir(parents=True)
-        (ledger_dir / "lettered.md").write_text(
-            "- Execution Mode: inline\n"
+        lettered = ledger_dir / "lettered.md"
+        lettered.write_text(
+            "- **Execution Mode:** subagent\n"
             "* [x] Task 5b: Retry (`a1b2c3d..b2c3d4e`) - DONE\n"
             "- [x] Task 6a: Cache (`b2c3d4e..c3d4e5f`) - SPEC_FAIL round 1 - FIXING\n"
             "- [x] Task 1 follow-up: docs (`c3d4e5f..d4e5f6a`) - SPEC_PASS round 1; fix 1 in flight, SPEC_FAIL round 2\n"
@@ -1064,7 +1065,30 @@ class TestApexEnforcementHooks:
         assert "[LEDGER-004] .apex/ledger/table.md" in reason
 
         edit = {"tool_name": "Edit", "cwd": str(temp_dir), "tool_input": {"file_path": str(temp_dir / "src" / "a.py")}}
+        assert _decision("claude", _run_hook(PRE_TOOL_HOOK, edit, temp_dir)) == "deny", "bold bullet mode read as subagent"
+        lettered.write_text(lettered.read_text(encoding="utf-8").replace("- **Execution Mode:** subagent", "- Execution Mode: inline"), encoding="utf-8")
+        assert _run_hook(PRE_TOOL_HOOK, edit, temp_dir) is None, "bullet mode read as inline"
+        assert "lettered.md" not in _run_hook(STOP_HOOK, {"cwd": str(temp_dir), "stop_hook_active": False}, temp_dir)["reason"]
+
+    def test_execution_mode_decides_which_ledgers_are_enforced(self, temp_dir):
+        ledger = temp_dir / ".apex" / "ledger" / "feat.md"
+        ledger.parent.mkdir(parents=True)
+        stop = {"cwd": str(temp_dir), "stop_hook_active": False}
+        edit = {"tool_name": "Edit", "cwd": str(temp_dir), "tool_input": {"file_path": str(temp_dir / "src" / "a.py")}}
+        no_mode = ENFORCE_LEDGER.replace("Execution Mode: subagent (source: default)\n", "")
+
+        ledger.write_text(ENFORCE_LEDGER.replace("Execution Mode: subagent (source: default)", "Execution Mode: inline (source: user choice)"), encoding="utf-8")
+        assert _run_hook(STOP_HOOK, stop, temp_dir) is None, "inline tasks run without an auditor"
         assert _run_hook(PRE_TOOL_HOOK, edit, temp_dir) is None
+
+        (temp_dir / ".apex" / "models.json").write_text(json.dumps({"delegation": "inline"}), encoding="utf-8")
+        ledger.write_text(no_mode, encoding="utf-8")
+        assert _run_hook(STOP_HOOK, stop, temp_dir) is None, "models.json delegation is the fallback"
+        assert _run_hook(PRE_TOOL_HOOK, edit, temp_dir) is None
+
+        ledger.write_text(ENFORCE_LEDGER, encoding="utf-8")
+        assert _run_hook(STOP_HOOK, stop, temp_dir)["decision"] == "block", "an explicit subagent ledger beats an inline default"
+        assert _decision("claude", _run_hook(PRE_TOOL_HOOK, edit, temp_dir)) == "deny"
 
     def test_critical_plan_findings_block_and_code_findings_stay_advisory(self, temp_dir):
         plan = temp_dir / "docs" / "apex" / "plans" / "p.md"
