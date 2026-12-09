@@ -1,4 +1,4 @@
-# Apex (`v1.4.3`)
+# Apex (`v1.4.4`)
 
 [![Validate Plugins](https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace/actions/workflows/ci.yml/badge.svg)](https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace/actions/workflows/ci.yml)
 
@@ -28,7 +28,7 @@ For Cursor marketplace installs, add `Sahib-Sawhney-WH/sahibs-plugin-marketplace
 
 ---
 
-## How It Works (`v1.4.3`)
+## How It Works (`v1.4.4`)
 
 Small changes should not get stuck in a 20-minute spec loop, and multi-task plans should never drift into 9-task inline context bloat. Under `delegation="subagent"` (default), the main chat owns the architecture, Short Contract or Plan, `.apex/ledger/`, `.apex/decisions.tsv`, and verdicts - **never production code above `Surgical`**:
 
@@ -43,7 +43,7 @@ Small changes should not get stuck in a 20-minute spec loop, and multi-task plan
 
 Guardrails are active by default (`--activation always`), and every hook runs in Node.js (~30-40ms, no Python startup). To keep Apex dormant in a repo until you type `/apex:*`, run `/apex:setup --activation on-demand`; to default a repo to inline execution, run `/apex:setup --delegation inline`.
 
-### Enforced Rules (`v1.4.3`)
+### Enforced Rules (`v1.4.4`)
 
 Skill text tells the model what to do; these hooks stop it when it drifts. Each check returns a real deny, ask, or block decision on the host, not advice:
 
@@ -51,7 +51,7 @@ Skill text tells the model what to do; these hooks stop it when it drifts. Each 
 | :--- | :--- | :--- |
 | `git-chain` | PreToolUse (shell) | One plain git command per call: denies `git` joined with `&&`, `\|\|`, `;`, `&`, or newlines (quotes, heredoc bodies, and pipes are fine). |
 | `hard-gates` | PreToolUse (shell) | Asks for human approval on `git push`, `gh pr merge`, releases, destructive git (`reset --hard`, `clean -f`, `branch -D`, `checkout .`), `kubectl`/`helm` writes outside local contexts (`orbstack`, `kind-*`, `minikube`, ...), `terraform`/`tofu apply`, cloud deploys, package publishes, `rm -rf` on root/home/parent/`.git`, and `DROP`/`TRUNCATE` SQL. Applies in every gear, autopilot included. |
-| `shell-writes` | PreToolUse (shell) | Denies file writes that bypass the edit checks: inline `python`/`node` scripts that write files, `sed -i`/`perl -i`, and heredoc or `cat`/`tee` redirects into source, plan, or doc files. `/tmp/` and `.apex/` are allowed. |
+| `shell-writes` | PreToolUse (shell) | Denies file writes that bypass the edit checks: inline `python`/`node` scripts that write files, `sed -i`/`perl -i`, and heredoc or `cat`/`tee` redirects into source, plan, or doc files. Files in the OS temp folder (`/tmp`, macOS `$TMPDIR`/`/private/tmp`, Windows `%TEMP%`) and under `.apex/` are allowed. |
 | `subagent-git` | PreToolUse (shell) | Read-only roles (`scout`, `investigator`, `spec-auditor`, `adversarial-judge`, `spec-challenger`) never change git state; `slice-builder`/`deslopper` never push, pull, rebase, reset, stash, switch branches, or rewrite history. |
 | `orchestrator-edits` | PreToolUse (edit) | While a subagent-mode plan in `.apex/ledger/` has open tasks, the main session may only edit `.apex/` and `docs/apex/`; code changes, fix rounds included, go to `apex:slice-builder`. |
 | `plan-block` | PostToolUse (edit) | CRITICAL plan findings (`PLAN-001`, `PLAN-003`) block until the plan is fixed. Code findings stay advisory. |

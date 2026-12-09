@@ -15,7 +15,8 @@
  *   ledger-stop        commit-then-audit ledger state checked before the turn ends (Stop hook)
  */
 
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { isAbsolute, join, relative, resolve } from 'node:path';
 
 const LEDGER_MAX_AGE_MS = 12 * 60 * 60 * 1000;
@@ -272,7 +273,7 @@ const WRITE_API_RE =
   /(?:\bopen\s*\([^)]*,\s*(?:mode\s*=\s*)?\\?["'][wax]b?\+?\\?["']|\.write_(?:text|bytes)\s*\(|\bwrite(?:File|FileSync)\s*\(|\bappendFile(?:Sync)?\s*\(|\bcreateWriteStream\s*\(|\bshutil\.(?:copy\w*|move)\s*\(|\bos\.(?:replace|rename)\s*\(|\bFile\.(?:write|open)\b|\bspurt\b)/;
 const GUARDED_EXTS = 'py|pyi|ts|tsx|js|jsx|mjs|cjs|cs|go|rs|java|kt|rb|php|swift|c|cc|cpp|h|hpp|sh|ps1|md|mdx|json|ya?ml|toml|tf|bicep|sql|html|css|scss|vue|svelte|tsv|txt';
 const GUARDED_EXT_RE = new RegExp(`\\.(?:${GUARDED_EXTS})$`, 'i');
-const PATHLIKE_RE = new RegExp(`(?:[\\w.~\${}-]+[\\/])*[\\w.-]+\\.(?:${GUARDED_EXTS})(?![\\w.])`, 'gi');
+const PATHLIKE_RE = new RegExp(`(?:[A-Za-z]:)?(?:[\\w.~\${}%:-]+[\\\\/])*[\\w.-]+\\.(?:${GUARDED_EXTS})(?![\\w.])`, 'gi');
 
 /** True when the text names at least one file and every file it names is scratch (/tmp/, .apex/). */
 function onlyScratchTargets(text) {
@@ -281,9 +282,33 @@ function onlyScratchTargets(text) {
 }
 const REDIRECT_TARGET_RE = /(?:>>?|\btee\s+(?:-a\s+)?)\s*["']?([^\s"'|;&<>()]+)/g;
 
+const slash = (p) => String(p || '').replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
+
+/** OS temp roots: POSIX /tmp, macOS /private/tmp and /var/folders ($TMPDIR), Windows %TEMP%, plus this process's tmpdir. */
+const TEMP_ROOTS = [
+  ...new Set(
+    ['/tmp', '/private/tmp', '/var/tmp', '/private/var/tmp', '/var/folders', '/private/var/folders', tmpdir(), process.env.TMPDIR, process.env.TEMP, process.env.TMP]
+      .flatMap((d) => {
+        if (!d) return [];
+        try {
+          return [d, realpathSync(d)];
+        } catch {
+          return [d];
+        }
+      })
+      .map(slash)
+      .filter((d) => d.length > 1),
+  ),
+];
+const TEMP_VAR_RE = /^(?:\$\{?(?:TMPDIR|TMP|TEMP)\b|%(?:TEMP|TMP)%|\$env:(?:TEMP|TMP)\b)/i;
+
 function isScratchPath(p) {
-  const n = p.replace(/\\/g, '/');
-  return n === '/dev/null' || n.startsWith('/tmp/') || n.startsWith('/dev/') || /(?:^|\/)\.apex\//.test(n) || n.startsWith('.apex/') || n.startsWith('$TMPDIR') || n.startsWith('${TMPDIR');
+  const raw = String(p || '').replace(/^["']|["']$/g, '');
+  const n = slash(raw);
+  if (n === '/dev/null' || n.startsWith('/dev/') || /(?:^|\/)\.apex\//.test(n) || n.startsWith('.apex/')) return true;
+  if (TEMP_VAR_RE.test(raw)) return true;
+  if (/(?:^|\/)appdata\/local\/temp\//.test(n) || /^[a-z]:\/windows\/temp\//.test(n)) return true;
+  return TEMP_ROOTS.some((root) => n.startsWith(`${root}/`));
 }
 
 export function checkShellWrites(command) {
@@ -313,7 +338,7 @@ export function checkShellWrites(command) {
     decision: 'deny',
     reason:
       `Apex: ${[...new Set(issues)].join('; ')}. Shell-side writes skip Apex's edit checks. ` +
-      'Use the Write/Edit tools for source, plan, and doc files (or a committed script file for generated data). Shell writes are fine when every file they name is under /tmp/ or .apex/.',
+      'Use the Write/Edit tools for source, plan, and doc files (or a committed script file for generated data). Shell writes are fine when every file they name is in the OS temp folder (/tmp, $TMPDIR, %TEMP%) or under .apex/.',
   };
 }
 
