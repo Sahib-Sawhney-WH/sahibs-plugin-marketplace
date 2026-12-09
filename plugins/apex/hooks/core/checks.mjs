@@ -15,7 +15,8 @@
  *   ledger-stop        commit-then-audit ledger state checked before the turn ends (Stop hook)
  */
 
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { isAbsolute, join, relative, resolve } from 'node:path';
 
 const LEDGER_MAX_AGE_MS = 12 * 60 * 60 * 1000;
@@ -192,16 +193,40 @@ function pipelineParts(segment) {
   return parts.map((s) => s.trim()).filter(Boolean);
 }
 
+const READ_ONLY_GIT = new Set(['status', 'log', 'diff', 'show', 'rev-parse', 'ls-files', 'ls-tree', 'blame', 'describe', 'shortlog', 'cat-file', 'grep', 'merge-base', 'name-rev', 'for-each-ref', 'show-ref', 'whatchanged', 'count-objects', 'check-ignore', 'var', 'help', 'version']);
+
+/** A git segment that cannot change the repository, index, refs, or config. */
+function isReadOnlyGit(segment) {
+  const sub = gitSubcommand(segment);
+  const text = ` ${words(segment).join(' ')} `;
+  if (READ_ONLY_GIT.has(sub)) return !(sub === 'diff' && /\s--output[=\s]/.test(text));
+  if (sub === 'branch') return !/\s(?:-[dDmMcCf]\b|--(?:delete|move|copy|force|set-upstream-to|unset-upstream|edit-description))/.test(text) && /\s(?:--show-current|--list|-[alrv]+|--all|--remotes|--contains|--merged|--no-merged)\b/.test(text);
+  if (sub === 'remote') return /\sremote(?:\s+-v)?\s*$/.test(text) || /\sremote\s+(?:-v\s+)?(?:show|get-url)\b/.test(text);
+  if (sub === 'config') return /\s(?:--get(?:-all|-regexp)?|--list|-l)\b/.test(text);
+  if (sub === 'stash') return /\sstash\s+(?:list|show)\b/.test(text);
+  if (sub === 'tag') return /\stag\s*$/.test(text) || /\stag\s+(?:-l|--list|--contains|--points-at)\b/.test(text);
+  if (sub === 'worktree') return /\sworktree\s+list\b/.test(text);
+  if (sub === 'reflog') return !/\sreflog\s+(?:expire|delete)\b/.test(text);
+  return false;
+}
+
 export function checkGitChain(command) {
   const segments = splitTopLevel(command);
-  if (segments.length < 2 || !segments.some((s) => program(s) === 'git')) return null;
-  const listed = segments.map((s, n) => `  ${n + 1}. ${s.length > 120 ? `${s.slice(0, 117)}...` : s}`).join('\n');
+  const gitSegments = segments.filter((s) => program(s) === 'git');
+  if (segments.length < 2 || gitSegments.length === 0) return null;
+  if (gitSegments.every(isReadOnlyGit)) return null;
+  const cdSegment = segments.find((s) => program(s) === 'cd');
+  const cdDir = cdSegment ? words(cdSegment)[1] || '<dir>' : '';
+  const calls = segments
+    .filter((s) => program(s) !== 'cd')
+    .map((s) => (cdDir && program(s) === 'git' && !/\s-C\s/.test(` ${s} `) ? s.replace(/^(\s*\S*git)\b/, `$1 -C ${cdDir}`) : s));
+  const listed = calls.map((s, n) => `  ${n + 1}. ${s.length > 120 ? `${s.slice(0, 117)}...` : s}`).join('\n');
   return {
     id: 'git-chain',
     decision: 'deny',
     reason:
-      'Apex runs one plain git command per shell call (no `&&`, `||`, `;`, `&`, or multi-line chains). ' +
-      `Run these as ${segments.length} separate calls, using \`git -C <dir>\` instead of \`cd <dir> && git\`:\n${listed}`,
+      'Apex runs each git command that changes the repo as its own shell call (no `&&`, `||`, `;`, `&`, or multi-line chains; read-only git like `status`, `log`, `diff`, `show` may chain). ' +
+      `Run these as ${calls.length} separate calls${cdDir ? ` (\`cd\` is folded into \`git -C ${cdDir}\`; the shell folder may not persist between calls)` : ''}:\n${listed}`,
   };
 }
 
@@ -272,18 +297,64 @@ const WRITE_API_RE =
   /(?:\bopen\s*\([^)]*,\s*(?:mode\s*=\s*)?\\?["'][wax]b?\+?\\?["']|\.write_(?:text|bytes)\s*\(|\bwrite(?:File|FileSync)\s*\(|\bappendFile(?:Sync)?\s*\(|\bcreateWriteStream\s*\(|\bshutil\.(?:copy\w*|move)\s*\(|\bos\.(?:replace|rename)\s*\(|\bFile\.(?:write|open)\b|\bspurt\b)/;
 const GUARDED_EXTS = 'py|pyi|ts|tsx|js|jsx|mjs|cjs|cs|go|rs|java|kt|rb|php|swift|c|cc|cpp|h|hpp|sh|ps1|md|mdx|json|ya?ml|toml|tf|bicep|sql|html|css|scss|vue|svelte|tsv|txt';
 const GUARDED_EXT_RE = new RegExp(`\\.(?:${GUARDED_EXTS})$`, 'i');
-const PATHLIKE_RE = new RegExp(`(?:[\\w.~\${}-]+[\\/])*[\\w.-]+\\.(?:${GUARDED_EXTS})(?![\\w.])`, 'gi');
+const PATHLIKE_RE = new RegExp(`(?:[A-Za-z]:)?(?:[\\w.~\${}%:-]+[\\\\/])*[\\w.-]+\\.(?:${GUARDED_EXTS})(?![\\w.])`, 'gi');
 
 /** True when the text names at least one file and every file it names is scratch (/tmp/, .apex/). */
 function onlyScratchTargets(text) {
   const paths = text.match(PATHLIKE_RE) || [];
   return paths.length > 0 && paths.every(isScratchPath);
 }
-const REDIRECT_TARGET_RE = /(?:>>?|\btee\s+(?:-a\s+)?)\s*["']?([^\s"'|;&<>()]+)/g;
+const REDIRECT_OP_RE = /(?:>>?|\btee\s+(?:-a\s+)?)\s*/g;
+
+const slash = (p) => String(p || '').replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
+
+/** OS temp roots: POSIX /tmp, macOS /private/tmp and /var/folders ($TMPDIR), Windows %TEMP%, plus this process's tmpdir. */
+const TEMP_ROOTS = [
+  ...new Set(
+    ['/tmp', '/private/tmp', '/var/tmp', '/private/var/tmp', '/var/folders', '/private/var/folders', tmpdir(), process.env.TMPDIR, process.env.TEMP, process.env.TMP]
+      .flatMap((d) => {
+        if (!d) return [];
+        try {
+          return [d, realpathSync(d)];
+        } catch {
+          return [d];
+        }
+      })
+      .map(slash)
+      .filter((d) => d.length > 1),
+  ),
+];
+const TEMP_VAR_RE = /^(?:\$\{?(?:TMPDIR|TMP|TEMP)\b|%(?:TEMP|TMP)%|\$env:(?:TEMP|TMP)\b)/i;
 
 function isScratchPath(p) {
-  const n = p.replace(/\\/g, '/');
-  return n === '/dev/null' || n.startsWith('/tmp/') || n.startsWith('/dev/') || /(?:^|\/)\.apex\//.test(n) || n.startsWith('.apex/') || n.startsWith('$TMPDIR') || n.startsWith('${TMPDIR');
+  const raw = String(p || '').replace(/^["']|["']$/g, '');
+  const n = slash(raw);
+  if (n === '/dev/null' || n.startsWith('/dev/') || /(?:^|\/)\.apex\//.test(n) || n.startsWith('.apex/')) return true;
+  if (TEMP_VAR_RE.test(raw)) return true;
+  if (/(?:^|\/)appdata\/local\/temp\//.test(n) || /^[a-z]:\/windows\/temp\//.test(n)) return true;
+  return TEMP_ROOTS.some((root) => n.startsWith(`${root}/`));
+}
+
+const SCRIPT_RUNNERS_RE = /^(?:python[0-9.]*|py|node|deno|bun|ruby|perl|php|pwsh|powershell|bash|sh|zsh)$/;
+const BUILD_TOOLS_RE = /^(?:make|npm|pnpm|yarn|npx|bunx|uv|uvx|poetry|pipenv|hatch|tox|nox|go|cargo|dotnet|mvn|gradle|gradlew|pytest|jest|vitest|tsc|bazel|just|task)$/;
+
+/** Output of a committed script or a build/test tool is generated data, not a hand-written file. */
+function runsScriptOrTool(p, w) {
+  if (BUILD_TOOLS_RE.test(p)) return true;
+  if (!SCRIPT_RUNNERS_RE.test(p)) return false;
+  const rest = w.slice(1);
+  if (rest.some((x) => /^-(?:c|e|-eval|Command|p?i)$/.test(x) || /^-[a-z]*e$/.test(x) || x === '-' || x.startsWith('<<'))) return false;
+  return rest.some((x) => !x.startsWith('-') && /\.(?:py|mjs|cjs|js|ts|rb|pl|php|ps1|sh)$/i.test(x)) || (rest[0] === '-m' && rest.length > 1);
+}
+
+/** Redirect targets outside quotes, read from the original text so `> "$F"` yields `$F`. */
+function redirectTargets(part) {
+  const out = [];
+  for (const m of maskQuotes(part).matchAll(REDIRECT_OP_RE)) {
+    const raw = part.slice(m.index + m[0].length).match(/^(?:"[^"]*"|'[^']*'|[^\s|;&<>()]+)/);
+    if (raw) out.push(raw[0].replace(/^["']|["']$/g, ''));
+  }
+  return out;
 }
 
 export function checkShellWrites(command) {
@@ -299,11 +370,11 @@ export function checkShellWrites(command) {
       } else if (inline && WRITE_API_RE.test(command) && !onlyScratchTargets(command)) issues.push(`inline ${p} script that writes files`);
     }
     if (p === 'sed' && w.some((x) => /^-[a-zA-Z]*i/.test(x) || x === '--in-place' || x.startsWith('--in-place=')) && !onlyScratchTargets(part)) issues.push('sed -i in-place edit');
-    if (/^(?:cat|tee|echo|printf)$/.test(p) || (hasHeredoc && /<</.test(part))) {
-      for (const m of maskQuotes(part).matchAll(REDIRECT_TARGET_RE)) {
-        const target = m[1];
+    if (!runsScriptOrTool(p, w)) {
+      for (const target of redirectTargets(part)) {
         if (!target || target.startsWith('&') || isScratchPath(target)) continue;
         if (GUARDED_EXT_RE.test(target)) issues.push(`shell redirect writing ${target}`);
+        else if (/^\$\{?[A-Za-z_]/.test(target) && !/\.[A-Za-z0-9]{1,8}$/.test(target)) issues.push(`shell redirect into ${target} (target hidden behind a variable)`);
       }
     }
   }
@@ -313,7 +384,7 @@ export function checkShellWrites(command) {
     decision: 'deny',
     reason:
       `Apex: ${[...new Set(issues)].join('; ')}. Shell-side writes skip Apex's edit checks. ` +
-      'Use the Write/Edit tools for source, plan, and doc files (or a committed script file for generated data). Shell writes are fine when every file they name is under /tmp/ or .apex/.',
+      'Use the Write/Edit tools for source, plan, and doc files (or a committed script file for generated data). Shell writes are fine when every file they name is in the OS temp folder (/tmp, $TMPDIR, %TEMP%) or under .apex/.',
   };
 }
 
@@ -371,16 +442,27 @@ function recentLedgers(cwd) {
   return out;
 }
 
-const TASK_LINE_RE = /^\s*-\s*\[([ xX])\]\s+((?:Task|Slice)\s+\d+)/i;
+const TASK_LINE_RE = /^\s*[-*]\s*\[([ xX])\]\s+((?:Task|Slice)\s+\d+[a-z]?\b[^:(`\n]{0,48})/i;
+const EXEC_MODE_RE = /^\s*(?:[-*]\s+)?(?:\*\*)?Execution Mode(?:\*\*)?\s*:?\s*(?:\*\*)?\s*:?\s*`?([A-Za-z-]+)/im;
 const RANGE_RE = /\b[0-9a-f]{7,40}\.\.[0-9a-f]{7,40}\b/i;
 const VERDICT_RE = /\bSPEC_(PASS|FAIL)\b/g;
 /** A dispatched audit recorded after the last verdict (`AUDIT_PENDING`, "audit in flight", "re-audit of X in flight"). */
-const PENDING_RE = /\bAUDIT_PENDING\b|\b(?:re-?)?audit\b[^;\n]{0,80}?\bin flight\b/gi;
+/** Work in progress recorded after the latest verdict: an upper-case marker, or an "audit/fix ... in flight" note. */
+const PENDING_MARKER_RE = /\b(?:AUDIT_PENDING|AUDITING|FIX_PENDING|FIXING)\b/g;
+const IN_FLIGHT_RE = /\bin flight\b/gi;
+
+/** Indexes of "in flight" notes whose clause (up to 80 chars back, same `;` clause) names an audit or fix. */
+function inFlightNotes(line) {
+  return [...line.matchAll(IN_FLIGHT_RE)].filter((m) => {
+    const clause = line.slice(Math.max(0, m.index - 80), m.index).split(';').pop();
+    return /\b(?:(?:re-?)?audit|fix)\b/i.test(clause);
+  });
+}
 
 /** An unchecked task in a recent subagent-mode ledger means a plan is mid-execution. */
 export function activeSubagentPlan(cwd) {
   for (const { name, text } of recentLedgers(cwd)) {
-    const mode = (text.match(/^Execution Mode:\s*([A-Za-z-]+)/im) || [])[1] || 'subagent';
+    const mode = (text.match(EXEC_MODE_RE) || [])[1] || 'subagent';
     if (mode.toLowerCase() !== 'subagent') continue;
     if (text.split(/\r?\n/).some((l) => (l.match(TASK_LINE_RE) || [])[1] === ' ')) return name;
   }
@@ -409,15 +491,20 @@ export function checkOrchestratorEdit(paths, cwd, agentId, delegation) {
 export function ledgerFindings(cwd) {
   const findings = [];
   for (const { name, text } of recentLedgers(cwd)) {
-    for (const line of text.split(/\r?\n/)) {
+    const lines = text.split(/\r?\n/);
+    if (!lines.some((l) => TASK_LINE_RE.test(l)) && (RANGE_RE.test(text) || /\bSPEC_(?:PASS|FAIL)\b/.test(text))) {
+      findings.push(`[LEDGER-004] .apex/ledger/${name}: records commits or verdicts but has no \`- [ ] Task N: ...\` checklist lines, so nothing in it can be checked. Rewrite each task as one checklist line.`);
+      continue;
+    }
+    for (const line of lines) {
       const task = line.match(TASK_LINE_RE);
       if (!task) continue;
       const hasRange = RANGE_RE.test(line);
       const verdicts = [...line.matchAll(VERDICT_RE)];
       const last = verdicts.length > 0 ? verdicts[verdicts.length - 1][1].toUpperCase() : undefined;
       const lastVerdictAt = verdicts.length > 0 ? verdicts[verdicts.length - 1].index : -1;
-      const pending = [...line.matchAll(PENDING_RE)].some((m) => m.index > lastVerdictAt);
-      const where = `.apex/ledger/${name} ${task[2]}`;
+      const pending = [...line.matchAll(PENDING_MARKER_RE), ...inFlightNotes(line)].some((m) => m.index > lastVerdictAt);
+      const where = `.apex/ledger/${name} ${task[2].trim()}`;
       if (hasRange && pending) continue;
       if (hasRange && !last) findings.push(`[LEDGER-001] ${where}: committed but never audited. Run \`apex:spec-auditor\` on its commit range.`);
       else if (hasRange && last === 'FAIL') findings.push(`[LEDGER-002] ${where}: latest verdict is SPEC_FAIL. Send the fix commit back to \`apex:spec-auditor\` and record the new verdict.`);

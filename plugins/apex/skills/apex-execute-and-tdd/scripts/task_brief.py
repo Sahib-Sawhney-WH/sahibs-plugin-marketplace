@@ -6,7 +6,7 @@ Apex Plan Task Brief Extractor (`task_brief.py`)
 Extracts `### Task N:` slices from an Apex (or `.superpowers/`) implementation
 plan into lean, self-contained `apex:slice-builder` briefs (`.apex/briefs/task-<N>.md`),
 emits one shared `.apex/briefs/constraints.md` + `.apex/briefs/plan-context.md` per
-plan (linking shipped `builder-house-rules.md` & `auditor-house-rules.md` and
+plan (copying `builder-house-rules.md` & `auditor-house-rules.md` beside the briefs and
 inlining only task-tagged constraint groups), and computes fail-closed execution
 waves across tasks.
 
@@ -22,6 +22,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -770,6 +771,17 @@ def _git_single_value(cwd: Path, git_args: List[str], fallback: str) -> str:
         return fallback
 
 
+def copy_house_rules(out_dir: Path) -> Tuple[Path, Path]:
+    """Copy the builder/auditor house rules next to the briefs, so briefs never point into a
+    versioned plugin install folder that disappears after an upgrade."""
+    out_dir.mkdir(parents=True, exist_ok=True)
+    builder = out_dir / BUILDER_RULES_PATH.name
+    auditor = out_dir / AUDITOR_RULES_PATH.name
+    shutil.copyfile(BUILDER_RULES_PATH, builder)
+    shutil.copyfile(AUDITOR_RULES_PATH, auditor)
+    return builder, auditor
+
+
 def write_shared_plan_files(
     plan: ParsedPlan, out_dir: Path, worktree: Optional[str] = None, branch: Optional[str] = None
 ) -> Tuple[Path, Path]:
@@ -777,6 +789,7 @@ def write_shared_plan_files(
     wt_path = Path(worktree).resolve() if worktree else Path.cwd().resolve()
     resolved_branch = branch or _git_single_value(wt_path, ["rev-parse", "--abbrev-ref", "HEAD"], "uninitialized")
     base_sha = _git_single_value(wt_path, ["rev-parse", "--short", "HEAD"], "uncommitted")
+    builder_rules, auditor_rules = copy_house_rules(out_dir)
 
     constraints_file = out_dir / "constraints.md"
     constraints_body = plan.global_constraints or "- Follow repository conventions and existing boundary types."
@@ -794,8 +807,8 @@ def write_shared_plan_files(
         f"- **Worktree**: `{wt_path.as_posix()}`\n"
         f"- **Branch**: `{resolved_branch}` (`BASE_SHA`: `{base_sha}`)\n"
         f"- **Shared Global Constraints**: `{constraints_file.as_posix()}`\n"
-        f"- **Builder House Rules**: `{BUILDER_RULES_PATH.as_posix()}`\n"
-        f"- **Auditor House Rules**: `{AUDITOR_RULES_PATH.as_posix()}`\n"
+        f"- **Builder House Rules**: `{builder_rules.as_posix()}`\n"
+        f"- **Auditor House Rules**: `{auditor_rules.as_posix()}`\n"
         f"- **Plain Single Git Command Rule**: Run ONLY plain, single git commands (one command per Bash call; NEVER chain with `&&`, `;`, `||`, or `cd ... && git ...`, which worktree-isolated sessions refuse).\n"
         f"- **Parallel-Wave Commit Rule**: In `parallel-wave`, builders leave edits uncommitted on disk; at wave join, the orchestrator commits each task's `Files Owned` individually (`git add -- <files>`, then `git commit -m ...`) so every task gets one clean `<base>..<head>` range in `.apex/ledger/`.\n",
         encoding="utf-8",
@@ -820,6 +833,7 @@ def render_task_brief(
     mode: str = "serial",
     constraints_path: Optional[str] = None,
     context_path: Optional[str] = None,
+    rules_path: Optional[str] = None,
 ) -> str:
     matching = [t for t in plan.tasks if t.number == task_number]
     if not matching:
@@ -834,6 +848,7 @@ def render_task_brief(
     files_line = ", ".join(f"`{f}`" for f in task.files) if task.files else "(see task body below)"
     focus_block = "\n".join(f"  {rf}" for rf in pinned_focus) if pinned_focus else "  - None specified."
 
+    rules_ref = rules_path or BUILDER_RULES_PATH.as_posix()
     tagged_groups = _matching_constraint_groups(plan, task)
     c_ref = constraints_path or ".apex/briefs/constraints.md"
     ctx_ref = context_path or ".apex/briefs/plan-context.md"
@@ -854,7 +869,7 @@ def render_task_brief(
     return (
         f"# Apex `slice-builder` Brief - Task {task.number}: {task.title}\n\n"
         f"- **Plan Context**: `{ctx_ref}`\n"
-        f"- **Builder House Rules**: `{BUILDER_RULES_PATH.as_posix()}`\n"
+        f"- **Builder House Rules**: `{rules_ref}`\n"
         f"- **Goal**: {plan.goal}\n"
         f"- **Execution Mode**: `{mode}` ({mode_rule})\n"
         f"- **Files Owned**: {files_line} (do NOT edit outside these files without reporting `NEEDS_CONTEXT`)\n\n"
@@ -862,7 +877,7 @@ def render_task_brief(
         f"## Pinned Review Focus\n{focus_block}\n\n"
         f"## Task Specification\n{task.raw_markdown}\n\n"
         f"## Worker Return Contract (`<200` words)\n"
-        f"1. Follow `{BUILDER_RULES_PATH.as_posix()}`: RED -> GREEN TDD, Lean Test Admission, and plain single git commands only (never `&&` chains).\n"
+        f"1. Follow `{rules_ref}`: RED -> GREEN TDD, Lean Test Admission, and plain single git commands only (never `&&` chains).\n"
         f"2. If `parallel-wave`, leave edits uncommitted; never run `git add` or `git commit`.\n"
         f"3. Return `<200` words: `Status` (`DONE` | `DONE_WITH_CONCERNS` | `NEEDS_CONTEXT` | `BLOCKED`), files + `+/- LOC`, exact test command + pass count, and concerns.\n"
     )
@@ -892,6 +907,7 @@ def emit_all_briefs(
                 mode=mode,
                 constraints_path=constraints_file.as_posix(),
                 context_path=context_file.as_posix(),
+                rules_path=(out_dir / BUILDER_RULES_PATH.name).as_posix(),
             )
             dest = out_dir / f"task-{tnum}.md"
             dest.write_text(brief_text, encoding="utf-8")
@@ -902,8 +918,8 @@ def emit_all_briefs(
         "plan": plan.plan_path,
         "constraints": constraints_file.as_posix(),
         "context": context_file.as_posix(),
-        "builder_rules": BUILDER_RULES_PATH.as_posix(),
-        "auditor_rules": AUDITOR_RULES_PATH.as_posix(),
+        "builder_rules": (out_dir / BUILDER_RULES_PATH.name).as_posix(),
+        "auditor_rules": (out_dir / AUDITOR_RULES_PATH.name).as_posix(),
         "warnings": warnings,
         "waves": emitted_waves,
     }
@@ -1009,6 +1025,11 @@ def _run_self_test() -> int:
         assert "Upload Package Rules" in b1 and "Upload Package Rules" in b3
         assert "UI Component Rules" in b4 and "Upload Package Rules" not in b4
         assert "Shared rule: .NET 10" not in b4
+        briefs_dir = (root / ".apex" / "briefs").as_posix()
+        assert (root / ".apex" / "briefs" / "builder-house-rules.md").is_file(), "house rules copied next to briefs"
+        assert f"`{briefs_dir}/builder-house-rules.md`" in b1 and REFS_DIR.as_posix() not in b1, "briefs must not point into the plugin install folder"
+        assert REFS_DIR.as_posix() not in (root / ".apex" / "briefs" / "plan-context.md").read_text(encoding="utf-8")
+        assert bundle["builder_rules"] == f"{briefs_dir}/builder-house-rules.md"
 
         p2 = root / "unparsed.md"
         p2.write_text(_SELFTEST_UNPARSED_PLAN, encoding="utf-8")
@@ -1083,7 +1104,12 @@ def main() -> None:
             out_file = Path(args.out)
             c_file, ctx_file = write_shared_plan_files(parsed, out_file.parent, worktree=args.worktree, branch=args.branch)
             brief = render_task_brief(
-                parsed, args.task, mode=args.mode, constraints_path=c_file.as_posix(), context_path=ctx_file.as_posix()
+                parsed,
+                args.task,
+                mode=args.mode,
+                constraints_path=c_file.as_posix(),
+                context_path=ctx_file.as_posix(),
+                rules_path=(out_file.parent / BUILDER_RULES_PATH.name).as_posix(),
             )
             out_file.write_text(brief, encoding="utf-8")
             if args.json:

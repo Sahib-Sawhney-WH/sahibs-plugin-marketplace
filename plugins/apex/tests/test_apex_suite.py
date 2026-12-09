@@ -956,7 +956,16 @@ class TestApexEnforcementHooks:
         "host,command,agent_type,expected",
         [
             ("claude", "git add . && git commit -m 'a; b'", "", "deny"),
-            ("claude", "cd repo && git status", "", "deny"),
+            ("claude", "cd repo && git commit -m x", "", "deny"),
+            ("claude", "cd repo && git status", "", None),
+            ("claude", "sed -n 1,5p a.txt; git status; git log --oneline -3", "", None),
+            ("claude", "git status && git add -A", "", "deny"),
+            ("claude", "git branch --show-current && git branch -D old", "", "deny"),
+            ("claude", "sort names.txt > notes.md", "", "deny"),
+            ("claude", "jq . a.json > \"$F\"", "", "deny"),
+            ("claude", "python3 scripts/gen.py > data/out.json", "", None),
+            ("claude", "npm run build > dist/report.json", "", None),
+            ("claude", "sort names.txt > \"$TMPDIR/sorted.txt\"", "", None),
             ("claude", "git commit -m \"$(cat <<'EOF'\nfix: a; b && c\nEOF\n)\"", "", None),
             ("claude", "git log --oneline | head -5 2>&1", "", None),
             ("claude", "git -C repo push -u origin feat", "", "ask"),
@@ -973,6 +982,12 @@ class TestApexEnforcementHooks:
             ("claude", "sed -i '' 's/in flight./SPEC_PASS (narrow; ok)./' .apex/ledger/phase-0.md", "", None),
             ("claude", "sed -i s/a/b/ /repo/.apex/ledger/p.md src/x.ts", "", "deny"),
             ("claude", "sed -i s/a/b/ Makefile", "", "deny"),
+            ("claude", "cat > /private/tmp/claude-502/s/9981/scratchpad/pr-body.md <<'EOF'\nDraft.\nEOF", "", None),
+            ("claude", "cat > /var/folders/x1/abc/T/notes.md <<'EOF'\nx\nEOF", "", None),
+            ("claude", "cat > \"$TMPDIR/pr-body.md\" <<'EOF'\nx\nEOF", "", None),
+            ("claude", "sed -i s/a/b/ C:\\Users\\me\\AppData\\Local\\Temp\\b.md", "", None),
+            ("claude", "cat > /tmpfoo/a.py <<'EOF'\nx\nEOF", "", "deny"),
+            ("claude", "cat > /private/etc/a.py <<'EOF'\nx\nEOF", "", "deny"),
             ("claude", "python3 - <<'EOF'\np = Path('.apex/ledger/p.md')\np.write_text('x')\nEOF", "", None),
             ("claude", "python3 -c \"import sys; open(sys.argv[1],\\\"w\\\").write(1)\" out", "", "deny"),
             ("claude", "git commit -m x", "apex:spec-auditor", "deny"),
@@ -1028,6 +1043,27 @@ class TestApexEnforcementHooks:
         assert "LEDGER-002" in _run_hook(STOP_HOOK, {"cwd": str(temp_dir), "stop_hook_active": False}, temp_dir)["reason"]
 
         ledger.write_text(ENFORCE_LEDGER.replace("Execution Mode: subagent", "Execution Mode: inline"), encoding="utf-8")
+        assert _run_hook(PRE_TOOL_HOOK, edit, temp_dir) is None
+
+    def test_ledger_parsing_handles_real_world_formats(self, temp_dir):
+        ledger_dir = temp_dir / ".apex" / "ledger"
+        ledger_dir.mkdir(parents=True)
+        (ledger_dir / "lettered.md").write_text(
+            "- Execution Mode: inline\n"
+            "* [x] Task 5b: Retry (`a1b2c3d..b2c3d4e`) - DONE\n"
+            "- [x] Task 6a: Cache (`b2c3d4e..c3d4e5f`) - SPEC_FAIL round 1 - FIXING\n"
+            "- [x] Task 1 follow-up: docs (`c3d4e5f..d4e5f6a`) - SPEC_PASS round 1; fix 1 in flight, SPEC_FAIL round 2\n"
+            "- [ ] Task 7: open\n",
+            encoding="utf-8",
+        )
+        (ledger_dir / "table.md").write_text("| Task | Range | Verdict |\n| 1 | `a1b2c3d..b2c3d4e` | SPEC_PASS |\n", encoding="utf-8")
+        reason = _run_hook(STOP_HOOK, {"cwd": str(temp_dir), "stop_hook_active": False}, temp_dir)["reason"]
+        assert "lettered.md Task 5b: committed but never audited" in reason
+        assert "Task 6a" not in reason
+        assert "lettered.md Task 1 follow-up: latest verdict is SPEC_FAIL" in reason
+        assert "[LEDGER-004] .apex/ledger/table.md" in reason
+
+        edit = {"tool_name": "Edit", "cwd": str(temp_dir), "tool_input": {"file_path": str(temp_dir / "src" / "a.py")}}
         assert _run_hook(PRE_TOOL_HOOK, edit, temp_dir) is None
 
     def test_critical_plan_findings_block_and_code_findings_stay_advisory(self, temp_dir):

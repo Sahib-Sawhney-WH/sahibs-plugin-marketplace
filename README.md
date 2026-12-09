@@ -42,11 +42,11 @@ npx skills add Sahib-Sawhney-WH/sahibs-plugin-marketplace/plugins/graphql-bridge
 
 ---
 
-## Plugin Catalog (`v2.12.3`)
+## Plugin Catalog (`v2.12.4`)
 
 | Plugin | Version | Focus & Guardrails | Footprint | Docs |
 | :--- | :--- | :--- | :--- | :--- |
-| **`apex`** | `v1.4.3` | Adaptive spec rigor, binary `apex:*` subagent delegation (`1-worker floor` above `Surgical`, fail-closed `task_brief.py` waves & wave-join commits), opt-in `/apex:autopilot`, reachability-classified review & code/test-bloat checks | 10 skills · 21 commands · 7 agents · Node hooks | [README](plugins/apex/README.md) |
+| **`apex`** | `v1.4.4` | Adaptive spec rigor, binary `apex:*` subagent delegation (`1-worker floor` above `Surgical`, fail-closed `task_brief.py` waves & wave-join commits), opt-in `/apex:autopilot`, reachability-classified review & code/test-bloat checks | 10 skills · 21 commands · 7 agents · Node hooks | [README](plugins/apex/README.md) |
 | **`dapr`** | `v3.4.2` | 100% open-source CNCF Dapr (`v1.18`-`v1.19+`) & `dapr-agents` (`v1.x`), multi-cloud solution planner, 1.19 upgrade & dependency scanners, BinaryStore/Vector/RAG & SVG/PNG diagrams | 11 skills · 20 commands · 11 agents · AST/YAML hooks | [README](plugins/dapr/README.md) |
 | **`dataverse`** | `v2.2.0` | Microsoft Dataverse (`v9.2`), Dynamics 365 & Power Platform across Python (`v1.2+ GA`), .NET `IPlugin`, PCF Virtual React, Power Pages, `pac` ALM & read-only-by-default 22-tool MCP server (`mcp` v1 & v2) | 11 skills · 12 commands · 6 agents · MCP + XML/AST hooks | [README](plugins/dataverse/README.md) |
 | **`otel`** | `v1.1.0` | OpenTelemetry (`SemConv v1.29+` & `GenAI`), polyglot structured logging, Operator `Instrumentation`, Collector `azureauth`/`filelog`/tail-sampling, eBPF & burn-rate SLOs | 9 skills · 12 commands · 6 agents · Code/Collector hooks | [README](plugins/otel/README.md) |
@@ -62,11 +62,11 @@ npx skills add Sahib-Sawhney-WH/sahibs-plugin-marketplace/plugins/graphql-bridge
 
 ```text
 sahibs-plugin-marketplace/
-├── .claude-plugin/marketplace.json   # Claude Code marketplace manifest (v2.12.3)
-├── .cursor-plugin/marketplace.json   # Cursor marketplace manifest (v2.12.3)
+├── .claude-plugin/marketplace.json   # Claude Code marketplace manifest (v2.12.4)
+├── .cursor-plugin/marketplace.json   # Cursor marketplace manifest (v2.12.4)
 ├── .github/workflows/ci.yml          # Cross-OS validation, CLI self-tests & Pytest CI pipeline
 ├── plugins/
-│   ├── apex/                         # v1.4.3 Adaptive Spec, Binary Subagent Delegation & Lean Code/Tests
+│   ├── apex/                         # v1.4.4 Adaptive Spec, Binary Subagent Delegation & Lean Code/Tests
 │   ├── dapr/                         # v3.4.2 CNCF Dapr (1.18-1.19+) & Dapr Agents (1.x)
 │   ├── dataverse/                    # v2.2.0 Microsoft Dataverse, D365 & 22-Tool MCP Server (v1/v2)
 │   ├── otel/                         # v1.1.0 OpenTelemetry, Structured Logging, Operator & Burn-Rate SRE

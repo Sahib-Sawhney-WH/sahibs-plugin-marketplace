@@ -1,7 +1,7 @@
 {
   "name": "apex",
   "displayName": "Apex - Adaptive Specs, Binary Subagent Delegation & Lean Code/Tests",
-  "version": "1.4.3",
+  "version": "1.4.4",
   "description": "Scales spec and verification rigor to task size, with binary subagent delegation (1-worker floor above Surgical & mechanical task_brief.py extraction), code & test-bloat checks, PR shipping/babysitting, and an opt-in autopilot that logs every decision. Includes 10 skills, 21 /apex:* commands, 7 subagents, and Node hooks.",
   "author": {
     "name": "Sahib Sawhney",
