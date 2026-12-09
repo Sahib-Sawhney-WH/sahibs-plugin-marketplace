@@ -501,10 +501,10 @@ Update as needed and handle edge cases appropriately.
 
     def test_configure_models_keeps_hand_set_enforce_and_local_kube(self, temp_dir):
         (temp_dir / ".apex").mkdir()
-        (temp_dir / ".apex" / "models.json").write_text(json.dumps({"enforce": ["!git-chain"], "localKube": ["stratos-k3s"]}), encoding="utf-8")
+        (temp_dir / ".apex" / "models.json").write_text(json.dumps({"enforce": ["!git-chain"], "localKube": ["dev-k3s"]}), encoding="utf-8")
         models_mod.write_routing_config(temp_dir, "fast", autonomy="autopilot")
         cfg = json.loads((temp_dir / ".apex" / "models.json").read_text(encoding="utf-8"))
-        assert cfg["enforce"] == ["!git-chain"] and cfg["localKube"] == ["stratos-k3s"] and cfg["autonomy"] == "autopilot"
+        assert cfg["enforce"] == ["!git-chain"] and cfg["localKube"] == ["dev-k3s"] and cfg["autonomy"] == "autopilot"
 
     def test_configure_models_writes_presets_autonomy_delegation_and_activation_modes(self, temp_dir):
         for preset in ("balanced", "max-rigor", "fast", "inherit"):
@@ -1061,7 +1061,7 @@ class TestApexEnforcementHooks:
 
     def test_hard_gate_treats_loopback_clusters_as_local(self, temp_dir):
         home = temp_dir / "home"
-        lima = home / ".lima" / "stratos-k3s" / "copied-from-guest"
+        lima = home / ".lima" / "dev-k3s" / "copied-from-guest"
         lima.mkdir(parents=True)
         (lima / "kubeconfig.yaml").write_text(
             "apiVersion: v1\nclusters:\n- cluster:\n    certificate-authority-data: AAAA\n    server: https://127.0.0.1:6443\n  name: default\n"
@@ -1069,26 +1069,26 @@ class TestApexEnforcementHooks:
             "current-context: default\nkind: Config\nusers:\n- name: default\n  user:\n    token: x\n",
             encoding="utf-8",
         )
-        remote = home / ".kube" / "aks.yaml"
+        remote = home / ".kube" / "shared.yaml"
         remote.parent.mkdir(parents=True)
         remote.write_text(
-            "clusters:\n- name: aks\n  cluster:\n    server: \"https://127.0.0.1.aks-prod.hcp.eastus.azmk8s.io:443\"\n"
-            "contexts:\n- name: aks\n  context:\n    cluster: aks\ncurrent-context: aks\n",
+            "clusters:\n- name: shared\n  cluster:\n    server: \"https://127.0.0.1.shared-cluster.example.com:443\"\n"
+            "contexts:\n- name: shared\n  context:\n    cluster: shared\ncurrent-context: shared\n",
             encoding="utf-8",
         )
         env = {"HOME": str(home), "USERPROFILE": str(home)}
-        local_cfg = "$HOME/.lima/stratos-k3s/copied-from-guest/kubeconfig.yaml"
+        local_cfg = "$HOME/.lima/dev-k3s/copied-from-guest/kubeconfig.yaml"
 
         def decide(command, extra=None):
             return _decision("claude", _run_hook(PRE_TOOL_HOOK, _shell("claude", command), temp_dir, env_extra={**env, **(extra or {})}))
 
         field_report = (
-            f"export KUBECONFIG={local_cfg}; S=/private/tmp/s; kubectl -n stratos-sandbox delete pod probe-denied >/dev/null; "
-            "kubectl apply -f $S/probes.yaml 2>&1 | grep -c created; kubectl -n stratos-dev logs probe-default-deny"
+            f"export KUBECONFIG={local_cfg}; S=/private/tmp/s; kubectl -n sandbox delete pod probe-denied >/dev/null; "
+            "kubectl apply -f $S/probes.yaml 2>&1 | grep -c created; kubectl -n dev logs probe-default-deny"
         )
         assert decide(field_report) is None, "a Lima k3s cluster on 127.0.0.1 is local"
         assert decide(f"KUBECONFIG={local_cfg} kubectl apply -f x.yaml") is None
-        assert decide(f"kubectl --kubeconfig ~/.lima/stratos-k3s/copied-from-guest/kubeconfig.yaml delete pod p") is None
+        assert decide(f"kubectl --kubeconfig ~/.lima/dev-k3s/copied-from-guest/kubeconfig.yaml delete pod p") is None
         assert decide(f"helm --kubeconfig {local_cfg} upgrade --install r ./chart") is None
         assert decide("kubectl apply -f x.yaml", {"KUBECONFIG": str(lima / "kubeconfig.yaml")}) is None, "session KUBECONFIG counts"
         assert decide(f"kubectl --kubeconfig {local_cfg} --context prod apply -f x.yaml") == "ask", "context with no known server"
@@ -1098,9 +1098,9 @@ class TestApexEnforcementHooks:
         assert decide("kubectl apply -f x.yaml") == "ask", "no kubeconfig on disk"
 
         (temp_dir / ".apex").mkdir(exist_ok=True)
-        (temp_dir / ".apex" / "models.json").write_text(json.dumps({"localKube": ["aks", "~/.kube/aks.yaml"]}), encoding="utf-8")
+        (temp_dir / ".apex" / "models.json").write_text(json.dumps({"localKube": ["shared", "~/.kube/shared.yaml"]}), encoding="utf-8")
         assert decide(f"kubectl --kubeconfig {remote} apply -f x.yaml") is None, "localKube path entry"
-        (temp_dir / ".apex" / "models.json").write_text(json.dumps({"localKube": ["aks"]}), encoding="utf-8")
+        (temp_dir / ".apex" / "models.json").write_text(json.dumps({"localKube": ["shared"]}), encoding="utf-8")
         assert decide(f"kubectl --kubeconfig {remote} apply -f x.yaml") is None, "localKube context name (current-context)"
         assert decide(f"kubectl --kubeconfig {local_cfg} --context prod apply -f x.yaml") == "ask"
 
