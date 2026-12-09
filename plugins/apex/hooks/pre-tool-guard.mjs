@@ -35,7 +35,7 @@ if (call.kind === 'shell' && call.command) {
   if (cfg.enabled('subagent-git')) results.push(checkSubagentGit(call.command, call.agentType));
   if (!dormant && cfg.enabled('hard-gates')) results.push(checkHardGates(call.command));
   if (!dormant && cfg.enabled('git-chain')) results.push(checkGitChain(call.command));
-  if (!dormant && cfg.enabled('shell-writes')) results.push(checkShellWrites(call.command));
+  if (!dormant && cfg.enabled('shell-writes')) results.push(checkShellWrites(call.command, call.cwd));
 } else if (call.kind === 'edit') {
   const orchestrator = cfg.enabled('orchestrator-edits') ? checkOrchestratorEdit(call.paths, call.cwd, call.agentId, cfg.delegation) : null;
   results.push(orchestrator);

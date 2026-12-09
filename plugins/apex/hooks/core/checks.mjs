@@ -8,7 +8,7 @@
  * or turn all off with `APEX_ENFORCE=off` / `"enforce": "off"`):
  *   git-chain          one plain git command per shell call
  *   hard-gates         push, merge, deploy, publish, destructive git/fs/DB ops need human approval
- *   shell-writes       file writes through `python -c`, heredocs, `sed -i` go back to Write/Edit
+ *   shell-writes       file writes through `python -c`, heredocs, `sed -i` go back to Write/Edit (repo files only)
  *   subagent-git       read-only apex:* roles never mutate git; builders never push or rewrite history
  *   orchestrator-edits main session does not edit files outside .apex/ while a subagent plan is mid-run
  *   surgical-ceiling   main session stops editing inline past 1-2 files / <30 LOC (core/surgical.mjs)
@@ -17,7 +17,7 @@
  */
 
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { isAbsolute, join, relative, resolve } from 'node:path';
 
 const LEDGER_MAX_AGE_MS = 12 * 60 * 60 * 1000;
@@ -298,12 +298,12 @@ const WRITE_API_RE =
   /(?:\bopen\s*\([^)]*,\s*(?:mode\s*=\s*)?\\?["'][wax]b?\+?\\?["']|\.write_(?:text|bytes)\s*\(|\bwrite(?:File|FileSync)\s*\(|\bappendFile(?:Sync)?\s*\(|\bcreateWriteStream\s*\(|\bshutil\.(?:copy\w*|move)\s*\(|\bos\.(?:replace|rename)\s*\(|\bFile\.(?:write|open)\b|\bspurt\b)/;
 const GUARDED_EXTS = 'py|pyi|ts|tsx|js|jsx|mjs|cjs|cs|go|rs|java|kt|rb|php|swift|c|cc|cpp|h|hpp|sh|ps1|md|mdx|json|ya?ml|toml|tf|bicep|sql|html|css|scss|vue|svelte|tsv|txt';
 const GUARDED_EXT_RE = new RegExp(`\\.(?:${GUARDED_EXTS})$`, 'i');
-const PATHLIKE_RE = new RegExp(`(?:[A-Za-z]:)?(?:[\\w.~\${}%:-]+[\\\\/])*[\\w.-]+\\.(?:${GUARDED_EXTS})(?![\\w.])`, 'gi');
+const PATHLIKE_RE = new RegExp(`(?:[A-Za-z]:|[\\\\/])?(?:[\\w.~\${}%:-]+[\\\\/])*[\\w.-]+\\.(?:${GUARDED_EXTS})(?![\\w.])`, 'gi');
 
-/** True when the text names at least one file and every file it names is scratch (/tmp/, .apex/). */
-function onlyScratchTargets(text) {
+/** True when the text names at least one file and every file it names is scratch (/tmp/, .apex/) or outside the repo. */
+function onlyUnguardedTargets(text, cwd) {
   const paths = text.match(PATHLIKE_RE) || [];
-  return paths.length > 0 && paths.every(isScratchPath);
+  return paths.length > 0 && paths.every((p) => isScratchPath(p) || isOutsideRepo(p, cwd));
 }
 const REDIRECT_OP_RE = /(?:>>?|\btee\s+(?:-a\s+)?)\s*/g;
 
@@ -336,6 +336,18 @@ function isScratchPath(p) {
   return TEMP_ROOTS.some((root) => n.startsWith(`${root}/`));
 }
 
+/** Files outside the working tree (agent memory under ~/.claude, other repos) are not repo files, matching orchestrator-edits. */
+function isOutsideRepo(p, cwd) {
+  if (!cwd) return false;
+  const home = homedir();
+  const raw = String(p || '')
+    .replace(/^["']|["']$/g, '')
+    .replace(/^(?:~|\$\{?HOME\}?|%USERPROFILE%|\$env:USERPROFILE)(?=[\\/]|$)/i, home);
+  if (/^[$%]/.test(raw)) return false;
+  const rel = relative(cwd, resolve(cwd, raw)).replace(/\\/g, '/');
+  return rel === '..' || rel.startsWith('../') || isAbsolute(rel);
+}
+
 const SCRIPT_RUNNERS_RE = /^(?:python[0-9.]*|py|node|deno|bun|ruby|perl|php|pwsh|powershell|bash|sh|zsh)$/;
 const BUILD_TOOLS_RE = /^(?:make|npm|pnpm|yarn|npx|bunx|uv|uvx|poetry|pipenv|hatch|tox|nox|go|cargo|dotnet|mvn|gradle|gradlew|pytest|jest|vitest|tsc|bazel|just|task)$/;
 
@@ -358,7 +370,7 @@ function redirectTargets(part) {
   return out;
 }
 
-export function checkShellWrites(command) {
+export function checkShellWrites(command, cwd) {
   const issues = [];
   const hasHeredoc = /<<-?\s*['"]?[A-Za-z_]/.test(command);
   for (const seg of splitTopLevel(command)) for (const part of pipelineParts(seg)) {
@@ -367,13 +379,13 @@ export function checkShellWrites(command) {
     if (/^(?:python[0-9.]*|py|node|deno|bun|ruby|perl|php|pwsh|powershell)$/.test(p)) {
       const inline = w.some((x) => /^-(?:c|e|-eval|Command|p?i)$/.test(x) || /^-[a-z]*e$/.test(x)) || (hasHeredoc && /<</.test(part));
       if (p === 'perl' && w.some((x) => /^-[a-zA-Z]*i/.test(x))) {
-        if (!onlyScratchTargets(part)) issues.push('perl -i in-place edit');
-      } else if (inline && WRITE_API_RE.test(command) && !onlyScratchTargets(command)) issues.push(`inline ${p} script that writes files`);
+        if (!onlyUnguardedTargets(part, cwd)) issues.push('perl -i in-place edit');
+      } else if (inline && WRITE_API_RE.test(command) && !onlyUnguardedTargets(command, cwd)) issues.push(`inline ${p} script that writes files`);
     }
-    if (p === 'sed' && w.some((x) => /^-[a-zA-Z]*i/.test(x) || x === '--in-place' || x.startsWith('--in-place=')) && !onlyScratchTargets(part)) issues.push('sed -i in-place edit');
+    if (p === 'sed' && w.some((x) => /^-[a-zA-Z]*i/.test(x) || x === '--in-place' || x.startsWith('--in-place=')) && !onlyUnguardedTargets(part, cwd)) issues.push('sed -i in-place edit');
     if (!runsScriptOrTool(p, w)) {
       for (const target of redirectTargets(part)) {
-        if (!target || target.startsWith('&') || isScratchPath(target)) continue;
+        if (!target || target.startsWith('&') || isScratchPath(target) || isOutsideRepo(target, cwd)) continue;
         if (GUARDED_EXT_RE.test(target)) issues.push(`shell redirect writing ${target}`);
         else if (/^\$\{?[A-Za-z_]/.test(target) && !/\.[A-Za-z0-9]{1,8}$/.test(target)) issues.push(`shell redirect into ${target} (target hidden behind a variable)`);
       }
@@ -385,7 +397,7 @@ export function checkShellWrites(command) {
     decision: 'deny',
     reason:
       `Apex: ${[...new Set(issues)].join('; ')}. Shell-side writes skip Apex's edit checks. ` +
-      'Use the Write/Edit tools for source, plan, and doc files (or a committed script file for generated data). Shell writes are fine when every file they name is in the OS temp folder (/tmp, $TMPDIR, %TEMP%) or under .apex/.',
+      'Use the Write/Edit tools for source, plan, and doc files (or a committed script file for generated data). Shell writes are fine when every file they name is in the OS temp folder (/tmp, $TMPDIR, %TEMP%), under .apex/, or outside this repo.',
   };
 }
 
