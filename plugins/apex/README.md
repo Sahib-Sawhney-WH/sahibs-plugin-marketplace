@@ -103,7 +103,7 @@ Hosts without a reliable "ask" decision from hooks (Codex, Cursor) block Hard Ga
 - **10 skills (`skills/`)**: `apex-router`, `apex-spec-and-plan`, `apex-model-routing`, `apex-execute-and-tdd`, `apex-debug-and-forensics`, `apex-verify-and-prove`, `apex-lean-and-unslop`, `apex-review-and-arena`, `apex-understand-and-codify`, `apex-shared`.
 - **7 subagents (`agents/`)**: `scout`, `investigator`, `spec-challenger`, `slice-builder`, `spec-auditor`, `adversarial-judge`, `deslopper` (invoked as `apex:<name>` with explicit role models and on-demand `Skill` access).
 - **4 hooks (`hooks/`)**: `session-bootstrap.mjs` (`SessionStart` ~145-token router bootstrap), `pre-tool-guard.mjs` (`PreToolUse`), `post-edit-lean-guard.mjs` (`PostToolUse`), and `stop-ledger-audit.mjs` (`Stop`), sharing `core/checks.mjs` (rules), `core/kube.mjs` (local-cluster detection) and `core/host.mjs` (Claude Code, Codex, Copilot CLI, Cursor, Gemini CLI & Antigravity formats).
-- **7 stdlib Python CLI scripts**: `configure_models.py`, `install_hooks.py`, `task_brief.py`, `log_decision.py`, `lean_diff_check.py`, `verify_evidence.py`, `validate_plan.py`.
+- **7 stdlib Python CLI scripts**: `configure_models.py`, `install_hooks.py`, `task_brief.py`, `log_decision.py` (refuses decision reasons that claim users, data or deployments without evidence, `DEC-001`), `lean_diff_check.py`, `verify_evidence.py`, `validate_plan.py`.
 
 ---
 
