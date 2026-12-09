@@ -1024,6 +1024,8 @@ class TestApexEnforcementHooks:
         assert _decision("claude", _run_hook(PRE_TOOL_HOOK, edit, temp_dir)) == "deny"
         assert _run_hook(PRE_TOOL_HOOK, {**edit, "agent_id": "b1", "agent_type": "apex:slice-builder"}, temp_dir) is None
         assert _run_hook(PRE_TOOL_HOOK, {**edit, "tool_input": {"file_path": str(ledger)}}, temp_dir) is None
+        memory = temp_dir.parent / "claude-memory" / "MEMORY.md"
+        assert _run_hook(PRE_TOOL_HOOK, {**edit, "tool_input": {"file_path": str(memory)}}, temp_dir) is None, "paths outside the repo are not covered"
         patch = {"tool_name": "apply_patch", "cwd": str(temp_dir), "tool_input": {"command": "*** Begin Patch\n*** Update File: src/a.py\n*** End Patch"}}
         assert _decision("codex", _run_hook(PRE_TOOL_HOOK, patch, temp_dir, "codex")) == "deny"
 
@@ -1048,8 +1050,9 @@ class TestApexEnforcementHooks:
     def test_ledger_parsing_handles_real_world_formats(self, temp_dir):
         ledger_dir = temp_dir / ".apex" / "ledger"
         ledger_dir.mkdir(parents=True)
-        (ledger_dir / "lettered.md").write_text(
-            "- Execution Mode: inline\n"
+        lettered = ledger_dir / "lettered.md"
+        lettered.write_text(
+            "- **Execution Mode:** subagent\n"
             "* [x] Task 5b: Retry (`a1b2c3d..b2c3d4e`) - DONE\n"
             "- [x] Task 6a: Cache (`b2c3d4e..c3d4e5f`) - SPEC_FAIL round 1 - FIXING\n"
             "- [x] Task 1 follow-up: docs (`c3d4e5f..d4e5f6a`) - SPEC_PASS round 1; fix 1 in flight, SPEC_FAIL round 2\n"
@@ -1064,7 +1067,59 @@ class TestApexEnforcementHooks:
         assert "[LEDGER-004] .apex/ledger/table.md" in reason
 
         edit = {"tool_name": "Edit", "cwd": str(temp_dir), "tool_input": {"file_path": str(temp_dir / "src" / "a.py")}}
+        assert _decision("claude", _run_hook(PRE_TOOL_HOOK, edit, temp_dir)) == "deny", "bold bullet mode read as subagent"
+        lettered.write_text(lettered.read_text(encoding="utf-8").replace("- **Execution Mode:** subagent", "- Execution Mode: inline"), encoding="utf-8")
+        assert _run_hook(PRE_TOOL_HOOK, edit, temp_dir) is None, "bullet mode read as inline"
+        assert "lettered.md" not in _run_hook(STOP_HOOK, {"cwd": str(temp_dir), "stop_hook_active": False}, temp_dir)["reason"]
+
+    def test_execution_mode_decides_which_ledgers_are_enforced(self, temp_dir):
+        ledger = temp_dir / ".apex" / "ledger" / "feat.md"
+        ledger.parent.mkdir(parents=True)
+        stop = {"cwd": str(temp_dir), "stop_hook_active": False}
+        edit = {"tool_name": "Edit", "cwd": str(temp_dir), "tool_input": {"file_path": str(temp_dir / "src" / "a.py")}}
+        no_mode = ENFORCE_LEDGER.replace("Execution Mode: subagent (source: default)\n", "")
+
+        ledger.write_text(ENFORCE_LEDGER.replace("Execution Mode: subagent (source: default)", "Execution Mode: inline (source: user choice)"), encoding="utf-8")
+        assert _run_hook(STOP_HOOK, stop, temp_dir) is None, "inline tasks run without an auditor"
         assert _run_hook(PRE_TOOL_HOOK, edit, temp_dir) is None
+
+        (temp_dir / ".apex" / "models.json").write_text(json.dumps({"delegation": "inline"}), encoding="utf-8")
+        ledger.write_text(no_mode, encoding="utf-8")
+        assert _run_hook(STOP_HOOK, stop, temp_dir) is None, "models.json delegation is the fallback"
+        assert _run_hook(PRE_TOOL_HOOK, edit, temp_dir) is None
+
+        ledger.write_text(ENFORCE_LEDGER, encoding="utf-8")
+        assert _run_hook(STOP_HOOK, stop, temp_dir)["decision"] == "block", "an explicit subagent ledger beats an inline default"
+        assert _decision("claude", _run_hook(PRE_TOOL_HOOK, edit, temp_dir)) == "deny"
+
+    @pytest.mark.skipif(shutil.which("git") is None, reason="git required")
+    def test_surgical_ceiling_sends_tactical_work_to_a_builder(self, temp_dir):
+        git = ["git", "-c", "user.email=a@b.c", "-c", "user.name=t", "-C", str(temp_dir)]
+        subprocess.run(["git", "init", "-q", str(temp_dir)], check=True)
+        subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", "init"], check=True)
+        env = {"APEX_STATE_DIR": str(temp_dir / ".state")}
+
+        def edit(rel, new="b\nc", session="s1", **extra):
+            payload = {"session_id": session, "cwd": str(temp_dir), "tool_name": "Edit", **extra,
+                       "tool_input": {"file_path": str(temp_dir / rel), "old_string": "a", "new_string": new}}
+            return _decision("claude", _run_hook(PRE_TOOL_HOOK, payload, temp_dir, env_extra=env))
+
+        assert edit("src/a.py") is None and edit("src/b.py") is None
+        assert edit("README.md") is None and edit(".apex/ledger/x.md") is None and edit("docs/apex/plans/p.md") is None
+        assert edit("src/c.py", agent_id="w1", agent_type="apex:slice-builder") is None, "builder edits are not counted"
+        assert edit("src/c.py") == "deny", "third code file crosses the ceiling"
+        assert edit("src/c.py", session="s2") is None, "tally is per session"
+        assert edit("src/big.py", new="\n".join(f"x{i}" for i in range(40)), session="s3") == "deny", "~30 LOC crosses the ceiling"
+
+        subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", "next"], check=True)
+        assert edit("src/c.py") is None, "a new commit starts a new task"
+
+        (temp_dir / ".apex" / "ledger").mkdir(parents=True, exist_ok=True)
+        (temp_dir / ".apex" / "ledger" / "t.md").write_text("Execution Mode: inline (source: user choice)\n", encoding="utf-8")
+        assert edit("src/d.py") is None and edit("src/e.py") is None, "user-chosen inline lifts the ceiling"
+        assert _run_hook(PRE_TOOL_HOOK, {"session_id": "s4", "cwd": str(temp_dir), "tool_name": "Edit",
+                         "tool_input": {"file_path": str(temp_dir / "src" / "f.py"), "old_string": "a", "new_string": "b"}},
+                         temp_dir, env_extra={**env, "APEX_ENFORCE_SKIP": "surgical-ceiling"}) is None
 
     def test_critical_plan_findings_block_and_code_findings_stay_advisory(self, temp_dir):
         plan = temp_dir / "docs" / "apex" / "plans" / "p.md"

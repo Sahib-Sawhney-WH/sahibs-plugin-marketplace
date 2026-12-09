@@ -139,10 +139,10 @@ if (canonicalVersion) {
       manifestErrors.push(`${dp}: does not mention current version v${canonicalVersion}`);
     }
   }
-  if (canonicalVersion === '1.4.4') {
+  if (canonicalVersion === '1.4.6') {
     for (const dp of pluginDocPaths) {
       if (!existsSync(dp)) continue;
-      const stale = readFileSync(dp, 'utf8').match(/\bv1\.(?:[0123]\.\d+|4\.[0-3])\b/g);
+      const stale = readFileSync(dp, 'utf8').match(/\bv1\.(?:[0123]\.\d+|4\.[0-5])\b/g);
       if (stale) {
         manifestErrors.push(`${dp}: contains stale version reference "${stale[0]}" (expected v${canonicalVersion})`);
       }
@@ -272,7 +272,7 @@ if (!existsSync(hooksJson)) {
         hookErrors.push(`hooks/hooks.json: expected a ${event} array`);
       }
     }
-    for (const script of ['session-bootstrap.mjs', 'pre-tool-guard.mjs', 'post-edit-lean-guard.mjs', 'stop-ledger-audit.mjs', 'core/host.mjs', 'core/checks.mjs']) {
+    for (const script of ['session-bootstrap.mjs', 'pre-tool-guard.mjs', 'post-edit-lean-guard.mjs', 'stop-ledger-audit.mjs', 'core/host.mjs', 'core/checks.mjs', 'core/surgical.mjs']) {
       if (!existsSync(join(root, 'hooks', script))) {
         hookErrors.push(`hooks/${script} missing`);
       }

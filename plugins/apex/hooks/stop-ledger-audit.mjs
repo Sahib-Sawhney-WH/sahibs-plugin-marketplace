@@ -2,7 +2,7 @@
 /**
  * Apex Stop Ledger Audit Check (`hooks/stop-ledger-audit.mjs`)
  * ============================================================
- * Before the main agent ends a turn (Claude/Codex `Stop`, Copilot `agentStop`, Cursor `stop`,
+ * Inline-mode ledgers are skipped (no auditor runs there). Before the main agent ends a turn (Claude/Codex `Stop`, Copilot `agentStop`, Cursor `stop`,
  * Gemini `AfterAgent`, Antigravity `Stop`), reads `.apex/ledger/*.md` changed in the last 12h
  * and sends the agent back once if any task line shows:
  * - LEDGER-001: a commit range with no `SPEC_PASS` / `SPEC_FAIL` (committed, never audited).
@@ -22,9 +22,10 @@ if (!event) process.exit(0);
 
 const call = normalize(host, event);
 if (call.stopActive || call.agentId) process.exit(0);
-if (!loadConfig(call.cwd).enabled('ledger-stop')) process.exit(0);
+const cfg = loadConfig(call.cwd);
+if (!cfg.enabled('ledger-stop')) process.exit(0);
 
-const findings = ledgerFindings(call.cwd);
+const findings = ledgerFindings(call.cwd, cfg.delegation);
 if (findings.length === 0) process.exit(0);
 
 const shown = findings.slice(0, 8).join('\n');

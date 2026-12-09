@@ -25,7 +25,7 @@ Check `.apex/models.json` (`autonomy`, `delegation`), `APEX_AUTONOMY` / `APEX_DE
 ## Step 2: Mid-Run Re-Triage Breaker (Stop Inline Creep)
 
 Re-check scope whenever files or diff size grow mid-run (unless `--inline` or `delegation="inline"` was explicitly chosen):
-1. **`Surgical` -> `Tactical` (`>=3` files touched OR `>=30 LOC` changed)**: Stop editing inline at once. Post a 3-bullet **Short Contract** (waiting for sign-off + execution choice if `collaborative`) and dispatch `apex:slice-builder` for the remaining implementation + `apex:spec-auditor` to verify.
+1. **`Surgical` -> `Tactical` (`>=3` files touched OR `>=30 LOC` changed)**: Stop editing inline at once (in Claude Code the `surgical-ceiling` hook denies the crossing edit). Post a 3-bullet **Short Contract** (waiting for sign-off + execution choice if `collaborative`) and dispatch `apex:slice-builder` for the remaining implementation + `apex:spec-auditor` to verify.
 2. **Planless `Tactical` -> `Architectural` (`>5` files OR `>250 LOC`)**: Stop planless work and write a verifiable plan (`docs/apex/plans/YYYY-MM-DD-<slug>.md`). In `adaptive` or `collaborative` gears, present the plan + **1. Subagent-driven (Recommended - loads `apex:execute`) vs 2. Inline** handoff for approval (plain `"approved"` defaults to `apex:execute`); in `autopilot`, log the ruling in `.apex/decisions.tsv` without pausing. Then load `apex:execute`, initialize `.apex/ledger/<slug>.md`, emit briefs via `task_brief.py`, and run the per-task `apex:slice-builder` -> commit -> `apex:spec-auditor` loop.
 
 ## Step 3: Pick the Matching Playbook

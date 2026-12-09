@@ -11,6 +11,7 @@
  *   shell-writes       file writes through `python -c`, heredocs, `sed -i` go back to Write/Edit
  *   subagent-git       read-only apex:* roles never mutate git; builders never push or rewrite history
  *   orchestrator-edits main session does not edit files outside .apex/ while a subagent plan is mid-run
+ *   surgical-ceiling   main session stops editing inline past 1-2 files / <30 LOC (core/surgical.mjs)
  *   plan-block         CRITICAL plan findings block (post-edit hook)
  *   ledger-stop        commit-then-audit ledger state checked before the turn ends (Stop hook)
  */
@@ -419,7 +420,7 @@ export function checkSubagentGit(command, agentType) {
   return null;
 }
 
-function recentLedgers(cwd) {
+export function recentLedgers(cwd) {
   const dir = join(cwd, '.apex', 'ledger');
   if (!existsSync(dir)) return [];
   const now = Date.now();
@@ -460,21 +461,26 @@ function inFlightNotes(line) {
 }
 
 /** An unchecked task in a recent subagent-mode ledger means a plan is mid-execution. */
-export function activeSubagentPlan(cwd) {
+/** The ledger's own `Execution Mode:` line wins; `.apex/models.json` delegation is the fallback. */
+export function ledgerMode(text, fallback) {
+  return ((text.match(EXEC_MODE_RE) || [])[1] || fallback || 'subagent').toLowerCase();
+}
+
+export function activeSubagentPlan(cwd, fallback = 'subagent') {
   for (const { name, text } of recentLedgers(cwd)) {
-    const mode = (text.match(EXEC_MODE_RE) || [])[1] || 'subagent';
-    if (mode.toLowerCase() !== 'subagent') continue;
+    if (ledgerMode(text, fallback) !== 'subagent') continue;
     if (text.split(/\r?\n/).some((l) => (l.match(TASK_LINE_RE) || [])[1] === ' ')) return name;
   }
   return '';
 }
 
 export function checkOrchestratorEdit(paths, cwd, agentId, delegation) {
-  if (agentId || delegation !== 'subagent' || paths.length === 0) return null;
-  const ledger = activeSubagentPlan(cwd);
+  if (agentId || paths.length === 0) return null;
+  const ledger = activeSubagentPlan(cwd, delegation);
   if (!ledger) return null;
   const outside = paths.filter((p) => {
     const rel = relative(cwd, isAbsolute(p) ? p : resolve(cwd, p)).replace(/\\/g, '/');
+    if (!rel || rel === '..' || rel.startsWith('../') || isAbsolute(rel)) return false;
     return !(rel.startsWith('.apex/') || rel.startsWith('docs/apex/'));
   });
   if (outside.length === 0) return null;
@@ -483,14 +489,16 @@ export function checkOrchestratorEdit(paths, cwd, agentId, delegation) {
     decision: 'deny',
     reason:
       `Apex: plan in .apex/ledger/${ledger} is mid-run in subagent mode, so the orchestrator does not edit ${outside.join(', ')}. ` +
-      'Dispatch the change to `apex:slice-builder` with a task brief (fix rounds included). The orchestrator only writes .apex/ and docs/apex/. ' +
+      'Dispatch the change to `apex:slice-builder` with a task brief (fix rounds included). Inside this repo the orchestrator only writes .apex/ and docs/apex/; files outside the repo are not covered. ' +
       'If the plan was abandoned or the user switched to inline, set `Execution Mode: inline` in the ledger first.',
   };
 }
 
-export function ledgerFindings(cwd) {
+/** Inline plans run without `apex:spec-auditor`, so only subagent-mode ledgers are checked. */
+export function ledgerFindings(cwd, fallback = 'subagent') {
   const findings = [];
   for (const { name, text } of recentLedgers(cwd)) {
+    if (ledgerMode(text, fallback) !== 'subagent') continue;
     const lines = text.split(/\r?\n/);
     if (!lines.some((l) => TASK_LINE_RE.test(l)) && (RANGE_RE.test(text) || /\bSPEC_(?:PASS|FAIL)\b/.test(text))) {
       findings.push(`[LEDGER-004] .apex/ledger/${name}: records commits or verdicts but has no \`- [ ] Task N: ...\` checklist lines, so nothing in it can be checked. Rewrite each task as one checklist line.`);
