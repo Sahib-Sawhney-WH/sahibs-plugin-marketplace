@@ -73,7 +73,7 @@ Read role models from `.apex/models.json` (`roles.scout.claude`, `roles.builder.
   "subagent_type": "apex:spec-challenger",
   "model": "opus",
   "description": "Stress-test draft spec cold",
-  "prompt": "Read `docs/apex/specs/2026-12-04-feature.md` cold as tomorrow's implementer. Surface missing boundary invariants, ambiguous state transitions, and top reachable failure inputs."
+  "prompt": "Read `docs/apex/specs/2026-12-04-feature.md` cold as tomorrow's implementer. Surface missing boundary invariants, ambiguous state transitions, top reachable failure inputs, and one-vs-many assumptions in stored data and contracts."
 }
 ```
 

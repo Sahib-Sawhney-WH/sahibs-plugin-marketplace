@@ -540,6 +540,10 @@ Update as needed and handle edge cases appropriately.
             "adversarial-judge",
             "deslopper",
         }
+        challenger = (PLUGIN_ROOT / "agents" / "spec-challenger.md").read_text(encoding="utf-8")
+        auditor = (PLUGIN_ROOT / "agents" / "spec-auditor.md").read_text(encoding="utf-8")
+        assert "Cardinality Check (One vs Many)" in challenger and "keeping the feature singular" in challenger
+        assert "Cardinality ruling" in auditor, "the auditor must not flag a plural shape the spec asked for as YAGNI"
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="Node.js required for hook tests")
