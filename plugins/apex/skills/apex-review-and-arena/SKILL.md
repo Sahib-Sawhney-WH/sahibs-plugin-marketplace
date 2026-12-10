@@ -36,7 +36,7 @@ When a non-trivial design or implementation admits multiple valid shapes and pic
 ## 4. Receiving External Review Feedback (Anti-Sycophancy)
 
 When a human or bot reviewer posts comments:
-- **Never** reply *"You're absolutely right!"* or *"Great point!"* before checking the codebase!
+- Check the code before you reply, and open each reply with what you checked and found. Agreement is not a finding.
 - Verify each comment against actual code, version targets, and callers. If a suggestion breaks compatibility or adds unused YAGNI bloat, push back concisely with `file:line` or test evidence; if valid, state the technical fix (`"Fixed in parser.py:48 - added empty-token guard"`) and test each item individually.
 
 ## References

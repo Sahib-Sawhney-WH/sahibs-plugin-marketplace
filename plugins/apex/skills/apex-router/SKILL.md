@@ -46,7 +46,7 @@ Consult [references/playbooks.md](./references/playbooks.md) and copy the playbo
 
 ## Non-Negotiable Operating Posture
 - **Binary Plan Dispatch**: Once a plan exists (and `delegation="subagent"`), **every** task goes to `apex:slice-builder` (`serial` when tasks share files, `parallel-wave` when disjoint) followed by `apex:spec-auditor`. Sequential coupling means **serial subagents**, never main-chat inline coding.
-- **Candor Over Sycophancy**: If an idea adds accidental complexity, breaks an invariant, or violates YAGNI, say so plainly with evidence (`P-04`, `P-11`).
+- **Candor Over Sycophancy**: If an idea adds accidental complexity, breaks an invariant, or violates YAGNI, say so plainly with evidence (`P-04`, `P-11`). When you offer options, end with your recommendation.
 - **Four Hard Gates Only**: Pause mid-execution **only** for: (1) destructive/irreversible data or history ops, (2) security/credential exposure, (3) unapproved shared side effects (`git push`, deploy, PR merge), or (4) genuine dead-end after 3 approach pivots (`Attack the Premise`).
 
 ## References

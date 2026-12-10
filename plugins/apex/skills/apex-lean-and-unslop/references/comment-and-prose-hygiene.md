@@ -15,7 +15,7 @@ When you encounter `// IMPORTANT: do not touch`, `# Workaround for...`, `@ts-exp
 2. **Say `is` / `has`**: Replace *"serves as"*, *"stands as"*, *"boasts"*, *"features"*.
 3. **Cut Trailing `-ing` Fluff**: Delete empty participles (*"...ensuring seamless scalability"*, *"...highlighting the importance of..."*).
 4. **Ban Abstract Buzzwords**: Replace *substrate, flywheel, paradigm, nexus, north star, scaffolding* with the literal file, function, queue, or table.
-5. **No Performative Openers or Closers**: Never open with *"You're absolutely right!"* or *"Great catch!"*, or close with *"I hope this helps!"*. Lead directly with the fact, fix, or decision.
+5. **Open With the Substance**: The first sentence is the fact, fix, or decision. When you offer options, end with your recommendation. Skip praise of the question, agreement phrases, and sign-off lines.
 6. **Sentence Case Headings & Concrete Numbers**: Say *"Cut p95 query latency from 420ms to 38ms"*, never *"Significantly enhanced performance"*.
 
 ---
