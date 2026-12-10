@@ -863,7 +863,7 @@ def render_task_brief(
     mode_rule = (
         "Run ONLY your target test file(s) and leave all changes UNCOMMITTED on disk (do NOT touch git index); the orchestrator runs the suite gate and commits each task's `Files Owned` at wave join."
         if mode == "parallel-wave"
-        else "Run both your target test and the project's suite gate; use plain single git commands only."
+        else "Run only your target test(s), the tests of direct importers of what you changed, and any regression check named here; do NOT run the suite gate or the full suite (the orchestrator runs the suite gate once after the last task). Use plain single git commands only."
     )
 
     return (

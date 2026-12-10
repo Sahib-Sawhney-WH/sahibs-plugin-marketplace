@@ -45,6 +45,9 @@ python "${CLAUDE_SKILL_DIR}/scripts/task_brief.py" docs/apex/plans/2026-12-04-fe
 - Writes `.apex/briefs/constraints.md` once and links it from every `task-<N>.md`, inlining **only** constraint groups tagged for Task `N`.
 - Fails closed to `serial` (with line-numbered stderr warnings) if any `Files` line yields no path or matches another task by bare filename.
 
+### A2. Suite Gate Timing
+Builders run only their task tests. The orchestrator runs the suite gate once at each `parallel-wave` join (below) and once after the last `serial` task, before the final audits and `/apex:ship`.
+
 ### B. Committing a `parallel-wave` Cleanly (Plain Single Git Commands Only)
 Builders sharing one checkout share one `.git/index`, so `parallel-wave` builders **leave edits uncommitted**. Once all builders in the wave return `DONE`:
 1. Run the project's suite gate in one plain command.

@@ -50,7 +50,7 @@ Resolve role models from `.apex/models.json` (`roles.scout.claude`, `roles.build
      3. Commits **each task's `Files Owned` separately** using plain single git commands so every task gets its own clean `<task_base>..<task_head>` range in `.apex/ledger/<plan-slug>.md`:
         - `git add -- <Task 1 Files Owned>` -> `git commit -m "feat(<scope>): <Task 1 title>"`
         - `git add -- <Task 2 Files Owned>` -> `git commit -m "feat(<scope>): <Task 2 title>"`
-   - **In `serial`**: After the single builder passes target + suite tests, ensure one atomic commit (`git add -- <Task N Files Owned>`, then `git commit -m "..."`) records `<task_base>..<task_head>` in `.apex/ledger/<plan-slug>.md`.
+   - **In `serial`**: After the builder passes its task tests (target, direct importers, named regression checks), ensure one atomic commit (`git add -- <Task N Files Owned>`, then `git commit -m "..."`) records `<task_base>..<task_head>` in `.apex/ledger/<plan-slug>.md`.
 3. **Dispatch `apex:spec-auditor` on Each Task's `<task_base>..<task_head>` Range**:
    ```json
    {
@@ -64,8 +64,8 @@ Resolve role models from `.apex/models.json` (`roles.scout.claude`, `roles.build
 
 ## 2b. `lean` Mode: Build Inline, Audit Once
 
-1. Build each task yourself with the TDD loop in section 4, and commit each task on its own with plain single git commands, recording `<task_base>..<task_head>` on its ledger line (`- [x] Task 1: ... (\`a1b2c3d..f4e5d6c\`)`).
-2. After the last task, add `- [ ] Plan audit (<plan_base>..<plan_head>)` to the ledger and dispatch one `apex:spec-auditor` on that whole range against the plan file and [references/auditor-house-rules.md](./references/auditor-house-rules.md). Record its verdict on that line (`SPEC_PASS` / `SPEC_FAIL`).
+1. Build each task yourself with the TDD loop in section 4, running only the tests for the files you changed, the tests of their direct importers (modules that import what you changed), and any regression or planted-bug check your brief names, and commit each task on its own with plain single git commands, recording `<task_base>..<task_head>` on its ledger line (`- [x] Task 1: ... (\`a1b2c3d..f4e5d6c\`)`).
+2. After the last task, run the suite gate once, then add `- [ ] Plan audit (<plan_base>..<plan_head>)` to the ledger and dispatch one `apex:spec-auditor` on that whole range against the plan file and [references/auditor-house-rules.md](./references/auditor-house-rules.md). Record its verdict on that line (`SPEC_PASS` / `SPEC_FAIL`).
 3. On `SPEC_FAIL`, fix inline, commit, and re-audit the fix range on the same line until `SPEC_PASS`. The Stop hook sends you back if a `lean` plan finishes without a passing plan audit (`LEDGER-005`).
 4. If the work outgrows `lean` (past `5` files or `~150` changed lines since the last commit, or it reaches a risky area), set `Execution Mode: subagent` in the ledger, log the ruling, and dispatch the remaining tasks per section 2.
 
@@ -88,7 +88,8 @@ Resolve role models from `.apex/models.json` (`roles.scout.claude`, `roles.build
 ## 4. Pragmatic Behavioral TDD, Lean Test Admission & Safe Tiered Gates
 
 - **Watch RED First & Test Admission Gate**: Write failing behavioral test first -> confirm RED -> minimal implementation -> confirm GREEN. Every committed test must pin a **real recorded runtime/wire shape** or a **reachable safety/state invariant** (1 parametrized test per behavior; ban language/type/schema tautologies, `TEST-003` mock `return X -> assert X` tautologies, boundary-rejected interior tests, `TEST-002` `2^N` flag grids, and `TEST-001` whole-repo AST caches).
-- **Safe Tiered Suite Gate (`verify_evidence.py`)**: Run full suite on fast repos (`<60s`) or without an affected selector; require full suite at `/apex:ship` unless `verify_evidence.py --ship --tier affected` confirms an active CI full-suite workflow.
+- **Test Scope by Stage**: Each task (builder or `lean`) runs only the tests for the files you changed, the tests of their direct importers (modules that import what you changed), and any regression or planted-bug check your brief names. The orchestrator runs the suite gate once per `parallel-wave` join and once after the last task. `/apex:ship` runs the full suite. Per-task suite runs are the creep this rule exists to stop.
+- **Safe Tiered Suite Gate (`verify_evidence.py`)**: The suite gate is the full suite on fast repos (`<60s`) or without an affected selector; require full suite at `/apex:ship` unless `verify_evidence.py --ship --tier affected` confirms an active CI full-suite workflow.
 
 ## References
 - [references/builder-house-rules.md](./references/builder-house-rules.md) & [references/auditor-house-rules.md](./references/auditor-house-rules.md) - Shipped standing rules for `apex:slice-builder` and `apex:spec-auditor`
