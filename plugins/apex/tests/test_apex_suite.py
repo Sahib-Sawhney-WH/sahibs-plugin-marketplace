@@ -1314,12 +1314,21 @@ class TestApexEnforcementHooks:
         ledger.write_text(ledger.read_text(encoding="utf-8").replace("SPEC_FAIL", "SPEC_FAIL, fix `9a8b7c6..1111111` SPEC_PASS").replace("- [ ] Plan audit", "- [x] Plan audit"), encoding="utf-8")
         assert stop() == "", "a passing plan audit clears the lean ledger"
 
+    def test_pause_lets_running_subagents_finish(self):
+        pause = (PLUGIN_ROOT / "commands" / "pause.md").read_text(encoding="utf-8")
+        assert "let what is running finish" in pause and "Cancel only when the user says to stop now" in pause
+        assert "cancel active background tasks" not in pause and "cancels child tasks" not in pause, "a pause must not throw away in-flight work"
+
     def test_delegation_payoff_rule_replaces_the_one_worker_floor(self):
         router = (PLUGIN_ROOT / "skills" / "apex-router" / "SKILL.md").read_text(encoding="utf-8")
         assert "## Delegation Payoff Rule" in router and "| Short `Tactical`: `1-2` tasks, `<=150` changed LOC, no risky area | `lean` |" in router
         stale = [p.relative_to(PLUGIN_ROOT).as_posix() for p in PLUGIN_ROOT.rglob("*")
                  if p.is_file() and p.suffix in {".md", ".mjs", ".py", ".json"} and "tests" not in p.parts
                  and re.search(r"1-[Ww]orker [Ff]loor", p.read_text(encoding="utf-8", errors="ignore"))]
+        repo = PLUGIN_ROOT.parent.parent
+        for rel in ("README.md", ".claude-plugin/marketplace.json", ".cursor-plugin/marketplace.json"):
+            if (repo / rel).is_file() and re.search(r"1-[Ww]orker [Ff]loor", (repo / rel).read_text(encoding="utf-8")):
+                stale.append(rel)
         assert stale == [], f"old 1-worker floor wording left in {stale}"
 
     def test_critical_plan_findings_block_and_code_findings_stay_advisory(self, temp_dir):

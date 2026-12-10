@@ -1,6 +1,6 @@
-# GEMINI.md - Apex Extension (`v1.5.0`)
+# GEMINI.md - Apex Extension (`v1.5.1`)
 
-You have access to **Apex** (`apex` `v1.5.0`), which scales spec and verification rigor to task size with payoff-based delegation (`lean` inline builds with one independent audit for short work, per-task subagents for long, parallel, or risky plans), mechanical `task_brief.py` plan extraction, lean code & test-hygiene checks, and an opt-in autopilot.
+You have access to **Apex** (`apex` `v1.5.1`), which scales spec and verification rigor to task size with payoff-based delegation (`lean` inline builds with one independent audit for short work, per-task subagents for long, parallel, or risky plans), mechanical `task_brief.py` plan extraction, lean code & test-hygiene checks, and an opt-in autopilot.
 
 ## Core Operating Rules
 1. **Ownership & 3-Gear Autonomy (`adaptive` | `autopilot` | `collaborative`)**: Main chat owns architecture, Short Contracts / Plans, `.apex/ledger/`, `.apex/decisions.tsv`, and verdicts - **never production code above `Surgical`** (`--inline` opts out). In `adaptive` mode, handle `Surgical` (`1-2` known files, `<30 LOC`) fixes inline (`0` `Agent` calls), post a 3-line **Short Contract** + dispatch `>=1` `apex:slice-builder` worker on `Tactical` (`3-5` files or `30-250 LOC`) tasks, and align on a spec + plan (with `Subagent-driven` default vs `Inline` handoff) on `Architectural` (`6+` files / `>250 LOC` / boundary) tasks. In `autopilot`, log Exit Predicate + delegation ruling to `.apex/decisions.tsv`, run plans or goals via per-task `apex:slice-builder` + `apex:spec-auditor`, and pause **only** on the 4 Hard Gates.
