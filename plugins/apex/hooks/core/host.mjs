@@ -53,7 +53,7 @@ function patchPaths(patch) {
 }
 
 /**
- * Returns { kind: 'shell'|'edit'|'other', command, paths, cwd, agentId, agentType, stopActive }.
+ * Returns { kind: 'shell'|'edit'|'other', command, paths, cwd, agentId, agentType, stopActive, input }.
  */
 export function normalize(host, event) {
   const e = event || {};
@@ -65,6 +65,7 @@ export function normalize(host, event) {
     agentId: firstString(e.agent_id),
     agentType: firstString(e.agent_type),
     stopActive: e.stop_hook_active === true,
+    input: {},
   };
 
   if (host === 'claude' || host === 'codex') {
@@ -76,9 +77,11 @@ export function normalize(host, event) {
     } else if (name === 'Write' || name === 'Edit' || name === 'MultiEdit' || name === 'NotebookEdit') {
       out.kind = 'edit';
       out.paths = [firstString(input.file_path, input.notebook_path, input.path)].filter(Boolean);
+      out.input = input;
     } else if (name === 'apply_patch') {
       out.kind = 'edit';
       out.paths = patchPaths(firstString(input.command, input.patch, input.input));
+      out.input = input;
     }
   } else if (host === 'copilot') {
     const name = firstString(e.toolName, e.tool_name).toLowerCase();
@@ -89,6 +92,7 @@ export function normalize(host, event) {
     } else if (name === 'edit' || name === 'create') {
       out.kind = 'edit';
       out.paths = [firstString(args.path, args.file_path, args.filePath)].filter(Boolean);
+      out.input = args;
     }
   } else if (host === 'cursor') {
     const hook = firstString(e.hook_event_name);
@@ -102,6 +106,7 @@ export function normalize(host, event) {
     } else if (firstString(e.tool_name) === 'Write') {
       out.kind = 'edit';
       out.paths = [firstString(input.file_path, input.path, input.target_file)].filter(Boolean);
+      out.input = input;
     }
     out.stopActive = Number(e.loop_count || 0) > 0;
   } else if (host === 'gemini') {
@@ -113,6 +118,7 @@ export function normalize(host, event) {
     } else if (name === 'write_file' || name === 'replace') {
       out.kind = 'edit';
       out.paths = [firstString(input.file_path, input.path)].filter(Boolean);
+      out.input = input;
     }
   } else if (host === 'antigravity') {
     const call = e.toolCall || {};
@@ -124,6 +130,7 @@ export function normalize(host, event) {
     } else if (name === 'write_file' || name === 'edit_file') {
       out.kind = 'edit';
       out.paths = [firstString(args.Path, args.TargetFile)].filter(Boolean);
+      out.input = args;
     }
     out.stopActive = e.continuationActive === true;
   }

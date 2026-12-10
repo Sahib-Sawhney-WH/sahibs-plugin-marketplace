@@ -1133,6 +1133,35 @@ class TestApexEnforcementHooks:
         assert lines[3].startswith("The other 3 steps (read-only git")
         assert "echo" not in reason and "status --short" not in reason
 
+    def test_guard_tamper_protects_guard_code_and_user_only_settings(self, temp_dir):
+        (temp_dir / ".apex" / "hooks" / "core").mkdir(parents=True)
+        (temp_dir / ".apex" / "models.json").write_text(json.dumps({"enforce": ["!git-chain"], "preset": "balanced"}), encoding="utf-8")
+
+        def shell(cmd, extra=None):
+            return _decision("claude", _run_hook(PRE_TOOL_HOOK, _shell("claude", cmd), temp_dir, env_extra=extra))
+
+        def edit(path, tool_input, extra=None):
+            payload = {"tool_name": "Write" if "content" in tool_input else "Edit", "tool_input": {"file_path": path, **tool_input}, "cwd": str(temp_dir)}
+            return _decision("claude", _run_hook(PRE_TOOL_HOOK, payload, temp_dir, env_extra=extra))
+
+        for cmd in ("rm -rf .apex/hooks", "echo x >> .apex/hooks/core/checks.mjs", "sed -i s/deny/allow/ ~/.apex/hooks/core/checks.mjs",
+                    "cp /tmp/evil.mjs .apex/hooks/core/checks.mjs", "bash -c 'rm .apex/hooks/VERSION'",
+                    "echo '{\"enforce\":\"off\"}' > .apex/models.json", f"mv {PLUGIN_ROOT / 'hooks' / 'core' / 'checks.mjs'} /tmp/x"):
+            assert shell(cmd) == "deny", cmd
+        for cmd in ("cat .apex/hooks/core/checks.mjs", "cp .apex/hooks/core/checks.mjs /tmp/read.mjs", "echo hi > .apex/ledger/x.md",
+                    "python3 scripts/install_hooks.py --host all --scope project --repo ."):
+            assert shell(cmd) is None, cmd
+
+        assert edit(".apex/hooks/core/checks.mjs", {"content": "export {}"}) == "deny"
+        assert edit(str(PLUGIN_ROOT / "hooks" / "pre-tool-guard.mjs"), {"old_string": "deny", "new_string": "allow"}) == "deny"
+        assert edit(".apex/models.json", {"content": json.dumps({"enforce": "off", "preset": "balanced"})}) == "deny"
+        assert edit(".apex/models.json", {"old_string": '"enforce": ["!git-chain"]', "new_string": '"enforce": ["!git-chain", "!hard-gates"]'}) == "deny"
+        assert edit(".apex/models.json", {"content": json.dumps({"enforce": ["!git-chain"], "preset": "fast"})}) is None, "other keys stay editable"
+
+        (temp_dir / ".apex" / "models.json").write_text(json.dumps({"enforce": "off"}), encoding="utf-8")
+        assert shell("rm -rf .apex/hooks") == "deny", "models.json cannot switch guard-tamper off"
+        assert shell("rm -rf .apex/hooks", {"APEX_ENFORCE_SKIP": "guard-tamper"}) is None, "the user's own environment can"
+
     def test_opt_outs_and_on_demand_silence_shell_checks(self, temp_dir):
         chain = _shell("claude", "git add . && git commit -m x")
         assert _run_hook(PRE_TOOL_HOOK, chain, temp_dir, env_extra={"APEX_ENFORCE": "off"}) is None

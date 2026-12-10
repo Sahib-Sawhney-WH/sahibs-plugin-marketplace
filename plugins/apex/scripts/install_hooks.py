@@ -317,7 +317,7 @@ def _run_self_test() -> int:
             out = run(HOSTS, "user", repo, home)
         assert any("skipped antigravity" in line for line in out), "antigravity has no user-level file"
         staged = guard_dir("user", repo, home)
-        for rel in (*SCRIPTS, "core/checks.mjs", "core/host.mjs", "core/kube.mjs", "core/surgical.mjs", "VERSION"):
+        for rel in (*SCRIPTS, "core/checks.mjs", "core/host.mjs", "core/kube.mjs", "core/surgical.mjs", "core/tamper.mjs", "VERSION"):
             assert (staged / rel).is_file(), f"missing staged {rel}"
         assert not (staged.parent / "hooks.new").exists() and not (staged.parent / "hooks.old").exists()
         assert list(repo.iterdir()) == [], "user scope writes nothing into the repo"

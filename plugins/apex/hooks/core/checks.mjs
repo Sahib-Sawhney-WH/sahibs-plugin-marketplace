@@ -15,6 +15,8 @@
  *   surgical-ceiling   main session stops editing inline past 1-2 files / <30 LOC (core/surgical.mjs)
  *   plan-block         CRITICAL plan findings block (post-edit hook)
  *   ledger-stop        commit-then-audit ledger state checked before the turn ends (Stop hook)
+ *   guard-tamper       agents never edit Apex's guard code or the user-only `enforce`/`localKube` settings
+ *                      (core/tamper.mjs; only `APEX_ENFORCE_SKIP=guard-tamper` / `APEX_ENFORCE=off` turn it off)
  */
 
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
@@ -43,8 +45,16 @@ export function loadConfig(cwd) {
   const skip = new Set(env('APEX_ENFORCE_SKIP').split(',').map((s) => s.trim()).filter(Boolean));
   if (Array.isArray(cfg.enforce)) for (const s of cfg.enforce) if (typeof s === 'string' && s.startsWith('!')) skip.add(s.slice(1));
   const off = env('APEX_ENFORCE') === 'off' || cfg.enforce === 'off';
+  const envSkip = new Set(env('APEX_ENFORCE_SKIP').split(',').map((s) => s.trim()).filter(Boolean));
   const localKube = Array.isArray(cfg.localKube) ? cfg.localKube.filter((s) => typeof s === 'string') : [];
-  return { activation, delegation, localKube, enabled: (id) => !off && !skip.has(id) };
+  return {
+    activation,
+    delegation,
+    localKube,
+    enabled: (id) => !off && !skip.has(id),
+    /** For checks the repo config must not switch off (an agent can edit .apex/models.json); only the user's environment can. */
+    enabledByUser: (id) => env('APEX_ENFORCE') !== 'off' && !envSkip.has(id),
+  };
 }
 
 /** Split a shell command into top-level segments, ignoring quoted text, comments, and heredoc bodies. */
@@ -149,7 +159,7 @@ const WRAPPERS = {
 };
 
 /** Words of a segment with leading `(`/`{`, trailing `)`/`}`, env assignments, and wrappers (`sudo`, `env`, `time`, `timeout 60`, `nohup`, `xargs`, ...) stripped. */
-function words(segment) {
+export function words(segment) {
   const w = segment.replace(/^[({\s]+/, '').replace(/[\s;)}]+$/, '').split(/\s+/).filter(Boolean);
   let k = 0;
   while (k < w.length) {
@@ -171,7 +181,7 @@ function words(segment) {
   return w.slice(k);
 }
 
-function program(segment) {
+export function program(segment) {
   const head = words(segment)[0] || '';
   return head.split(/[\\/]/).pop().replace(/\.exe$/i, '').toLowerCase();
 }
@@ -241,7 +251,7 @@ function maskQuotes(text) {
 }
 
 /** Pipeline stages of one segment (`git log | head`), split outside quotes. */
-function pipelineParts(segment) {
+export function pipelineParts(segment) {
   const masked = maskQuotes(segment);
   const parts = [];
   let start = 0;
@@ -386,7 +396,7 @@ export function checkHardGates(command, { cwd, localKube = [] } = {}) {
   return { id: 'hard-gates', decision: 'ask', reason };
 }
 
-const WRITE_API_RE =
+export const WRITE_API_RE =
   /(?:\bopen\s*\([^)]*,\s*(?:mode\s*=\s*)?\\?["'][wax]b?\+?\\?["']|\.write_(?:text|bytes)\s*\(|\bwrite(?:File|FileSync)\s*\(|\bappendFile(?:Sync)?\s*\(|\bcreateWriteStream\s*\(|\bshutil\.(?:copy\w*|move)\s*\(|\bos\.(?:replace|rename)\s*\(|\bFile\.(?:write|open)\b|\bspurt\b)/;
 const GUARDED_EXTS = 'py|pyi|ts|tsx|js|jsx|mjs|cjs|cs|go|rs|java|kt|rb|php|swift|c|cc|cpp|h|hpp|sh|ps1|md|mdx|json|ya?ml|toml|tf|bicep|sql|html|css|scss|vue|svelte|tsv|txt';
 const GUARDED_EXT_RE = new RegExp(`\\.(?:${GUARDED_EXTS})$`, 'i');
@@ -453,7 +463,7 @@ function runsScriptOrTool(p, w) {
 }
 
 /** Redirect targets outside quotes, read from the original text so `> "$F"` yields `$F`. */
-function redirectTargets(part) {
+export function redirectTargets(part) {
   const out = [];
   for (const m of maskQuotes(part).matchAll(REDIRECT_OP_RE)) {
     const raw = part.slice(m.index + m[0].length).match(/^(?:"[^"]*"|'[^']*'|[^\s|;&<>()]+)/);
