@@ -139,13 +139,13 @@ if (canonicalVersion) {
       manifestErrors.push(`${dp}: does not mention current version v${canonicalVersion}`);
     }
   }
-  if (canonicalVersion === '1.4.6') {
-    for (const dp of pluginDocPaths) {
-      if (!existsSync(dp)) continue;
-      const stale = readFileSync(dp, 'utf8').match(/\bv1\.(?:[0123]\.\d+|4\.[0-5])\b/g);
-      if (stale) {
-        manifestErrors.push(`${dp}: contains stale version reference "${stale[0]}" (expected v${canonicalVersion})`);
-      }
+  const major = canonicalVersion.split('.')[0];
+  const sameMajor = new RegExp(`\\bv${major}\\.\\d+\\.\\d+\\b`, 'g');
+  for (const dp of pluginDocPaths) {
+    if (!existsSync(dp)) continue;
+    const stale = (readFileSync(dp, 'utf8').match(sameMajor) || []).filter((v) => v !== `v${canonicalVersion}`);
+    if (stale.length > 0) {
+      manifestErrors.push(`${dp}: contains stale version reference "${stale[0]}" (expected v${canonicalVersion})`);
     }
   }
 }

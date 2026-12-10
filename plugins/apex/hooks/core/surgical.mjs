@@ -69,6 +69,7 @@ function editLines(event, cwd) {
   const name = event.tool_name;
   if (name === 'Edit') return changedLines(input.old_string, input.new_string);
   if (name === 'MultiEdit') return (input.edits || []).reduce((sum, e) => sum + changedLines(e.old_string, e.new_string), 0);
+  if (name === 'NotebookEdit') return input.edit_mode === 'delete' ? 1 : changedLines('', input.new_source || '');
   if (name === 'Write') {
     const p = input.file_path ? (isAbsolute(input.file_path) ? input.file_path : resolve(cwd, input.file_path)) : '';
     let current = '';

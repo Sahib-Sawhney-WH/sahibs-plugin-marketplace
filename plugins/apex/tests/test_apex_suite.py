@@ -557,8 +557,10 @@ Update as needed and handle edge cases appropriately.
         }
         challenger = (PLUGIN_ROOT / "agents" / "spec-challenger.md").read_text(encoding="utf-8")
         auditor = (PLUGIN_ROOT / "agents" / "spec-auditor.md").read_text(encoding="utf-8")
-        assert "Cardinality Check (One vs Many)" in challenger and "keeping the feature singular" in challenger
-        assert "Cardinality ruling" in auditor, "the auditor must not flag a plural shape the spec asked for as YAGNI"
+        assert "**Data Shape Check**" in challenger and "keeping the feature singular" in challenger
+        assert "**Impossible states**" in challenger and "**Parse once at the boundary**" in challenger
+        assert "Never wrap every string or number" in challenger, "types only where a value has a real rule"
+        assert "Data Shape ruling" in auditor, "the auditor must not flag a shape the spec asked for as YAGNI"
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="Node.js required for hook tests")
@@ -1001,6 +1003,21 @@ class TestApexEnforcementHooks:
             ("claude", "git log --oneline | head -5 2>&1", "", None),
             ("claude", "git -C repo push -u origin feat", "", "ask"),
             ("claude", "git push --dry-run", "", None),
+            ("claude", "timeout 60 git push origin main", "", "ask"),
+            ("claude", "env GIT_TRACE=1 git push", "", "ask"),
+            ("claude", "time git push", "", "ask"),
+            ("claude", "nohup git push &", "", "ask"),
+            ("claude", "(git push)", "", "ask"),
+            ("claude", "bash -c 'git push'", "", "ask"),
+            ("claude", "eval 'git reset --hard'", "", "ask"),
+            ("claude", "sh -lc \"git add -A && git commit -m x\"", "", "deny"),
+            ("claude", "time git status", "", None),
+            ("claude", "bash -c 'git status; git log -1'", "", None),
+            ("claude", "gh api -X PUT repos/o/r/pulls/3/merge", "", "ask"),
+            ("claude", "gh api repos/o/r/releases -f tag_name=v1", "", "ask"),
+            ("claude", "gh api -X DELETE repos/o/r/git/refs/heads/x", "", "ask"),
+            ("claude", "gh api repos/o/r/pulls -f title=x -f head=b -f base=main", "", None),
+            ("claude", "gh api repos/o/r/pulls/3", "", None),
             ("claude", "kubectl --context orbstack apply -f x.yaml", "", None),
             ("claude", "kubectl apply -f x.yaml", "", "ask"),
             ("claude", "rm -rf ~", "", "ask"),
@@ -1029,6 +1046,8 @@ class TestApexEnforcementHooks:
             ("claude", "python3 - <<'EOF'\np = Path('.apex/ledger/p.md')\np.write_text('x')\nEOF", "", None),
             ("claude", "python3 -c \"import sys; open(sys.argv[1],\\\"w\\\").write(1)\" out", "", "deny"),
             ("claude", "git commit -m x", "apex:spec-auditor", "deny"),
+            ("claude", "bash -c 'git commit -am x'", "apex:spec-auditor", "deny"),
+            ("claude", "timeout 30 git stash", "apex:slice-builder", "deny"),
             ("claude", "git diff a1b2c3d..f4e5d6c", "apex:spec-auditor", None),
             ("claude", "git push", "apex:slice-builder", "deny"),
             ("claude", "git add -- src/a.py", "apex:slice-builder", None),

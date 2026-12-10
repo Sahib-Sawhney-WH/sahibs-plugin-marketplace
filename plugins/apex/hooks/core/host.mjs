@@ -73,9 +73,9 @@ export function normalize(host, event) {
     if (name === 'Bash' || name === 'shell') {
       out.kind = 'shell';
       out.command = firstString(input.command);
-    } else if (name === 'Write' || name === 'Edit' || name === 'MultiEdit') {
+    } else if (name === 'Write' || name === 'Edit' || name === 'MultiEdit' || name === 'NotebookEdit') {
       out.kind = 'edit';
-      out.paths = [firstString(input.file_path, input.path)].filter(Boolean);
+      out.paths = [firstString(input.file_path, input.notebook_path, input.path)].filter(Boolean);
     } else if (name === 'apply_patch') {
       out.kind = 'edit';
       out.paths = patchPaths(firstString(input.command, input.patch, input.input));

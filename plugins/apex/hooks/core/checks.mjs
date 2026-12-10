@@ -130,17 +130,75 @@ export function splitTopLevel(cmd) {
   return segments;
 }
 
-/** Words of a segment with leading `(`/`{`, env assignments, and `sudo`/`command` stripped. */
+/** Command prefixes that run the next word as the real program, with their options that take a separate value. */
+const WRAPPERS = {
+  sudo: /^-[ugpCDhrt]$/,
+  command: null,
+  builtin: null,
+  exec: /^-a$/,
+  nohup: null,
+  time: null,
+  env: /^(?:-u|-C|-S|--unset|--chdir|--split-string)$/,
+  nice: /^(?:-n|--adjustment)$/,
+  ionice: /^-[cnp]$/,
+  stdbuf: null,
+  timeout: /^(?:-s|-k|--signal|--kill-after)$/,
+  xargs: /^-[ILPnsdEa]$/,
+  caffeinate: null,
+  unbuffer: null,
+};
+
+/** Words of a segment with leading `(`/`{`, trailing `)`/`}`, env assignments, and wrappers (`sudo`, `env`, `time`, `timeout 60`, `nohup`, `xargs`, ...) stripped. */
 function words(segment) {
-  const w = segment.replace(/^[({\s]+/, '').split(/\s+/).filter(Boolean);
+  const w = segment.replace(/^[({\s]+/, '').replace(/[\s;)}]+$/, '').split(/\s+/).filter(Boolean);
   let k = 0;
-  while (k < w.length && (/^[A-Za-z_][A-Za-z0-9_]*=/.test(w[k]) || w[k] === 'sudo' || w[k] === 'command')) k += 1;
+  while (k < w.length) {
+    if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(w[k])) {
+      k += 1;
+      continue;
+    }
+    const name = w[k].split(/[\\/]/).pop();
+    if (!Object.prototype.hasOwnProperty.call(WRAPPERS, name)) break;
+    const takesValue = WRAPPERS[name];
+    k += 1;
+    while (k < w.length && w[k].startsWith('-') && w[k] !== '--') {
+      k += takesValue && takesValue.test(w[k]) ? 2 : 1;
+    }
+    if (w[k] === '--') k += 1;
+    if (name === 'timeout' && /^\d+(?:\.\d+)?[smhd]?$/.test(w[k] || '')) k += 1;
+    if (name === 'nice' && /^-\d+$/.test(w[k - 1] || '')) continue;
+  }
   return w.slice(k);
 }
 
 function program(segment) {
   const head = words(segment)[0] || '';
   return head.split(/[\\/]/).pop().replace(/\.exe$/i, '').toLowerCase();
+}
+
+const SHELLS = new Set(['bash', 'sh', 'zsh', 'dash', 'ksh']);
+
+/**
+ * Top-level segments with nested commands flattened: `bash -c '...'`, `sh -lc "..."` and `eval ...`
+ * contribute their inner segments, so a wrapped `git push` is checked like a plain one.
+ */
+export function expandSegments(command, depth = 0) {
+  const out = [];
+  for (const seg of splitTopLevel(command)) {
+    const p = program(seg);
+    let inner = null;
+    if (depth < 3 && SHELLS.has(p)) {
+      const m = seg.match(/\s-[a-zA-Z]*c\s+(?:"((?:[^"\\]|\\.)*)"|'([^']*)'|(\S+))/);
+      if (m) inner = m[1] !== undefined ? m[1].replace(/\\(["\\$`])/g, '$1') : m[2] ?? m[3];
+    } else if (depth < 3 && p === 'eval') {
+      const rest = seg.replace(/^.*?\beval\s+/, '');
+      const q = rest.match(/^(?:"((?:[^"\\]|\\.)*)"|'([^']*)')\s*$/);
+      inner = q ? (q[1] !== undefined ? q[1] : q[2]) : rest;
+    }
+    if (inner && inner.trim()) out.push(...expandSegments(inner, depth + 1));
+    else out.push(seg);
+  }
+  return out;
 }
 
 /** `git` subcommand after global options like `-C <dir>` / `-c k=v`. */
@@ -216,7 +274,7 @@ function isReadOnlyGit(segment) {
 }
 
 export function checkGitChain(command) {
-  const segments = splitTopLevel(command);
+  const segments = expandSegments(command);
   const gitSegments = segments.filter((s) => program(s) === 'git');
   if (segments.length < 2 || gitSegments.length === 0) return null;
   const changing = gitSegments.filter((s) => !isReadOnlyGit(s));
@@ -257,6 +315,12 @@ function hardGateReason(segment, kube = {}) {
     if (/\srelease\s+(?:create|delete)\b/.test(text)) return 'gh release (shared side effect)';
     if (/\srepo\s+(?:delete|archive|rename|edit)\b/.test(text)) return 'gh repo change (shared side effect)';
     if (/\sworkflow\s+run\b/.test(text)) return 'gh workflow run (triggers CI/CD)';
+    if (/^\s*api\b/.test(text.replace(/^\s*gh\s+/, ' ').replace(/^\s*(?:-R|--repo)\s+\S+/, ''))) {
+      const explicit = (text.match(/\s(?:-X|--method)[=\s]+([A-Za-z]+)/) || [])[1];
+      const method = explicit ? explicit.toUpperCase() : /\s(?:-f|-F|--field|--raw-field|--input)\b/.test(text) ? 'POST' : 'GET';
+      if (method === 'DELETE') return 'gh api DELETE (shared side effect)';
+      if (method !== 'GET' && /\/(?:merges?|releases|git\/refs|dispatches|rerun(?:-failed-jobs)?)\b/.test(text)) return `gh api ${method} merge/release/ref/workflow (shared side effect)`;
+    }
     return null;
   }
   const local = () => {
@@ -298,7 +362,7 @@ const stepPreview = (seg) => {
 export function checkHardGates(command, { cwd, localKube = [] } = {}) {
   const hits = [];
   const gated = [];
-  const segments = splitTopLevel(command);
+  const segments = expandSegments(command);
   let exported = null;
   segments.forEach((seg, i) => {
     const reasons = [];
@@ -401,7 +465,7 @@ function redirectTargets(part) {
 export function checkShellWrites(command, cwd) {
   const issues = [];
   const hasHeredoc = /<<-?\s*['"]?[A-Za-z_]/.test(command);
-  for (const seg of splitTopLevel(command)) for (const part of pipelineParts(seg)) {
+  for (const seg of expandSegments(command)) for (const part of pipelineParts(seg)) {
     const p = program(part);
     const w = words(part);
     if (/^(?:python[0-9.]*|py|node|deno|bun|ruby|perl|php|pwsh|powershell)$/.test(p)) {
@@ -444,7 +508,7 @@ export function checkSubagentGit(command, agentType) {
   const role = apexRole(agentType);
   if (!role) return null;
   const banned = READ_ONLY_ROLES.has(role) ? MUTATING_GIT : WRITER_FORBIDDEN_GIT;
-  for (const seg of splitTopLevel(command)) for (const part of pipelineParts(seg)) {
+  for (const seg of expandSegments(command)) for (const part of pipelineParts(seg)) {
     const sub = gitSubcommand(part);
     if (!sub || !banned.has(sub)) continue;
     if (sub === 'branch' && !/\s-(?:d|D|m|M|c|C|f)\b|\s--(?:delete|move|copy|force)\b/.test(` ${part} `) && words(part).length <= 3) continue;
@@ -487,7 +551,6 @@ const TASK_LINE_RE = /^\s*[-*]\s*\[([ xX])\]\s+((?:Task|Slice)\s+\d+[a-z]?\b[^:(
 const EXEC_MODE_RE = /^\s*(?:[-*]\s+)?(?:\*\*)?Execution Mode(?:\*\*)?\s*:?\s*(?:\*\*)?\s*:?\s*`?([A-Za-z-]+)/im;
 const RANGE_RE = /\b[0-9a-f]{7,40}\.\.[0-9a-f]{7,40}\b/i;
 const VERDICT_RE = /\bSPEC_(PASS|FAIL)\b/g;
-/** A dispatched audit recorded after the last verdict (`AUDIT_PENDING`, "audit in flight", "re-audit of X in flight"). */
 /** Work in progress recorded after the latest verdict: an upper-case marker, or an "audit/fix ... in flight" note. */
 const PENDING_MARKER_RE = /\b(?:AUDIT_PENDING|AUDITING|FIX_PENDING|FIXING)\b/g;
 const IN_FLIGHT_RE = /\bin flight\b/gi;
@@ -500,12 +563,12 @@ function inFlightNotes(line) {
   });
 }
 
-/** An unchecked task in a recent subagent-mode ledger means a plan is mid-execution. */
 /** The ledger's own `Execution Mode:` line wins; `.apex/models.json` delegation is the fallback. */
 export function ledgerMode(text, fallback) {
   return ((text.match(EXEC_MODE_RE) || [])[1] || fallback || 'subagent').toLowerCase();
 }
 
+/** An unchecked task in a recent subagent-mode ledger means a plan is mid-execution. */
 export function activeSubagentPlan(cwd, fallback = 'subagent') {
   for (const { name, text } of recentLedgers(cwd)) {
     if (ledgerMode(text, fallback) !== 'subagent') continue;
