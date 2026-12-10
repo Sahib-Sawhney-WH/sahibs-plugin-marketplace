@@ -98,6 +98,7 @@ PREMISE_RE = re.compile(
     r")",
     re.IGNORECASE,
 )
+ROW_FIELD_MAX = 300
 NO_EVIDENCE = {"", "n/a", "na", "none", "-", "tbd", "unknown"}
 ASSUMPTION_PREFIX = "Assumption: "
 
@@ -287,6 +288,14 @@ def main() -> None:
         sys.exit(2)
     elif args.assumption and not why.strip().lower().startswith("assumption:"):
         why = ASSUMPTION_PREFIX + why.strip()
+
+    long_fields = [name for name, value in (("--decision", args.decision), ("--why", why)) if len(value) > ROW_FIELD_MAX]
+    if long_fields:
+        print(
+            f"Note: {' and '.join(long_fields)} over {ROW_FIELD_MAX} characters. Keep each to one sentence; "
+            "the detail belongs in the spec, plan or commit message, and every /apex:catchup re-reads this log.",
+            file=sys.stderr,
+        )
 
     append_decision(
         tsv_path,

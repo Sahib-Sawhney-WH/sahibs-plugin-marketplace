@@ -496,7 +496,10 @@ Update as needed and handle edge cases appropriately.
         assert log("--why", "deployed users may have IDs with spaces", "--assumption").returncode == 0
         assert log("--why", "keeps backward compatibility", "--evidence", "docs/api.md:12").returncode == 0
         assert log("--why", "control characters can forge log lines").returncode == 0
+        wordy = log("--why", "short reason. " + "more detail " * 40)
+        assert wordy.returncode == 0 and "over 300 characters" in wordy.stderr, "long rows are logged with a note, not refused"
         rows = [line.split("\t")[3] for line in tsv.read_text(encoding="utf-8").splitlines()[1:]]
+        rows = rows[:-1]
         assert rows == ["Assumption: deployed users may have IDs with spaces", "keeps backward compatibility", "control characters can forge log lines"]
 
     def test_configure_models_keeps_hand_set_enforce_and_local_kube(self, temp_dir):
@@ -1313,6 +1316,25 @@ class TestApexEnforcementHooks:
         assert "LEDGER-002" in stop() and "Plan audit" in stop()
         ledger.write_text(ledger.read_text(encoding="utf-8").replace("SPEC_FAIL", "SPEC_FAIL, fix `9a8b7c6..1111111` SPEC_PASS").replace("- [ ] Plan audit", "- [x] Plan audit"), encoding="utf-8")
         assert stop() == "", "a passing plan audit clears the lean ledger"
+
+    def test_ledger_bloat_warns_without_blocking(self, temp_dir):
+        ledger = temp_dir / ".apex" / "ledger" / "p.md"
+        ledger.parent.mkdir(parents=True)
+
+        def post_edit():
+            payload = {"tool_name": "Edit", "tool_input": {"file_path": str(ledger), "old_string": "a", "new_string": "b"}, "cwd": str(temp_dir)}
+            return _run_hook(POST_EDIT_HOOK, payload, temp_dir)
+
+        head = "# Ledger\nExecution Mode: lean (source: payoff rule)\n"
+        ledger.write_text(head + "- [x] Task 1: Parse header (`a1b2c3d..f4e5d6c`) - SPEC_PASS\n", encoding="utf-8")
+        assert not post_edit(), "a lean ledger raises nothing"
+        ledger.write_text(head + "- [ ] Task 2: " + "detail " * 60 + "\n```text\n" + "x" * 400 + "\n```\n", encoding="utf-8")
+        out = post_edit()
+        text = json.dumps(out)
+        assert "LEDGER-006" in text and "p.md:3 (" in text and "p.md:5" not in text, "long task line flagged, fenced output ignored"
+        assert (out or {}).get("decision") != "block", "ledger findings stay advisory"
+        ledger.write_text(head + "\n".join(f"- [x] Task {i}: short (`a1b2c3d..f4e5d6c`) - SPEC_PASS" for i in range(400)), encoding="utf-8")
+        assert "LEDGER-007" in json.dumps(post_edit())
 
     def test_pause_lets_running_subagents_finish(self):
         pause = (PLUGIN_ROOT / "commands" / "pause.md").read_text(encoding="utf-8")

@@ -13,7 +13,7 @@ Pause an in-progress run cleanly so another session (or tomorrow's human) can re
    - **Never** push, deploy, discard uncommitted user edits, or remove local resources (containers, databases, worktrees) that the resume might need. Leave tests in a known state (or note the exact failing test if mid-red-phase).
 2. **Record Decision & Cold-Start Resume Note**:
    - Append a `pause` entry via `log_decision.py --phase pause --decision "Paused at <step>" --evidence "<HEAD + git status>" --result "active"`.
-   - Write `.apex/ledger/resume-<branch-or-slug>.md` containing:
+   - Write `.apex/ledger/resume-<branch-or-slug>.md` (under ~40 lines; point at the ledger, plan and decisions log instead of copying them) containing:
      - **Goal & Falsifiable Exit Predicate**
      - **Current Git State**: Branch, `HEAD` SHA, and dirty/untracked files
      - **Completed & Verified Slices** vs **Remaining Slices**
