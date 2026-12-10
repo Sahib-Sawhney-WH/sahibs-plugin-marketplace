@@ -125,7 +125,10 @@ python skills/apex-execute-and-tdd/scripts/log_decision.py --self-test
 python skills/apex-lean-and-unslop/scripts/lean_diff_check.py --self-test
 python skills/apex-verify-and-prove/scripts/verify_evidence.py --self-test
 python skills/apex-spec-and-plan/scripts/validate_plan.py --self-test
+node scripts/replay_guard.mjs --self-test
 python -m pytest tests
 ```
+
+**Measure the shell guards on your own history**: `node scripts/replay_guard.mjs --out guard-replay.md` replays every shell command in your Claude Code transcripts (`~/.claude/projects`) and Codex sessions (`~/.codex/sessions`) through `git-chain`, `hard-gates`, `shell-writes`, and `guard-tamper`. The report shows how often each would ask or deny, grouped by command shape with masked examples, plus allowed commands that look destructive (possible misses). It runs locally (about 200,000 commands in 5 seconds) and reads nothing else; read the report before sharing it.
 
 See [COMPATIBILITY.md](./COMPATIBILITY.md), [CONTRIBUTING.md](./CONTRIBUTING.md), and [LICENSE](./LICENSE) (MIT, with credit to Jesse Vincent's `obra/superpowers` and Lauren Tan's `cursor/plugins/pstack`).

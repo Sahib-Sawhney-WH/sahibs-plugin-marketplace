@@ -1295,6 +1295,11 @@ class TestApexEnforcementHooks:
         proc = subprocess.run([sys.executable, str(INSTALL_HOOKS_PATH), "--self-test"], capture_output=True, text=True, timeout=30, check=False)
         assert proc.returncode == 0, proc.stdout + proc.stderr
 
+    def test_guard_replay_self_test(self):
+        script = PLUGIN_ROOT / "scripts" / "replay_guard.mjs"
+        proc = subprocess.run(["node", str(script), "--self-test"], capture_output=True, text=True, timeout=60, check=False)
+        assert proc.returncode == 0 and "PASS" in proc.stdout, proc.stdout + proc.stderr
+
 
 class TestTaskBriefAndDelegationInvariants:
     def test_task_brief_computes_disjoint_waves_and_emits_scoped_brief_files(self, temp_dir):
