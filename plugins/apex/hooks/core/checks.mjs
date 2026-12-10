@@ -607,11 +607,35 @@ export function checkOrchestratorEdit(paths, cwd, agentId, delegation) {
   };
 }
 
-/** Inline plans run without `apex:spec-auditor`, so only subagent-mode ledgers are checked. */
+const PLAN_AUDIT_RE = /^\s*[-*]\s*\[([ xX])\]\s+Plan audit\b/i;
+
+/** A `lean` plan is built inline and audited once: when every task is checked, its `Plan audit` line must end on SPEC_PASS. */
+function leanFindings(name, lines) {
+  const tasks = lines.filter((l) => TASK_LINE_RE.test(l));
+  if (tasks.length === 0 || tasks.some((l) => l.match(TASK_LINE_RE)[1] === ' ')) return [];
+  const audit = lines.find((l) => PLAN_AUDIT_RE.test(l));
+  const where = `.apex/ledger/${name}`;
+  const fix = 'Run `apex:spec-auditor` on the whole plan range and record it as `- [x] Plan audit (<base>..<head>) SPEC_PASS`.';
+  if (!audit) return [`[LEDGER-005] ${where}: \`lean\` plan finished with no plan audit. ${fix}`];
+  const verdicts = [...audit.matchAll(VERDICT_RE)];
+  const lastAt = verdicts.length > 0 ? verdicts[verdicts.length - 1].index : -1;
+  if ([...audit.matchAll(PENDING_MARKER_RE), ...inFlightNotes(audit)].some((m) => m.index > lastAt)) return [];
+  const last = verdicts.length > 0 ? verdicts[verdicts.length - 1][1].toUpperCase() : undefined;
+  if (!last) return [`[LEDGER-005] ${where}: \`lean\` plan audit has no verdict yet. ${fix}`];
+  if (last === 'FAIL') return [`[LEDGER-002] ${where} Plan audit: latest verdict is SPEC_FAIL. Fix inline, commit, and re-audit the fix range on the same line.`];
+  return [];
+}
+
+/** Inline plans run without `apex:spec-auditor`, so only subagent and lean ledgers are checked. */
 export function ledgerFindings(cwd, fallback = 'subagent') {
   const findings = [];
   for (const { name, text } of recentLedgers(cwd)) {
-    if (ledgerMode(text, fallback) !== 'subagent') continue;
+    const mode = ledgerMode(text, fallback);
+    if (mode === 'lean') {
+      findings.push(...leanFindings(name, text.split(/\r?\n/)));
+      continue;
+    }
+    if (mode !== 'subagent') continue;
     const lines = text.split(/\r?\n/);
     if (!lines.some((l) => TASK_LINE_RE.test(l)) && (RANGE_RE.test(text) || /\bSPEC_(?:PASS|FAIL)\b/.test(text))) {
       findings.push(`[LEDGER-004] .apex/ledger/${name}: records commits or verdicts but has no \`- [ ] Task N: ...\` checklist lines, so nothing in it can be checked. Rewrite each task as one checklist line.`);

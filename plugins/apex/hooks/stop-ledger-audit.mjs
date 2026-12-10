@@ -8,6 +8,7 @@
  * - LEDGER-001: a commit range with no `SPEC_PASS` / `SPEC_FAIL` (committed, never audited).
  * - LEDGER-002: a commit range whose latest verdict is `SPEC_FAIL` (fix round not re-audited).
  * - LEDGER-003: `SPEC_PASS` with no commit range (audited uncommitted files).
+ * - LEDGER-005: a `lean` plan whose tasks are all done but whose `Plan audit` line has no SPEC_PASS.
  * Fires at most once per stop (each host's loop guard), so a deliberate halt (Hard Gate,
  * Round 3 escalation, `/apex:pause`) still ends after the agent states why.
  * Opt out with check id `ledger-stop` (see `hooks/core/checks.mjs`).

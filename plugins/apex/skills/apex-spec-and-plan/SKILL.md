@@ -43,7 +43,7 @@ python "${CLAUDE_SKILL_DIR}/scripts/validate_plan.py" docs/apex/plans/YYYY-MM-DD
 ### Mandatory Execution Handoff Question (`adaptive` & `collaborative` Gears)
 Whenever you present a saved Plan (or a `collaborative` Short Contract) for approval, end with this explicit execution choice:
 > **Execution mode** once approved:
-> 1. **Subagent-driven (Recommended - loads `apex:execute`)** - Immediately load `apex:execute`, run `task_brief.py --emit-all .apex/briefs`, and dispatch every task to a fresh `apex:slice-builder` worker (`serial` on shared files, `parallel-wave` uncommitted on disjoint files with per-task orchestrator commits at join) + `apex:spec-auditor` after each task (never invoke `superpowers:*` skills, including on `.superpowers/` plans).
+> 1. **Subagent-driven (Recommended - loads `apex:execute`)** - Immediately load `apex:execute` and run in the mode the Delegation Payoff Rule picks, named in your summary: `lean` for 1-2 tasks under ~150 LOC with no risky area (build inline, commit per task, one `apex:spec-auditor` plan audit); otherwise `subagent` (`task_brief.py --emit-all .apex/briefs`, a fresh `apex:slice-builder` per task, `serial` on shared files or `parallel-wave` on disjoint files, + `apex:spec-auditor` after each task). Never invoke `superpowers:*` skills, including on `.superpowers/` plans.
 > 2. **Inline (`--inline`)** - Execute tasks sequentially in this main conversation.
 > *(Replying "approved" / "go ahead" without specifying a mode defaults to **1: Subagent-driven (`apex:execute`)**, recorded in `.apex/ledger/<slug>.md`.)*
 

@@ -15,9 +15,10 @@ Roles:
 - `judge`:   Deep-reasoning model for spec audits, trade-offs & `/apex:interrogate` (`apex:spec-auditor`, `apex:spec-challenger`, `apex:adversarial-judge`)
 
 Delegation Modes (`--delegation`):
-- `subagent` (default): Surgical (1-2 known files, <30 LOC) runs inline; all Tactical,
-  Architectural, and Plan tasks dispatch to `apex:slice-builder` + `apex:spec-auditor`
-  (1-worker floor above Surgical; `--inline` opts out per run).
+- `subagent` (default): the Delegation Payoff Rule. Surgical (1-2 known files, <30 LOC) runs
+  inline; short Tactical (1-2 tasks, <=150 LOC, no risky area) runs `lean` (main session builds,
+  one `apex:spec-auditor` plan audit); longer, parallel, risky, or Architectural work dispatches
+  each task to `apex:slice-builder` + `apex:spec-auditor` (`--inline` opts out per run).
 - `inline`: Execute tasks inline in the main conversation unless subagents are explicitly requested.
 
 Run `python configure_models.py --self-test` to verify offline.
@@ -41,25 +42,26 @@ ACTIVATION_MODES: Dict[str, str] = {
 AUTONOMY_MODES: Dict[str, str] = {
     "adaptive": (
         "3-tier adaptive alignment: Surgical (1-2 known files, <30 LOC) executes inline; "
-        "Tactical (3-5 files or 30-250 LOC) posts a Short Contract + dispatches `apex:slice-builder` (1-worker floor); "
+        "Tactical (3-5 files or 30-250 LOC) posts a Short Contract and runs `lean` or `subagent` per the Delegation Payoff Rule; "
         "Architectural (6+ files / >250 LOC / boundary) runs Socratic spec + plan approval (asking subagent-driven vs inline, defaulting to subagent-driven)."
     ),
     "autopilot": (
         "Never Block on the Human: main chat owns architecture, plan, ledger, and verdicts - NEVER multi-task code. "
         "Self-ground via `apex:scout` + `apex:spec-challenger`, log the delegation ruling in `.apex/decisions.tsv`, "
-        "dispatch every task to `apex:slice-builder` + `apex:spec-auditor` (unless `--inline` or `delegation=\"inline\"`), "
+        "run each task in the mode the Delegation Payoff Rule picks (`lean` or `subagent`; `inline` only with `--inline` or `delegation=\"inline\"`), "
         "and pause ONLY on the 4 Hard Gates."
     ),
     "collaborative": (
-        "Human-gated alignment: present a concise spec/plan & execution choice (subagent-driven recommended vs inline) "
+        "Human-gated alignment: present a concise spec/plan & the execution mode the Delegation Payoff Rule picks (lean or subagent, inline on request) "
         "and wait for explicit approval before Tactical or Architectural implementation."
     ),
 }
 
 DELEGATION_MODES: Dict[str, str] = {
     "subagent": (
-        "Subagent-driven default above Surgical: every plan task and Tactical/Architectural slice dispatches to "
-        "`apex:slice-builder` (1-worker floor) followed by `apex:spec-auditor` (`--inline` opts out)."
+        "Delegation Payoff Rule above Surgical: short Tactical work (1-2 tasks, <=150 LOC, no risky area) runs `lean` "
+        "(main session builds, one `apex:spec-auditor` plan audit); longer, parallel, risky, or Architectural work "
+        "dispatches each task to `apex:slice-builder` followed by `apex:spec-auditor` (`--inline` opts out)."
     ),
     "inline": (
         "Inline execution in the main conversation unless `--subagents`, `/apex:execute`, or `/apex:arena` is explicitly requested."
@@ -127,9 +129,9 @@ def render_markdown_rule(cfg: Dict[str, Any]) -> str:
         f"- **Delegation Mode (`{delegation}`)**: {delegation_desc}\n"
         f"- **Scout (`apex:scout` - unfamiliar repo sweeps, `/apex:how`, `/apex:why`, verbatim `file:line` signatures, <400 words)**: "
         f"Claude `{r['scout']['claude']}` | Antigravity `{r['scout']['antigravity']}` | Cursor `{r['scout']['cursor']}` (effort: `{r['scout']['reasoning_effort']}`)\n"
-        f"- **Builder (`apex:slice-builder` for all plan tasks & 1-worker Tactical floor, `apex:investigator` for read+Bash forensics, `apex:deslopper` for >=80-LOC cleanup)**: "
+        f"- **Builder (`apex:slice-builder` for each task in `subagent` mode, `apex:investigator` for read+Bash forensics, `apex:deslopper` for >=80-LOC cleanup)**: "
         f"Claude `{r['builder']['claude']}` | Antigravity `{r['builder']['antigravity']}` | Cursor `{r['builder']['cursor']}` (effort: `{r['builder']['reasoning_effort']}`)\n"
-        f"- **Judge (`apex:spec-auditor` after every plan task, `apex:spec-challenger`, and `apex:adversarial-judge` for high-risk slices, final gates & `/apex:interrogate`)**: "
+        f"- **Judge (`apex:spec-auditor` per task in `subagent` mode and once per `lean` plan, `apex:spec-challenger`, and `apex:adversarial-judge` for high-risk slices, final gates & `/apex:interrogate`)**: "
         f"Claude `{r['judge']['claude']}` | Antigravity `{r['judge']['antigravity']}` | Cursor `{r['judge']['cursor']}` (effort: `{r['judge']['reasoning_effort']}`)\n"
     )
 
@@ -245,7 +247,7 @@ def main() -> None:
         "--delegation",
         choices=list(DELEGATION_MODES.keys()),
         default=None,
-        help="Default execution delegation above Surgical: subagent (default, 1-worker floor & per-task plan dispatch) or inline",
+        help="Default execution delegation above Surgical: subagent (default, Delegation Payoff Rule: lean or per-task subagents) or inline",
     )
     parser.add_argument("--workspace", default=".", help="Target project workspace root")
     parser.add_argument("--emit-rules", action="store_true", help="Also write .claude/rules/apex-models.md and .cursor/rules/apex-models.mdc")

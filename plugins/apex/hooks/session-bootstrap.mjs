@@ -97,7 +97,7 @@ const gearSummary = {
 const delegationLine =
   delegation === 'inline'
     ? `2. DELEGATION (\`delegation="inline"\`, preset="${preset}": scout=${scoutModel}, builder=${builderModel}, judge=${judgeModel}): Run inline unless \`--subagents\`, \`/apex:execute\`, or \`/apex:arena\` is invoked.`
-    : `2. DELEGATION (\`delegation="subagent"\`, preset="${preset}": scout=${scoutModel}, builder=${builderModel}, judge=${judgeModel}): Above Surgical, load \`apex:execute\` on approved plans and dispatch EVERY plan task and Tactical slice via the Agent tool to \`apex:slice-builder\` (1-worker floor; serial on shared files, parallel-wave uncommitted on disjoint files with per-task orchestrator commits at join) + \`apex:spec-auditor\` after each task (\`--inline\` opts out). Use plain single git commands only; branch \`.apex/worktrees/<slug>\` from \`HEAD\` if isolation is needed.`;
+    : `2. DELEGATION (\`delegation="subagent"\`, preset="${preset}": scout=${scoutModel}, builder=${builderModel}, judge=${judgeModel}): Above Surgical, pick the Execution Mode by the Delegation Payoff Rule (apex:apex-router) and record it in the ledger: \`lean\` for 1-2 tasks under ~150 LOC with no risky area (you build, commit per task, then one \`apex:spec-auditor\` audits the whole range); otherwise \`subagent\`: load \`apex:execute\` and dispatch each task via the Agent tool to \`apex:slice-builder\` (serial on shared files, parallel-wave on disjoint files) + \`apex:spec-auditor\` per task. \`--inline\` opts out. Use plain single git commands only; branch \`.apex/worktrees/<slug>\` from \`HEAD\` if isolation is needed.`;
 
 const superpowersNote = detectSuperpowersState();
 const lines = [

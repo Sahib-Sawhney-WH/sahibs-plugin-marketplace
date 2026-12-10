@@ -14,6 +14,6 @@ Create an unambiguous, subagent-ready implementation plan (`${CLAUDE_PLUGIN_ROOT
    python "${CLAUDE_PLUGIN_ROOT}/skills/apex-spec-and-plan/scripts/validate_plan.py" docs/apex/plans/YYYY-MM-DD-<slug>.md
    ```
 4. **Present Execution Choice (`adaptive` & `collaborative`)**: End your plan summary by asking:
-   - **1. Subagent-driven (Recommended - loads `apex:execute`)** - Immediately load `apex:execute`, run `task_brief.py --emit-all .apex/briefs`, and dispatch every task to `apex:slice-builder` + `apex:spec-auditor` (`serial` on shared files; `parallel-wave` uncommitted on disjoint files with per-task commits at join; never call `superpowers:*`).
+   - **1. Subagent-driven (Recommended - loads `apex:execute`)** - Immediately load `apex:execute` and run in the mode the Delegation Payoff Rule picks (name it): `lean` for 1-2 tasks under ~150 LOC with no risky area (build inline, one `apex:spec-auditor` plan audit), otherwise `subagent` (`task_brief.py --emit-all .apex/briefs`, `apex:slice-builder` + `apex:spec-auditor` per task, `serial` on shared files, `parallel-wave` on disjoint files; never call `superpowers:*`).
    - **2. Inline (`--inline`)** - Execute tasks sequentially in this conversation.
    *(State clearly that plain `"approved"` / `"go ahead"` defaults to **Option 1: Subagent-driven (`apex:execute`)** and is recorded in `.apex/ledger/<slug>.md`.)*
