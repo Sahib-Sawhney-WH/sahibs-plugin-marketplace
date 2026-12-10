@@ -559,7 +559,8 @@ Update as needed and handle edge cases appropriately.
         auditor = (PLUGIN_ROOT / "agents" / "spec-auditor.md").read_text(encoding="utf-8")
         assert "**Data Shape Check**" in challenger and "keeping the feature singular" in challenger
         assert "**Impossible states**" in challenger and "**Parse once at the boundary**" in challenger
-        assert "Never wrap every string or number" in challenger, "types only where a value has a real rule"
+        assert "Never wrap every string or number in a class" in challenger and "`NewType`, which are still `str` at runtime" in challenger
+        assert "value-object class only when the value has behavior of its own" in challenger
         assert "Data Shape ruling" in auditor, "the auditor must not flag a shape the spec asked for as YAGNI"
 
 
