@@ -12,11 +12,13 @@ python "${CLAUDE_PLUGIN_ROOT}/scripts/configure_models.py" --preset balanced --a
 ```
 
 ### Enforcement Hooks on Other Agents
-Claude Code enforces Apex rules through the plugin's hooks. To get the same guards (single git commands, Hard Gate approvals, shell-write and subagent-git blocks, orchestrator edit block mid-plan, plan block, ledger stop check) in Codex, Copilot CLI, Cursor, Gemini CLI, or Antigravity, run in the target repo:
+Claude Code enforces Apex rules through the plugin's hooks. To get the same guards (single git commands, Hard Gate approvals, shell-write and subagent-git blocks, orchestrator edit block mid-plan, plan block, ledger stop check) in Codex, Copilot CLI, Cursor, or Gemini CLI, install them once per machine (user-level config, nothing written into the repo; re-run after updating Apex):
 
 ```bash
-python "${CLAUDE_PLUGIN_ROOT}/scripts/install_hooks.py" --host all --repo .
+python "${CLAUDE_PLUGIN_ROOT}/scripts/install_hooks.py" --host all
 ```
+
+Antigravity has no user-level hook file, so it is per repo: `--host antigravity --scope repo --repo .`.
 
 Skip individual checks with `.apex/models.json` `"enforce": ["!<check-id>"]` (ids: `git-chain`, `hard-gates`, `shell-writes`, `subagent-git`, `orchestrator-edits`, `surgical-ceiling`, `plan-block`, `ledger-stop`) or turn all off with `"enforce": "off"`. Mark extra clusters as local for the `hard-gates` check with `"localKube": ["<context-name>", "~/path/to/kubeconfig-or-folder/"]`; clusters whose API server is loopback (`127.0.0.1`, `localhost`) are already local. Rerunning setup keeps `enforce` and `localKube`.
 

@@ -62,11 +62,14 @@ Shell checks see through wrappers and nested shells: `timeout 60`, `env X=1`, `t
 
 Opt out per repo with `.apex/models.json` `"enforce": ["!hard-gates"]` (or `"enforce": "off"`), or per shell with `APEX_ENFORCE_SKIP=hard-gates,shell-writes` / `APEX_ENFORCE=off`.
 
-**Other agents**: Claude Code loads these hooks from the plugin. For Codex, Copilot CLI, Cursor, Gemini CLI, or Antigravity, register the same guards in a repo (existing hooks are kept; re-running is safe):
+**Other agents**: Claude Code loads these hooks from the plugin. For Codex, Copilot CLI, Cursor, and Gemini CLI, register the same guards once per machine in each agent's user-level config, so nothing is written into your repos (existing hooks are kept; re-running is safe):
 
 ```bash
-python "${CLAUDE_PLUGIN_ROOT}/scripts/install_hooks.py" --host all --repo .    # or --host codex|copilot|cursor|gemini|antigravity
+python "${CLAUDE_PLUGIN_ROOT}/scripts/install_hooks.py" --host all    # or --host codex|copilot|cursor|gemini
+python "${CLAUDE_PLUGIN_ROOT}/scripts/install_hooks.py" --host antigravity --scope repo --repo .    # Antigravity has no user-level hook file
 ```
+
+The guards are copied to `~/.apex/hooks/` and every config points there, never at the versioned plugin folder. Re-run the first command after updating Apex to refresh that copy. `--uninstall` removes the entries (and `~/.apex/hooks/` with `--host all`).
 
 Hosts without a reliable "ask" decision from hooks (Codex, Cursor) block Hard Gates instead and tell the agent to have the user run the command. Cursor, Copilot, and Antigravity cannot block after an edit, so `plan-block` findings arrive as context there.
 
