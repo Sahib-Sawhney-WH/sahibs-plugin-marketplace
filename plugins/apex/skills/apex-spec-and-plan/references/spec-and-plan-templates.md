@@ -1,11 +1,11 @@
 # Apex Spec & Verifiable Plan Templates
 
-## 1. Tier 1 `TACTICAL` Short Contract (In-Chat, 3 Lines + 1-Worker Floor)
+## 1. Tier 1 `TACTICAL` Short Contract (In-Chat, 3 Lines + Execution Mode)
 ```markdown
 **Short Contract**
 - **Goal**: <one sentence outcome>
 - **Non-Goals / Anti-Goals**: <what stays untouched / what must not regress>
-- **Proof & Decomposition**: `<exact test + runtime probe command>` | Dispatching `<1 | N>` `apex:slice-builder` worker(s) (<reason, e.g. "1 worker: 3 coupled files sharing SessionState">) + `apex:spec-auditor`
+- **Proof & Mode**: `<exact test + runtime probe command>` | `lean` (<reason, e.g. "2 tasks, ~90 LOC, no risky area">: I build it, then one `apex:spec-auditor` plan audit) or `subagent` (<reason, e.g. "3 tasks touching auth">: `<1 | N>` `apex:slice-builder` worker(s) + `apex:spec-auditor` per task)
 ```
 *(In `collaborative` gear, append the Execution Mode handoff prompt below and wait for sign-off before dispatching.)*
 

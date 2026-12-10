@@ -56,6 +56,7 @@ jobs:
           python plugins/apex/skills/apex-lean-and-unslop/scripts/lean_diff_check.py --self-test
           python plugins/apex/skills/apex-verify-and-prove/scripts/verify_evidence.py --self-test
           python plugins/apex/skills/apex-spec-and-plan/scripts/validate_plan.py --self-test
+          node plugins/apex/scripts/replay_guard.mjs --self-test
 
       - name: Run Dapr YAML, AST code, Solution Planner, Dependency & 1.19 Upgrade validator self-tests
         run: |

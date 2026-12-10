@@ -2,7 +2,7 @@
 
 [![Validate Plugins](https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace/actions/workflows/ci.yml/badge.svg)](https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace/actions/workflows/ci.yml)
 
-Scales spec and verification rigor to task size, keeping the main window razor-lean via binary subagent delegation (`1-worker floor` above `Surgical` + mechanical `task_brief.py` plan extraction), code & test-bloat hygiene checks, and an opt-in autopilot that logs every decision.
+Scales spec and verification rigor to task size, delegating only where it pays (short work is built in the main session and audited once; long, parallel, or risky plans go to per-task subagents with mechanical `task_brief.py` extraction), code & test-bloat hygiene checks, and an opt-in autopilot that logs every decision.
 
 Built from [`obra/superpowers`](https://github.com/obra/superpowers) and [`cursor/plugins/pstack`](https://github.com/cursor/plugins/tree/main/pstack) for Claude Code, Antigravity, Cursor, Gemini CLI, Codex, Copilot, Windsurf, Cline, and OpenCode.
 
@@ -35,7 +35,7 @@ Small changes should not get stuck in a 20-minute spec loop, and multi-task plan
 | Tier / Mode | When It Runs | What Happens |
 | :--- | :--- | :--- |
 | `Surgical` | `1-2` already-known files AND `<30 LOC`, clear fix | Edit inline (`0` `Agent` calls), run a real verification command, strip slop, report. |
-| `Tactical` | `3-5` files OR `30-250 LOC`, clear goal | Post a 3-line **Short Contract** + checklist and dispatch **at least one** `apex:slice-builder` worker (`1-worker floor`, naming why 1 worker vs `parallel-wave`) + `apex:spec-auditor` (`--inline` opts out). |
+| `Tactical` | `3-5` files OR `30-250 LOC`, clear goal | Post a 3-line **Short Contract** + checklist, then pick the mode by the **Delegation Payoff Rule**: `lean` for 1-2 tasks under ~150 LOC with no risky area (the main session builds and commits per task, then one `apex:spec-auditor` audits the whole range), otherwise `subagent` (`apex:slice-builder` + `apex:spec-auditor` per task). `--inline` opts out. |
 | `Architectural` | Ambiguous scope, API/schema boundary, `6+` files / `>250 LOC` | Pin verbatim `file:line` signatures at plan time via `apex:scout`, align on a spec + plan, ask **1. Subagent-driven (Recommended - loads `apex:execute`) vs 2. Inline** (plain `"approved"` defaults to `apex:execute`, recorded in `.apex/ledger/`), and dispatch **every** task via `task_brief.py --emit-all .apex/briefs` -> `apex:slice-builder` -> per-task commit -> `apex:spec-auditor`. |
 | `Autopilot` (opt-in) | `/apex:autopilot`, `/apex:go --auto`, or *"don't block"* | Logs a falsifiable Exit Predicate + `delegation` ruling in `.apex/decisions.tsv`, executes saved plans or new goals through per-task `task_brief.py` -> `apex:slice-builder` + `apex:spec-auditor` workers without asking, and pauses **only** on the 4 Hard Gates. |
 
@@ -90,7 +90,7 @@ Hosts without a reliable "ask" decision from hooks (Codex, Cursor) block Hard Ga
 | `/apex:spec` | Clarify goals, non-goals, domain terms, and competing designs before coding |
 | `/apex:sharpen` | Rewrite a rough prompt to go deeper (expert checks, primary artifacts, and empirical prototypes) |
 | `/apex:plan` | Write and validate file-scoped plans (`validate_plan.py`) with plan-time signatures & Subagent vs Inline handoff |
-| `/apex:execute` | Extract briefs via `task_brief.py` and run every plan task via `apex:slice-builder` + `apex:spec-auditor` |
+| `/apex:execute` | Run an approved plan in `lean` mode (build inline, one plan audit) or `subagent` mode (`task_brief.py` briefs, `apex:slice-builder` + `apex:spec-auditor` per task) |
 | `/apex:arena` | Compare 2-3 parallel implementations in isolated `.apex/worktrees/` and keep the best parts |
 | `/apex:debug` | Reproduce, trace boundaries (`apex:investigator`), binary-search root cause, or inspect CPU/heap/SQLite captures |
 | `/apex:statechart` | Map Mermaid state transitions and check deadlocks, duplicate events, and partial failures |
@@ -125,7 +125,10 @@ python skills/apex-execute-and-tdd/scripts/log_decision.py --self-test
 python skills/apex-lean-and-unslop/scripts/lean_diff_check.py --self-test
 python skills/apex-verify-and-prove/scripts/verify_evidence.py --self-test
 python skills/apex-spec-and-plan/scripts/validate_plan.py --self-test
+node scripts/replay_guard.mjs --self-test
 python -m pytest tests
 ```
+
+**Measure the shell guards on your own history**: `node scripts/replay_guard.mjs --out guard-replay.md` replays every shell command in your Claude Code transcripts (`~/.claude/projects`) and Codex sessions (`~/.codex/sessions`) through `git-chain`, `hard-gates`, `shell-writes`, and `guard-tamper`. The report shows how often each would ask or deny, grouped by command shape with masked examples, plus allowed commands that look destructive (possible misses). It runs locally (about 200,000 commands in 5 seconds) and reads nothing else; read the report before sharing it.
 
 See [COMPATIBILITY.md](./COMPATIBILITY.md), [CONTRIBUTING.md](./CONTRIBUTING.md), and [LICENSE](./LICENSE) (MIT, with credit to Jesse Vincent's `obra/superpowers` and Lauren Tan's `cursor/plugins/pstack`).

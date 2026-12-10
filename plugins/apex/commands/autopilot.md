@@ -15,7 +15,7 @@ Execute the target goal or plan end-to-end under the **`autopilot`** gear (`${CL
      python "${CLAUDE_PLUGIN_ROOT}/skills/apex-execute-and-tdd/scripts/log_decision.py" --start "Exit Predicate: <exact checks>"
      ```
      ```bash
-     python "${CLAUDE_PLUGIN_ROOT}/skills/apex-execute-and-tdd/scripts/log_decision.py" --phase ruling --decision "Delegation: subagent (1-worker floor & per-task apex:slice-builder + apex:spec-auditor)" --why "Autopilot default delegation from .apex/models.json" --result kept
+     python "${CLAUDE_PLUGIN_ROOT}/skills/apex-execute-and-tdd/scripts/log_decision.py" --phase ruling --decision "Execution Mode: subagent (per-task apex:slice-builder + apex:spec-auditor)" --why "Delegation Payoff Rule: 4 tasks, ~300 LOC, past the lean limit" --result kept
      ```
    - **If given an existing plan path (`docs/apex/plans/...` or `.superpowers/...`)**: Load `apex:execute`, initialize `.apex/ledger/<plan-slug>.md` (`Execution Mode: subagent (source: autopilot)`), emit `.apex/briefs/{plan-context,constraints,task-*}.md` via `task_brief.py <plan_path> --emit-all .apex/briefs`, and jump directly to Step 3 (never call `superpowers:*` skills)!
 2. **Self-Ground & Prevent Dumb Shapes (`apex:scout` + `apex:spec-challenger`)**:

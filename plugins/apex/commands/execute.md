@@ -1,5 +1,5 @@
 ---
-description: "Execute an implementation plan continuously using a compaction-proof ledger, mechanical task_brief.py extraction, per-task apex:slice-builder + apex:spec-auditor subagents, and safe ship gates"
+description: "Execute an implementation plan continuously using a compaction-proof ledger, in lean mode (build inline, one plan audit) or subagent mode (task_brief.py extraction, per-task apex:slice-builder + apex:spec-auditor), with safe ship gates"
 argument-hint: "<plan_path> [--worktree] [--inline]"
 ---
 
@@ -8,7 +8,9 @@ argument-hint: "<plan_path> [--worktree] [--inline]"
 Execute an implementation plan (`${CLAUDE_PLUGIN_ROOT}/skills/apex-execute-and-tdd/SKILL.md`) without stalling between reversible steps:
 
 1. **Initialize Ledger, Decision Log & Shared Brief Bundle**:
-   - Create `.apex/ledger/<plan-slug>.md` recording `BASE_SHA` and `Execution Mode: subagent | inline (source: ...)` (`subagent` unless `--inline` or `.apex/models.json` `delegation="inline"`), log the delegation ruling via `log_decision.py` (using plain single commands, never `&&` chains), and emit `.apex/briefs/plan-context.md`, `.apex/briefs/constraints.md`, and `.apex/briefs/task-<N>.md` in one command:
+   - Create `.apex/ledger/<plan-slug>.md` recording `BASE_SHA` and `Execution Mode: lean | subagent | inline (source: ...)`, picked by the Delegation Payoff Rule (`lean` for 1-2 tasks, `<=150` LOC, no risky area; otherwise `subagent`; `inline` only with `--inline` or `delegation="inline"`). Log the ruling via `log_decision.py` (plain single commands, never `&&` chains).
+   - **`lean`**: skip briefs. Build each task yourself with TDD, commit each task on its own, then dispatch one `apex:spec-auditor` on the whole `<base>..<head>` range and record `- [x] Plan audit (<base>..<head>) SPEC_PASS` (fix inline and re-audit on `SPEC_FAIL`). Past 5 files or ~150 changed lines since the last commit, switch the ledger to `subagent` for the remaining tasks. Then go to step 3.
+   - **`subagent`**: emit `.apex/briefs/plan-context.md`, `.apex/briefs/constraints.md`, and `.apex/briefs/task-<N>.md` in one command:
      ```bash
      python "${CLAUDE_PLUGIN_ROOT}/skills/apex-execute-and-tdd/scripts/task_brief.py" <plan_path> --emit-all .apex/briefs
      ```

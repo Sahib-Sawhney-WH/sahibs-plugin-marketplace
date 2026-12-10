@@ -32,14 +32,14 @@
 ---
 
 ## 3. Feature Playbook (`feature`)
-> **Ownership**: You own the domain design, Short Contract / Plan, and verification verdicts. Above `Surgical` (`1-2` known files, `<30 LOC`), delegate implementation to `apex:slice-builder` (1-worker floor).
+> **Ownership**: You own the domain design, Short Contract / Plan, and verification verdicts. Above `Surgical` (`1-2` known files, `<30 LOC`), the Delegation Payoff Rule decides who builds: you in `lean` mode (1-2 tasks, `<=150` LOC, no risky area, one plan audit), `apex:slice-builder` in `subagent` mode.
 
 1. **Trace & Pin Signatures at Plan/Contract Time**: Trace unfamiliar subsystems via `Agent(subagent_type="apex:scout", model="haiku", ...)` (`<400`-word brief quoting verbatim signatures + `file:line`) and pin `Consumes` / `Produces` directly in the Short Contract or Plan so dispatch never reloads source files.
 2. **Throughput Checkpoint** (evaluate all 4; mark `n/a: Surgical (<30 LOC, 1-2 files)` only on `Surgical`):
    - *Blocking first steps*: Shared types/contracts/migrations (`Consumes` / `Produces`) pinned from `apex:scout`'s verbatim `file:line` quotes before fan-out.
    - *Independent workstreams*: Disjoint file sets that run in a `parallel-wave` (target tests only per worker; integrated gate at join) vs shared files that **serialize across sequential `apex:slice-builder` calls**.
    - *Shared mutable state*: Split targets first (`Separate Before Serializing Shared State`), or create `.apex/worktrees/<branch>` anchored to `HEAD` (never built-in `isolation: worktree`).
-   - *1-Worker Floor Decomposition*: Above `Surgical`, the smallest allowed decomposition is **one `apex:slice-builder` worker** owning the coupled files (state why it is 1 worker vs N workers, e.g., *"1 worker: 4 coupled files sharing `SessionStore`"*). Never use coupling as an excuse to code inline.
+   - *Decomposition*: In `subagent` mode, the smallest decomposition is **one `apex:slice-builder` worker** owning the coupled files (state why it is 1 worker vs N workers, e.g., *"1 worker: 4 coupled files sharing `SessionStore`"*); coupling decides serial vs parallel, not whether to delegate. In `lean` mode, name the tasks and their commits.
 3. **Implement & Audit**: Dispatch `apex:slice-builder` slices with Lean Test Admission (or `/apex:arena` for competing shapes), followed by `apex:spec-auditor` after each slice.
 4. **Prove & Unslop**: Verify on the real runtime surface (`verify_evidence.py`) and dispatch `apex:deslopper` (`lean_diff_check.py`) on diffs `>=80` LOC (or run `lean_diff_check.py --git` on smaller diffs).
 

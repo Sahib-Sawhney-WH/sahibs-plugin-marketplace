@@ -1,24 +1,24 @@
 ---
 name: apex-execute-and-tdd
-description: "Executes implementation plans via compaction-proof ledgers, mechanical task_brief.py extraction, shared house rules & constraints, per-task apex:slice-builder and apex:spec-auditor subagents, and safe wave-join commits. Use on /apex:execute or approved plans."
+description: "Executes implementation plans via compaction-proof ledgers in lean mode (main session builds, one plan audit) or subagent mode (task_brief.py extraction, per-task apex:slice-builder and apex:spec-auditor, safe wave-join commits). Use on /apex:execute or approved plans."
 ---
 
 # Subagent Plan Execution, Wave-Join Commits & Pragmatic TDD
 
-> **Ownership Rule**: Once a plan is approved under `Execution Mode: subagent` (the default on plain `"approved"`, `/apex:execute`, and `autopilot` unless `--inline` or `delegation="inline"` was explicitly chosen), **every single task** dispatches to `apex:slice-builder` followed by `apex:spec-auditor` (never call `superpowers:*` skills, even on plans stored under `.superpowers/`). Main chat owns `.apex/ledger/<plan-slug>.md`, `.apex/decisions.tsv`, wave-join commits, and verdicts - **never task implementation code**.
+> **Ownership Rule**: Pick the mode with the router's Delegation Payoff Rule ([`../apex-router/SKILL.md`](../apex-router/SKILL.md)). Under `Execution Mode: subagent` (every `Architectural` plan, `3+` tasks, `>150` LOC, parallel waves, or any risky area), every task dispatches to `apex:slice-builder` followed by `apex:spec-auditor`, and main chat owns `.apex/ledger/<plan-slug>.md`, `.apex/decisions.tsv`, wave-join commits, and verdicts, never task code. Under `Execution Mode: lean` (`1-2` tasks, `<=150` LOC, no risky area), main chat builds each task and one `apex:spec-auditor` audits the whole range (section 2b). `inline` only on explicit `--inline` or `delegation="inline"`. Never call `superpowers:*` skills, even on plans stored under `.superpowers/`.
 
 ## 1. Ledger Initialization, Shared Brief Bundle & Worktree Rules
 
 1. **Initialize Ledger & Decision Trail Before Task 1**:
-   - Create `.apex/ledger/<plan-slug>.md` recording `Plan`, `Initial BASE_SHA` (`git rev-parse HEAD`), and **`Execution Mode: subagent | inline (source: <user choice | default on approval | autopilot models.json | --inline>)`**.
+   - Create `.apex/ledger/<plan-slug>.md` recording `Plan`, `Initial BASE_SHA` (`git rev-parse HEAD`), and **`Execution Mode: lean | subagent | inline (source: <payoff rule: N tasks, ~LOC, risk | user choice | --inline>)`**.
    - Log `start` and `Delegation` rows via `log_decision.py` (using **plain, single commands** - never `&&` chains):
      ```bash
      python "${CLAUDE_SKILL_DIR}/scripts/log_decision.py" --start "Exit Predicate: <exact checks>"
      ```
      ```bash
-     python "${CLAUDE_SKILL_DIR}/scripts/log_decision.py" --phase ruling --decision "Delegation: subagent (every task -> apex:slice-builder + apex:spec-auditor)" --why "Default subagent execution for multi-task plan" --result kept
+     python "${CLAUDE_SKILL_DIR}/scripts/log_decision.py" --phase ruling --decision "Execution Mode: subagent (each task -> apex:slice-builder + apex:spec-auditor)" --why "4 tasks, ~320 LOC: past the lean limit" --result kept
      ```
-2. **Generate Shared Context, Shared Constraints & Task Briefs (`task_brief.py`)**:
+2. **Generate Shared Context, Shared Constraints & Task Briefs (`task_brief.py`, `subagent` mode only)**:
    - Do **not** hand-write `HOUSE-RULES.md`, `AUDITOR.md`, or 7-field briefs, and do **not** read target source files in the orchestrator before dispatch. Run once:
      ```bash
      python "${CLAUDE_SKILL_DIR}/scripts/task_brief.py" <plan_path> --emit-all .apex/briefs
@@ -30,7 +30,7 @@ description: "Executes implementation plans via compaction-proof ledgers, mechan
 
 ---
 
-## 2. Literal Dispatch Loop & Parallel-Wave Commit Protocol
+## 2. Literal Dispatch Loop & Parallel-Wave Commit Protocol (`subagent` mode)
 
 Resolve role models from `.apex/models.json` (`roles.scout.claude`, `roles.builder.claude`, `roles.judge.claude`; **omit `model` if set to `"inherit"`**; `balanced` defaults: `"haiku"`, `"sonnet"`, `"opus"`). For **every** wave produced by `task_brief.py`:
 
@@ -62,16 +62,24 @@ Resolve role models from `.apex/models.json` (`roles.scout.claude`, `roles.build
    ```
    - Invoke `apex:adversarial-judge` on high-risk slices and final `ARCHITECTURAL` gates. Update `.apex/ledger/<plan-slug>.md`, log rulings via `log_decision.py`, and pause **only** on the 4 Hard Gates.
 
+## 2b. `lean` Mode: Build Inline, Audit Once
+
+1. Build each task yourself with the TDD loop in section 4, and commit each task on its own with plain single git commands, recording `<task_base>..<task_head>` on its ledger line (`- [x] Task 1: ... (\`a1b2c3d..f4e5d6c\`)`).
+2. After the last task, add `- [ ] Plan audit (<plan_base>..<plan_head>)` to the ledger and dispatch one `apex:spec-auditor` on that whole range against the plan file and [references/auditor-house-rules.md](./references/auditor-house-rules.md). Record its verdict on that line (`SPEC_PASS` / `SPEC_FAIL`).
+3. On `SPEC_FAIL`, fix inline, commit, and re-audit the fix range on the same line until `SPEC_PASS`. The Stop hook sends you back if a `lean` plan finishes without a passing plan audit (`LEDGER-005`).
+4. If the work outgrows `lean` (past `5` files or `~150` changed lines since the last commit, or it reaches a risky area), set `Execution Mode: subagent` in the ledger, log the ruling, and dispatch the remaining tasks per section 2.
+
 ---
 
 ## 3. Rationalization Rebuttal Table (Zero Inline Drift)
 
 | Common Rationalization | Why It Fails & Mandatory Action |
 | :--- | :--- |
-| *"You approved inline execution"* (inferred from plain `"approved"` or autopilot silence) | Plain `"approved"` and `autopilot` both default to **`subagent`** (`apex:execute`), never `inline`. Inline is allowed **only** on explicit Option 2 / `--inline` or `delegation="inline"`. |
+| *"You approved inline execution"* (inferred from plain `"approved"` or autopilot silence) | Plain `"approved"` and `autopilot` accept the mode the Delegation Payoff Rule picks (`lean` or `subagent`), never `inline`. Inline (no audit) is allowed **only** on explicit Option 2 / `--inline` or `delegation="inline"`. |
+| *"This 4-task plan is basically small, I'll run it lean"* | `lean` is `1-2` tasks, `<=150` LOC, no risky area. Past that the main context fills and per-task audits catch drift early, so it runs `subagent`. |
 | *"Tasks 2-5 are sequential / share `UploadGate.cs`, so subagents can't help"* | Shared files forbid *parallel* dispatch, NOT *subagent* dispatch. `task_brief.py` schedules them as `serial` waves - one fresh `apex:slice-builder` at a time. |
 | *"The judgment calls need the source in front of me"* | Signatures were pinned at plan time (`task_brief.py`). If a worker hits an unpinned contract, it returns `NEEDS_CONTEXT`; make a narrow ruling and re-dispatch `apex:slice-builder`. |
-| *"I'll do one subagent review at the end instead of per task"* | Deferring `apex:spec-auditor` lets early interface drift and test bloat compound across downstream tasks. Audit each task's `<base>..<head>` commit range immediately. |
+| *"I'll do one subagent review at the end instead of per task"* (in `subagent` mode) | On `3+` tasks, deferring `apex:spec-auditor` lets early interface drift and test bloat compound across downstream tasks. Audit each task's `<base>..<head>` range immediately. The single plan audit is only for `lean`. |
 | *"Writing briefs / house rules is overhead"* | `task_brief.py --emit-all .apex/briefs` generates `plan-context.md`, `constraints.md`, and every `task-<N>.md` (linked to shipped `builder-house-rules.md` & `auditor-house-rules.md`) in one command. |
 | *"The generic `Agent` tool description says not to spawn unless asked"* | Loading `apex:execute`, `/apex:autopilot`, or an approved subagent-mode plan **is** the user's explicit instruction to dispatch `apex:*` workers. |
 

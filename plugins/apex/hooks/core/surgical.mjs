@@ -2,15 +2,18 @@
  * Apex Surgical ceiling (`hooks/core/surgical.mjs`)
  * =================================================
  * Check id `surgical-ceiling` (Claude Code only, main session only, `delegation="subagent"`).
- * The router lets the main session edit inline only for `Surgical` work: 1-2 files and <30 LOC.
- * This tracks the main session's own code/config edits since the last commit and denies the edit
- * that would cross that ceiling, so `Tactical` work goes to `apex:slice-builder`.
+ * The router's Delegation Payoff Rule lets the main session build `Surgical` work (1-2 files,
+ * <30 LOC) and, once a ledger records `Execution Mode: lean`, short `Tactical` work (up to 5 files,
+ * <150 LOC per commit). This tracks the main session's own code/config edits since the last commit
+ * and denies the edit that would cross the active ceiling, so larger work picks a mode or is
+ * dispatched to `apex:slice-builder`.
  *
  * - Counts per task, not per session: the tally resets when HEAD moves or after 2h without edits.
  * - Ignores docs (`.md`, `.mdx`, `.rst`, `.txt`, `.adoc`), `.apex/`, `docs/apex/`, and files
  *   outside the repo.
  * - Off when a recent ledger records `Execution Mode: inline`, when `.apex/models.json` sets
  *   `delegation: "inline"`, or while a subagent plan is mid-run (`orchestrator-edits` owns that).
+ * - The `lean` ceiling applies only while a `lean` ledger still has an open (`- [ ]`) line.
  * State lives in the OS temp folder (`apex-hooks/`), never in the repo.
  */
 
@@ -21,8 +24,10 @@ import { tmpdir } from 'node:os';
 import { extname, isAbsolute, join, relative, resolve } from 'node:path';
 import { ledgerMode, recentLedgers } from './checks.mjs';
 
-const MAX_FILES = 2;
-const MAX_LINES = 30;
+const CEILINGS = {
+  surgical: { files: 2, lines: 30 },
+  lean: { files: 5, lines: 150 },
+};
 const IDLE_RESET_MS = 2 * 60 * 60 * 1000;
 const DOC_EXTS = new Set(['.md', '.mdx', '.rst', '.txt', '.adoc']);
 
@@ -94,9 +99,14 @@ function readState(path) {
   }
 }
 
-function inlineChosen(cwd, delegation) {
-  if (delegation === 'inline') return true;
-  return recentLedgers(cwd).some(({ text }) => ledgerMode(text, '') === 'inline');
+/** 'inline' (no ceiling), 'lean' (short Tactical ceiling), or 'surgical', from config and recent ledgers. */
+function activeMode(cwd, delegation) {
+  if (delegation === 'inline') return 'inline';
+  const ledgers = recentLedgers(cwd);
+  if (ledgers.some(({ text }) => ledgerMode(text, '') === 'inline')) return 'inline';
+  // A lean ledger raises the ceiling only while its plan is open (an unchecked task or plan audit line).
+  const openLean = ledgers.some(({ text }) => ledgerMode(text, '') === 'lean' && /^\s*[-*]\s*\[ \]/m.test(text));
+  return openLean ? 'lean' : 'surgical';
 }
 
 /**
@@ -106,7 +116,10 @@ function inlineChosen(cwd, delegation) {
 export function checkSurgicalCeiling(event, call, delegation) {
   if (call.agentId || call.paths.length === 0) return null;
   const files = call.paths.map((p) => countedPath(call.cwd, p)).filter(Boolean);
-  if (files.length === 0 || inlineChosen(call.cwd, delegation)) return null;
+  if (files.length === 0) return null;
+  const mode = activeMode(call.cwd, delegation);
+  if (mode === 'inline') return null;
+  const ceiling = CEILINGS[mode];
 
   const path = stateFile(call.cwd, event.session_id);
   const now = Date.now();
@@ -117,15 +130,17 @@ export function checkSurgicalCeiling(event, call, delegation) {
 
   const nextFiles = [...new Set([...state.files, ...files])];
   const nextLines = state.lines + editLines(event, call.cwd);
-  if (nextFiles.length > MAX_FILES || nextLines >= MAX_LINES) {
+  if (nextFiles.length > ceiling.files || nextLines >= ceiling.lines) {
+    const where = `this edit takes the main session to ${nextFiles.length} file(s) and ~${nextLines} changed lines since the last commit (${nextFiles.join(', ')})`;
     return {
       id: 'surgical-ceiling',
       decision: 'deny',
       reason:
-        `Apex: this edit takes the main session to ${nextFiles.length} file(s) and ~${nextLines} changed lines since the last commit ` +
-        `(${nextFiles.join(', ')}). That is past Surgical (1-2 files, <30 LOC), so it is Tactical work: post a Short Contract ` +
-        '(Goal, Non-Goals, Proof Command) and dispatch `apex:slice-builder`. To work inline instead, ask the user; if they choose inline, ' +
-        'record `Execution Mode: inline (source: user choice)` in `.apex/ledger/<slug>.md`.',
+        mode === 'lean'
+          ? `Apex: ${where}. That is past \`lean\` (up to 5 files, <150 LOC per commit), so per the Delegation Payoff Rule the rest of this plan runs \`subagent\`: ` +
+            'set `Execution Mode: subagent` in `.apex/ledger/<slug>.md`, log the ruling, and dispatch the remaining tasks to `apex:slice-builder` + `apex:spec-auditor`. If you can finish this task smaller, commit what you have first.'
+          : `Apex: ${where}. That is past Surgical (1-2 files, <30 LOC), so it is Tactical work: post a Short Contract (Goal, Non-Goals, Proof Command) and pick the mode with the Delegation Payoff Rule. ` +
+            'For 1-2 tasks under ~150 LOC with no risky area, record `Execution Mode: lean (source: payoff rule, ...)` in `.apex/ledger/<slug>.md` and keep building, then run one `apex:spec-auditor` plan audit. Otherwise dispatch `apex:slice-builder`. If the user chose inline, record `Execution Mode: inline (source: user choice)`.',
     };
   }
 

@@ -9,7 +9,7 @@
 | **Upfront Gate (`adaptive`)** | None - execute inline | 3-bullet **Short Contract** + checklist | **Socratic Spec + Plan + Execution Choice (`Subagent-driven` default vs `Inline`)** |
 | **Upfront Gate (`autopilot`)** | None - execute inline | Falsifiable Exit Predicate + delegation ruling in `.apex/decisions.tsv` | `apex:scout` + `apex:spec-challenger` + Plan + delegation ruling in `.apex/decisions.tsv` |
 | **Upfront Gate (`collaborative`)** | None - execute inline | **Short Contract** + Execution Choice + Sign-Off | Full Spec + Plan + Execution Choice + Sign-Off |
-| **Subagents (`delegation="subagent"`)** | `0` `Agent` calls (inline) | **1-Worker Floor**: `>=1` `apex:slice-builder` + `apex:spec-auditor` (+ `apex:scout` / `apex:investigator` as needed) | **Every Plan Task**: `task_brief.py` -> `apex:slice-builder` + `apex:spec-auditor` (+ `apex:adversarial-judge` + `apex:deslopper`) |
+| **Subagents (`delegation="subagent"`)** | `0` `Agent` calls (inline) | **Payoff Rule**: `lean` (1-2 tasks, `<=150` LOC, no risky area: build inline, 1 `apex:spec-auditor` plan audit) or `subagent` (`apex:slice-builder` + `apex:spec-auditor` per task), plus `apex:scout` / `apex:investigator` as needed | **Every Plan Task**: `task_brief.py` -> `apex:slice-builder` + `apex:spec-auditor` (+ `apex:adversarial-judge` + `apex:deslopper`) |
 | **Worktree** | Current checkout | Current checkout | Current checkout (or opt-in `.apex/worktrees/<branch>` anchored to `HEAD` - never built-in `isolation: worktree`) |
 | **Exit Gate** | Proof command + zero-slop diff | Safe suite gate + `lean_diff_check.py` | `verify_evidence.py --ship` + `lean_diff_check.py` + 2-stage review |
 

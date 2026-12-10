@@ -4,11 +4,11 @@
 ```markdown
 # Apex Ledger - Plan: docs/apex/plans/2026-12-04-feature.md
 Initial BASE_SHA: a1b2c3d
-Execution Mode: subagent (source: default on approval -> loaded `apex:execute`)
+Execution Mode: subagent (source: payoff rule - 4 tasks, ~320 LOC, auth middleware)
 Brief Bundle: `.apex/briefs/plan-context.md` | `.apex/briefs/constraints.md`
 
 ## Rulings
-- Delegation: subagent - every plan task dispatches to `apex:slice-builder` + `apex:spec-auditor` - logged to `.apex/decisions.tsv`.
+- Execution Mode: subagent - each task dispatches to `apex:slice-builder` + `apex:spec-auditor` - logged to `.apex/decisions.tsv`.
 - Ruling: Use UTC ISO-8601 strings on wire - matches existing `orders.py:42` - low cost if changed.
 
 ## Task Log
@@ -16,6 +16,18 @@ Brief Bundle: `.apex/briefs/plan-context.md` | `.apex/briefs/constraints.md`
 - [x] Task 2: Slug formatter (`f4e5d6c..9a8b7c6`, Wave 1 `parallel-wave`, brief=`.apex/briefs/task-2.md`) - `apex:slice-builder` DONE (left uncommitted), committed at wave join, `apex:spec-auditor` SPEC_PASS (suite gate: 24 passed)
 - [ ] Task 3: Auth middleware (in progress, base `9a8b7c6`, Wave 2 `serial`, brief=`.apex/briefs/task-3.md`)
 - [ ] Task 4: Rate limiter (`9a8b7c6..4d3e2f1`, Wave 2 `serial`) - `apex:spec-auditor` AUDIT_PENDING
+```
+
+A `lean` ledger (short Tactical work, built in the main session) looks like this:
+```markdown
+# Apex Ledger - Short Contract: retry header parsing
+Initial BASE_SHA: 7c1d2e3
+Execution Mode: lean (source: payoff rule - 2 tasks, ~90 LOC, no risky area)
+
+## Task Log
+- [x] Task 1: Parse Retry-After seconds and dates (`7c1d2e3..8d2e3f4`)
+- [x] Task 2: Use it in the backoff loop (`8d2e3f4..9e3f4a5`)
+- [x] Plan audit (`7c1d2e3..9e3f4a5`) - `apex:spec-auditor` SPEC_PASS
 ```
 
 When you dispatch `apex:spec-auditor` on a commit range, append `AUDIT_PENDING` to that task line; when a builder is working a `SPEC_FAIL` fix round, append `FIXING`. Replace the marker with the verdict when the worker returns. Keep one checklist line per task (`- [ ] Task 5b: ...` labels are fine) and write the mode as `Execution Mode: subagent|inline`; table-format ledgers cannot be checked. The `Stop` hook (`ledger-stop`) treats a range with no verdict, or with `SPEC_FAIL` as its latest verdict, as unfinished unless `AUDIT_PENDING` comes after that verdict.
@@ -48,8 +60,8 @@ Builders sharing one checkout share one `.git/index`, so `parallel-wave` builder
 5. Dispatch `apex:spec-auditor` against each task's clean `<base>..<head>` range!
 *(Alternative when a task itself requires git index/branch operations: create one `.apex/worktrees/task-<N>` per builder from `HEAD` and cherry-pick each commit at wave join.)*
 
-### C. For Planless `Tactical` Work (1-Worker Floor Above `Surgical`)
-Write `.apex/briefs/tactical-1.md` (`Goal`, `Execution Mode: serial`, `Builder House Rules` path, `Files Owned`, `Entry-Point Boundary`, `Consumes / Produces`, `Verify`) and pass that path to `apex:slice-builder`.
+### C. For Planless `Tactical` Work
+In `lean` mode, build it yourself and record one `- [ ] Plan audit (<base>..<head>)` line for the single `apex:spec-auditor` pass (see `SKILL.md` section 2b). In `subagent` mode, write `.apex/briefs/tactical-1.md` (`Goal`, `Execution Mode: serial`, `Builder House Rules` path, `Files Owned`, `Entry-Point Boundary`, `Consumes / Produces`, `Verify`) and pass that path to `apex:slice-builder`.
 
 ---
 
@@ -77,7 +89,7 @@ Read role models from `.apex/models.json` (`roles.scout.claude`, `roles.builder.
 }
 ```
 
-### 3. `apex:slice-builder` (`builder` role - every plan task & Tactical 1-worker floor)
+### 3. `apex:slice-builder` (`builder` role - each task in `subagent` mode)
 ```json
 {
   "subagent_type": "apex:slice-builder",

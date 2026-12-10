@@ -1277,6 +1277,51 @@ class TestApexEnforcementHooks:
                          "tool_input": {"file_path": str(temp_dir / "src" / "f.py"), "old_string": "a", "new_string": "b"}},
                          temp_dir, env_extra={**env, "APEX_ENFORCE_SKIP": "surgical-ceiling"}) is None
 
+    def test_lean_mode_raises_the_ceiling_and_requires_one_plan_audit(self, temp_dir):
+        git = ["git", "-c", "user.email=a@b.c", "-c", "user.name=t", "-C", str(temp_dir)]
+        subprocess.run(["git", "init", "-q", str(temp_dir)], check=True)
+        subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", "init"], check=True)
+        env = {"APEX_STATE_DIR": str(temp_dir / ".state")}
+        ledger = temp_dir / ".apex" / "ledger" / "retry.md"
+        ledger.parent.mkdir(parents=True)
+
+        def edit(rel, lines=2, session="s1"):
+            body = "\n".join(f"x{i}" for i in range(lines))
+            payload = {"session_id": session, "cwd": str(temp_dir), "tool_name": "Edit",
+                       "tool_input": {"file_path": str(temp_dir / rel), "old_string": "a", "new_string": body}}
+            return _decision("claude", _run_hook(PRE_TOOL_HOOK, payload, temp_dir, env_extra=env))
+
+        def stop():
+            out = _run_hook(STOP_HOOK, {"cwd": str(temp_dir), "stop_hook_active": False}, temp_dir, env_extra=env)
+            return (out or {}).get("reason", "")
+
+        head = "# Apex Ledger - Short Contract: retry\nExecution Mode: lean (source: payoff rule - 2 tasks, ~90 LOC)\n"
+        ledger.write_text(head + "- [ ] Task 1: Parse header\n- [ ] Task 2: Use it\n", encoding="utf-8")
+        assert all(edit(f"src/m{i}.py", lines=20) is None for i in range(5)), "lean allows 5 files and ~100 lines"
+        out = _run_hook(PRE_TOOL_HOOK, {"session_id": "s1", "cwd": str(temp_dir), "tool_name": "Edit",
+                        "tool_input": {"file_path": str(temp_dir / "src" / "m6.py"), "old_string": "a", "new_string": "b"}}, temp_dir, env_extra=env)
+        assert _decision("claude", out) == "deny" and "past `lean`" in out["hookSpecificOutput"]["permissionDecisionReason"]
+        assert edit("src/big.py", lines=160, session="s2") == "deny", "~150 changed lines crosses the lean ceiling"
+        assert stop() == "", "an open lean plan does not need its audit yet"
+
+        ledger.write_text(head + "- [x] Task 1: Parse header (`a1b2c3d..f4e5d6c`)\n- [x] Task 2: Use it (`f4e5d6c..9a8b7c6`)\n", encoding="utf-8")
+        assert "LEDGER-005" in stop(), "a finished lean plan needs its plan audit"
+        assert edit("src/z1.py", session="s3") is None and edit("src/z2.py", session="s3") is None
+        assert edit("src/z3.py", session="s3") == "deny", "a finished lean ledger no longer raises the ceiling"
+
+        ledger.write_text(ledger.read_text(encoding="utf-8") + "- [ ] Plan audit (`a1b2c3d..9a8b7c6`) - `apex:spec-auditor` SPEC_FAIL\n", encoding="utf-8")
+        assert "LEDGER-002" in stop() and "Plan audit" in stop()
+        ledger.write_text(ledger.read_text(encoding="utf-8").replace("SPEC_FAIL", "SPEC_FAIL, fix `9a8b7c6..1111111` SPEC_PASS").replace("- [ ] Plan audit", "- [x] Plan audit"), encoding="utf-8")
+        assert stop() == "", "a passing plan audit clears the lean ledger"
+
+    def test_delegation_payoff_rule_replaces_the_one_worker_floor(self):
+        router = (PLUGIN_ROOT / "skills" / "apex-router" / "SKILL.md").read_text(encoding="utf-8")
+        assert "## Delegation Payoff Rule" in router and "| Short `Tactical`: `1-2` tasks, `<=150` changed LOC, no risky area | `lean` |" in router
+        stale = [p.relative_to(PLUGIN_ROOT).as_posix() for p in PLUGIN_ROOT.rglob("*")
+                 if p.is_file() and p.suffix in {".md", ".mjs", ".py", ".json"} and "tests" not in p.parts
+                 and re.search(r"1-[Ww]orker [Ff]loor", p.read_text(encoding="utf-8", errors="ignore"))]
+        assert stale == [], f"old 1-worker floor wording left in {stale}"
+
     def test_critical_plan_findings_block_and_code_findings_stay_advisory(self, temp_dir):
         plan = temp_dir / "docs" / "apex" / "plans" / "p.md"
         plan.parent.mkdir(parents=True)
@@ -1294,6 +1339,11 @@ class TestApexEnforcementHooks:
     def test_installer_self_test(self):
         proc = subprocess.run([sys.executable, str(INSTALL_HOOKS_PATH), "--self-test"], capture_output=True, text=True, timeout=30, check=False)
         assert proc.returncode == 0, proc.stdout + proc.stderr
+
+    def test_guard_replay_self_test(self):
+        script = PLUGIN_ROOT / "scripts" / "replay_guard.mjs"
+        proc = subprocess.run(["node", str(script), "--self-test"], capture_output=True, text=True, timeout=60, check=False)
+        assert proc.returncode == 0 and "PASS" in proc.stdout, proc.stdout + proc.stderr
 
 
 class TestTaskBriefAndDelegationInvariants:
