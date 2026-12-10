@@ -18,7 +18,7 @@ Claude Code enforces Apex rules through the plugin's hooks. To get the same guar
 python "${CLAUDE_PLUGIN_ROOT}/scripts/install_hooks.py" --host all
 ```
 
-Antigravity has no user-level hook file, so it is per repo: `--host antigravity --scope repo --repo .`.
+That is user scope (you, every repo). For everyone who clones the repo, use `--scope project --repo .` and commit `.apex/hooks/` and the agent configs; for you in this repo only, use `--scope local --repo .`. Antigravity has no user-level hook file, so it needs project or local scope.
 
 Skip individual checks with `.apex/models.json` `"enforce": ["!<check-id>"]` (ids: `git-chain`, `hard-gates`, `shell-writes`, `subagent-git`, `orchestrator-edits`, `surgical-ceiling`, `plan-block`, `ledger-stop`) or turn all off with `"enforce": "off"`. Mark extra clusters as local for the `hard-gates` check with `"localKube": ["<context-name>", "~/path/to/kubeconfig-or-folder/"]`; clusters whose API server is loopback (`127.0.0.1`, `localhost`) are already local. Rerunning setup keeps `enforce` and `localKube`.
 

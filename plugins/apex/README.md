@@ -62,14 +62,15 @@ Shell checks see through wrappers and nested shells: `timeout 60`, `env X=1`, `t
 
 Opt out per repo with `.apex/models.json` `"enforce": ["!hard-gates"]` (or `"enforce": "off"`), or per shell with `APEX_ENFORCE_SKIP=hard-gates,shell-writes` / `APEX_ENFORCE=off`.
 
-**Other agents**: Claude Code loads these hooks from the plugin. For Codex, Copilot CLI, Cursor, and Gemini CLI, register the same guards once per machine in each agent's user-level config, so nothing is written into your repos (existing hooks are kept; re-running is safe):
+**Other agents**: Claude Code loads these hooks from the plugin. For Codex, Copilot CLI, Cursor, Gemini CLI, and Antigravity, `install_hooks.py` registers the same guards using the same three scopes as Claude Code's plugin install (existing hooks are kept; re-running is safe):
 
 ```bash
-python "${CLAUDE_PLUGIN_ROOT}/scripts/install_hooks.py" --host all    # or --host codex|copilot|cursor|gemini
-python "${CLAUDE_PLUGIN_ROOT}/scripts/install_hooks.py" --host antigravity --scope repo --repo .    # Antigravity has no user-level hook file
+python "${CLAUDE_PLUGIN_ROOT}/scripts/install_hooks.py" --host all                              # user: you, every repo (Antigravity has no user file, so it is skipped)
+python "${CLAUDE_PLUGIN_ROOT}/scripts/install_hooks.py" --host all --scope project --repo .     # project: everyone who clones; commit .apex/hooks/ and the configs
+python "${CLAUDE_PLUGIN_ROOT}/scripts/install_hooks.py" --host all --scope local --repo .       # local: you, this repo only; files listed in .git/info/exclude
 ```
 
-The guards are copied to `~/.apex/hooks/` and every config points there, never at the versioned plugin folder. Re-run the first command after updating Apex to refresh that copy. `--uninstall` removes the entries (and `~/.apex/hooks/` with `--host all`).
+The guards are copied (to `~/.apex/hooks/` for user scope, `.apex/hooks/` in the repo otherwise) and every config points at the copy, never at the versioned plugin folder; repo-scope commands use paths that work on any clone. Re-run after updating Apex to refresh the copy (and commit it again for project scope). Local scope skips any agent whose config file is already committed. Use one scope per repo, or the guards run twice. `--uninstall` removes the entries, and with `--host all` the copy too.
 
 Hosts without a reliable "ask" decision from hooks (Codex, Cursor) block Hard Gates instead and tell the agent to have the user run the command. Cursor, Copilot, and Antigravity cannot block after an edit, so `plan-block` findings arrive as context there.
 
