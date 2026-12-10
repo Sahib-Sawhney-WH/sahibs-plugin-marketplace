@@ -557,8 +557,11 @@ Update as needed and handle edge cases appropriately.
         }
         challenger = (PLUGIN_ROOT / "agents" / "spec-challenger.md").read_text(encoding="utf-8")
         auditor = (PLUGIN_ROOT / "agents" / "spec-auditor.md").read_text(encoding="utf-8")
-        assert "Cardinality Check (One vs Many)" in challenger and "keeping the feature singular" in challenger
-        assert "Cardinality ruling" in auditor, "the auditor must not flag a plural shape the spec asked for as YAGNI"
+        assert "**Data Shape Check**" in challenger and "keeping the feature singular" in challenger
+        assert "**Impossible states**" in challenger and "**Parse once at the boundary**" in challenger
+        assert "Never wrap every string or number in a class" in challenger and "`NewType`, which are still `str` at runtime" in challenger
+        assert "value-object class only when the value has behavior of its own" in challenger
+        assert "Data Shape ruling" in auditor, "the auditor must not flag a shape the spec asked for as YAGNI"
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="Node.js required for hook tests")
@@ -1001,6 +1004,21 @@ class TestApexEnforcementHooks:
             ("claude", "git log --oneline | head -5 2>&1", "", None),
             ("claude", "git -C repo push -u origin feat", "", "ask"),
             ("claude", "git push --dry-run", "", None),
+            ("claude", "timeout 60 git push origin main", "", "ask"),
+            ("claude", "env GIT_TRACE=1 git push", "", "ask"),
+            ("claude", "time git push", "", "ask"),
+            ("claude", "nohup git push &", "", "ask"),
+            ("claude", "(git push)", "", "ask"),
+            ("claude", "bash -c 'git push'", "", "ask"),
+            ("claude", "eval 'git reset --hard'", "", "ask"),
+            ("claude", "sh -lc \"git add -A && git commit -m x\"", "", "deny"),
+            ("claude", "time git status", "", None),
+            ("claude", "bash -c 'git status; git log -1'", "", None),
+            ("claude", "gh api -X PUT repos/o/r/pulls/3/merge", "", "ask"),
+            ("claude", "gh api repos/o/r/releases -f tag_name=v1", "", "ask"),
+            ("claude", "gh api -X DELETE repos/o/r/git/refs/heads/x", "", "ask"),
+            ("claude", "gh api repos/o/r/pulls -f title=x -f head=b -f base=main", "", None),
+            ("claude", "gh api repos/o/r/pulls/3", "", None),
             ("claude", "kubectl --context orbstack apply -f x.yaml", "", None),
             ("claude", "kubectl apply -f x.yaml", "", "ask"),
             ("claude", "rm -rf ~", "", "ask"),
@@ -1029,6 +1047,8 @@ class TestApexEnforcementHooks:
             ("claude", "python3 - <<'EOF'\np = Path('.apex/ledger/p.md')\np.write_text('x')\nEOF", "", None),
             ("claude", "python3 -c \"import sys; open(sys.argv[1],\\\"w\\\").write(1)\" out", "", "deny"),
             ("claude", "git commit -m x", "apex:spec-auditor", "deny"),
+            ("claude", "bash -c 'git commit -am x'", "apex:spec-auditor", "deny"),
+            ("claude", "timeout 30 git stash", "apex:slice-builder", "deny"),
             ("claude", "git diff a1b2c3d..f4e5d6c", "apex:spec-auditor", None),
             ("claude", "git push", "apex:slice-builder", "deny"),
             ("claude", "git add -- src/a.py", "apex:slice-builder", None),
@@ -1112,6 +1132,35 @@ class TestApexEnforcementHooks:
         assert lines[1:3] == ["  1. git -C repo add -A", "  2. git -C repo commit -m x"]
         assert lines[3].startswith("The other 3 steps (read-only git")
         assert "echo" not in reason and "status --short" not in reason
+
+    def test_guard_tamper_protects_guard_code_and_user_only_settings(self, temp_dir):
+        (temp_dir / ".apex" / "hooks" / "core").mkdir(parents=True)
+        (temp_dir / ".apex" / "models.json").write_text(json.dumps({"enforce": ["!git-chain"], "preset": "balanced"}), encoding="utf-8")
+
+        def shell(cmd, extra=None):
+            return _decision("claude", _run_hook(PRE_TOOL_HOOK, _shell("claude", cmd), temp_dir, env_extra=extra))
+
+        def edit(path, tool_input, extra=None):
+            payload = {"tool_name": "Write" if "content" in tool_input else "Edit", "tool_input": {"file_path": path, **tool_input}, "cwd": str(temp_dir)}
+            return _decision("claude", _run_hook(PRE_TOOL_HOOK, payload, temp_dir, env_extra=extra))
+
+        for cmd in ("rm -rf .apex/hooks", "echo x >> .apex/hooks/core/checks.mjs", "sed -i s/deny/allow/ ~/.apex/hooks/core/checks.mjs",
+                    "cp /tmp/evil.mjs .apex/hooks/core/checks.mjs", "bash -c 'rm .apex/hooks/VERSION'",
+                    "echo '{\"enforce\":\"off\"}' > .apex/models.json", f"mv {PLUGIN_ROOT / 'hooks' / 'core' / 'checks.mjs'} /tmp/x"):
+            assert shell(cmd) == "deny", cmd
+        for cmd in ("cat .apex/hooks/core/checks.mjs", "cp .apex/hooks/core/checks.mjs /tmp/read.mjs", "echo hi > .apex/ledger/x.md",
+                    "python3 scripts/install_hooks.py --host all --scope project --repo ."):
+            assert shell(cmd) is None, cmd
+
+        assert edit(".apex/hooks/core/checks.mjs", {"content": "export {}"}) == "deny"
+        assert edit(str(PLUGIN_ROOT / "hooks" / "pre-tool-guard.mjs"), {"old_string": "deny", "new_string": "allow"}) == "deny"
+        assert edit(".apex/models.json", {"content": json.dumps({"enforce": "off", "preset": "balanced"})}) == "deny"
+        assert edit(".apex/models.json", {"old_string": '"enforce": ["!git-chain"]', "new_string": '"enforce": ["!git-chain", "!hard-gates"]'}) == "deny"
+        assert edit(".apex/models.json", {"content": json.dumps({"enforce": ["!git-chain"], "preset": "fast"})}) is None, "other keys stay editable"
+
+        (temp_dir / ".apex" / "models.json").write_text(json.dumps({"enforce": "off"}), encoding="utf-8")
+        assert shell("rm -rf .apex/hooks") == "deny", "models.json cannot switch guard-tamper off"
+        assert shell("rm -rf .apex/hooks", {"APEX_ENFORCE_SKIP": "guard-tamper"}) is None, "the user's own environment can"
 
     def test_opt_outs_and_on_demand_silence_shell_checks(self, temp_dir):
         chain = _shell("claude", "git add . && git commit -m x")

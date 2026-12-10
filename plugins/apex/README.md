@@ -1,4 +1,4 @@
-# Apex (`v1.4.6`)
+# Apex (`v1.5.0`)
 
 [![Validate Plugins](https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace/actions/workflows/ci.yml/badge.svg)](https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace/actions/workflows/ci.yml)
 
@@ -28,7 +28,7 @@ For Cursor marketplace installs, add `Sahib-Sawhney-WH/sahibs-plugin-marketplace
 
 ---
 
-## How It Works (`v1.4.6`)
+## How It Works (`v1.5.0`)
 
 Small changes should not get stuck in a 20-minute spec loop, and multi-task plans should never drift into 9-task inline context bloat. Under `delegation="subagent"` (default), the main chat owns the architecture, Short Contract or Plan, `.apex/ledger/`, `.apex/decisions.tsv`, and verdicts - **never production code above `Surgical`**:
 
@@ -43,28 +43,35 @@ Small changes should not get stuck in a 20-minute spec loop, and multi-task plan
 
 Guardrails are active by default (`--activation always`), and every hook runs in Node.js (~30-40ms, no Python startup). To keep Apex dormant in a repo until you type `/apex:*`, run `/apex:setup --activation on-demand`; to default a repo to inline execution, run `/apex:setup --delegation inline`.
 
-### Enforced Rules (`v1.4.6`)
+### Enforced Rules (`v1.5.0`)
 
 Skill text tells the model what to do; these hooks stop it when it drifts. Each check returns a real deny, ask, or block decision on the host, not advice:
 
 | Check id | Hook | Rule enforced |
 | :--- | :--- | :--- |
 | `git-chain` | PreToolUse (shell) | Each git command that changes the repo runs as its own call: denies it joined with `&&`, `\|\|`, `;`, `&`, or newlines. Read-only git (`status`, `log`, `diff`, `show`, `rev-parse`, `rev-list`, `ls-remote`, ...) may chain; quotes, heredoc bodies, and pipes are fine. The deny lists only the repo-changing commands to split out (folding `cd <dir>` into `git -C <dir>`); the rest may stay chained. |
-| `hard-gates` | PreToolUse (shell) | Asks for human approval on `git push`, `gh pr merge`, releases, destructive git (`reset --hard`, `clean -f`, `branch -D`, `checkout .`), `kubectl`/`helm` writes to a non-local cluster (local means the target context's API server is loopback, as with Lima, k3d, kind and OrbStack, or a `--context` like `orbstack`/`kind-*`, or an entry in `.apex/models.json` `"localKube"`: context names or kubeconfig paths such as `["dev-k3s", "~/.lima/"]`), `terraform`/`tofu apply`, cloud deploys, package publishes, `rm -rf` on root/home/parent/`.git`, and `DROP`/`TRUNCATE` SQL. Applies in every gear, autopilot included. When a gated step sits in a multi-step command, the prompt lists which steps tripped the gate (`step 3: kubectl apply ...`); approving still runs the whole command, since later steps often depend on earlier ones. |
+| `hard-gates` | PreToolUse (shell) | Asks for human approval on `git push`, `gh pr merge`, releases, destructive git (`reset --hard`, `clean -f`, `branch -D`, `checkout .`), `kubectl`/`helm` writes to a non-local cluster (local means the target context's API server is loopback, as with Lima, k3d, kind and OrbStack, or a `--context` like `orbstack`/`kind-*`, or an entry in `.apex/models.json` `"localKube"`: context names or kubeconfig paths such as `["dev-k3s", "~/.lima/"]`), `terraform`/`tofu apply`, cloud deploys, package publishes, `rm -rf` on root/home/parent/`.git`, and `DROP`/`TRUNCATE` SQL. Applies in every gear, autopilot included. When a gated step sits in a multi-step command, the prompt lists which steps tripped the gate (`step 3: kubectl apply ...`); approving still runs the whole command, since later steps often depend on earlier ones. `gh api` merges, releases, ref and workflow writes, and any `DELETE` are gated too. |
 | `shell-writes` | PreToolUse (shell) | Denies file writes that bypass the edit checks: inline `python`/`node` scripts that write files, `sed -i`/`perl -i`, and any command's redirect into a source, plan, or doc file, or into a target hidden behind a variable (`> "$F"`). Output of a committed script or a build/test tool (`python gen.py > data.json`, `npm run ...`) is generated data and allowed. Files in the OS temp folder (`/tmp`, macOS `$TMPDIR`/`/private/tmp`, Windows `%TEMP%`), under `.apex/`, and outside the repo (such as agent memory under `~/.claude/`) are allowed. |
 | `subagent-git` | PreToolUse (shell) | Read-only roles (`scout`, `investigator`, `spec-auditor`, `adversarial-judge`, `spec-challenger`) never change git state; `slice-builder`/`deslopper` never push, pull, rebase, reset, stash, switch branches, or rewrite history. |
 | `orchestrator-edits` | PreToolUse (edit) | While a subagent-mode plan in `.apex/ledger/` has open tasks, the main session may only edit `.apex/` and `docs/apex/` inside the repo (files outside the repo, such as agent memory, are not covered); code changes, fix rounds included, go to `apex:slice-builder`. The ledger's `Execution Mode:` line decides the mode (`.apex/models.json` `delegation` is the fallback), so `inline` plans are never blocked. |
 | `surgical-ceiling` | PreToolUse (edit) | Claude Code main session under `delegation: subagent`: once its own code/config edits since the last commit would pass Surgical (more than 2 files, or ~30 changed lines), the edit is denied and the work goes to `apex:slice-builder` behind a Short Contract. Docs, `.apex/`, and `docs/apex/` don't count; a new commit or 2h idle resets the tally; a ledger recording `Execution Mode: inline (source: user choice)` lifts it. |
 | `plan-block` | PostToolUse (edit) | CRITICAL plan findings (`PLAN-001`, `PLAN-003`) block until the plan is fixed. Code findings stay advisory. |
 | `ledger-stop` | Stop | Sends the agent back once if a ledger task was committed but never audited (`LEDGER-001`), still sits on `SPEC_FAIL` (`LEDGER-002`), or passed audit without a commit range (`LEDGER-003`). `AUDIT_PENDING`/`AUDITING`, `FIX_PENDING`/`FIXING`, or an "audit/fix ... in flight" note after the latest verdict counts as work in progress. A ledger that records commits or verdicts without checklist task lines is flagged (`LEDGER-004`), since nothing in it can be checked. Inline-mode ledgers are skipped, since no auditor runs there. |
+| `guard-tamper` | PreToolUse (shell, edit) | Agents never change their own guardrails: denies edits and shell writes to Apex's guard code (the plugin's hooks, `~/.apex/hooks/`, `.apex/hooks/`) and to the user-only `enforce` / `localKube` keys in `.apex/models.json` (other keys stay editable). Reading and running the guards, `install_hooks.py`, and `.apex/` ledgers are unaffected. Only the user's own environment turns it off (`APEX_ENFORCE_SKIP=guard-tamper`), never `.apex/models.json`. |
+
+Shell checks see through wrappers and nested shells: `timeout 60`, `env X=1`, `time`, `nohup`, `nice`, `sudo`, `xargs`, `( ... )`, `bash -c '...'`, `sh -lc "..."`, and `eval` are checked like the plain command.
 
 Opt out per repo with `.apex/models.json` `"enforce": ["!hard-gates"]` (or `"enforce": "off"`), or per shell with `APEX_ENFORCE_SKIP=hard-gates,shell-writes` / `APEX_ENFORCE=off`.
 
-**Other agents**: Claude Code loads these hooks from the plugin. For Codex, Copilot CLI, Cursor, Gemini CLI, or Antigravity, register the same guards in a repo (existing hooks are kept; re-running is safe):
+**Other agents**: Claude Code loads these hooks from the plugin. For Codex, Copilot CLI, Cursor, Gemini CLI, and Antigravity, `install_hooks.py` registers the same guards using the same three scopes as Claude Code's plugin install (existing hooks are kept; re-running is safe):
 
 ```bash
-python "${CLAUDE_PLUGIN_ROOT}/scripts/install_hooks.py" --host all --repo .    # or --host codex|copilot|cursor|gemini|antigravity
+python "${CLAUDE_PLUGIN_ROOT}/scripts/install_hooks.py" --host all                              # user: you, every repo (Antigravity has no user file, so it is skipped)
+python "${CLAUDE_PLUGIN_ROOT}/scripts/install_hooks.py" --host all --scope project --repo .     # project: everyone who clones; commit .apex/hooks/ and the configs
+python "${CLAUDE_PLUGIN_ROOT}/scripts/install_hooks.py" --host all --scope local --repo .       # local: you, this repo only; files listed in .git/info/exclude
 ```
+
+The guards are copied (to `~/.apex/hooks/` for user scope, `.apex/hooks/` in the repo otherwise) and every config points at the copy, never at the versioned plugin folder; repo-scope commands use paths that work on any clone. Re-run after updating Apex to refresh the copy (and commit it again for project scope). Local scope skips any agent whose config file is already committed. Use one scope per repo, or the guards run twice. `--uninstall` removes the entries, and with `--host all` the copy too.
 
 Hosts without a reliable "ask" decision from hooks (Codex, Cursor) block Hard Gates instead and tell the agent to have the user run the command. Cursor, Copilot, and Antigravity cannot block after an edit, so `plan-block` findings arrive as context there.
 
