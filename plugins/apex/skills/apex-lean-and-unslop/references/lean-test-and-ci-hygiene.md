@@ -41,7 +41,7 @@ Running 50k-100k tests on every inner slice edit starves developer feedback loop
      1. `tests/infra` and test-runner/harness self-tests,
      2. Tests that read or scan source files as raw text or AST,
      3. Tests touching modified fixtures, schemas, migrations, or golden files.
-     *(In a `parallel-wave` sharing one checkout, workers run only their own slice's target test(s) and the orchestrator runs the suite gate at join.)*
+     *(This tiered gate runs once per `parallel-wave` join and once after the last task, in the orchestrator. Workers, serial or parallel, run only their task's tests and their direct importers' tests.)*
    - **`/apex:ship` & Branch Finish Gate (`verify_evidence.py --ship`)**: **Run the full test suite by default** (and always before local merges). `--tier affected` is permitted at PR creation **only** when `verify_evidence.py --ship --tier affected` confirms an automated CI / Merge Queue workflow in the repo runs the test suite (`EVD-002` blocks shipping on affected-only runs without a CI gate!).
 3. **Duration-Balanced Sharding (Never Split by Test Count)**:
    - Splitting shards by test count piles slow integration or repo-scanning files into a single straggler shard. Balance shards using **measured historical test durations** (JUnit XML timings) and isolate extreme outlier slow files into dedicated shards.

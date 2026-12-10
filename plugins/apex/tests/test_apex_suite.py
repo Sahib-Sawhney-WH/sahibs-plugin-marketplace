@@ -1410,6 +1410,13 @@ class TestTaskBriefAndDelegationInvariants:
         assert "Execution Mode**: `parallel-wave`" in b2
         assert "Negative zero" in b2 and "Inverted bounds" not in b2
         assert "Execution Mode**: `serial`" in b3
+        assert "direct importers" in b3 and "do NOT run the suite gate or the full suite" in b3, "serial builders run task tests only"
+        assert "the orchestrator runs the suite gate" in b1, "parallel builders leave the suite gate to the wave join"
+        for brief in (b1, b2, b3):
+            assert not re.search(r"\b(?:Run|run) (?:both )?your target test and the project's suite gate", brief), "no brief asks a builder for a per-task suite gate"
+        house = (PLUGIN_ROOT / "skills" / "apex-execute-and-tdd" / "references" / "builder-house-rules.md").read_text(encoding="utf-8")
+        builder = (PLUGIN_ROOT / "agents" / "slice-builder.md").read_text(encoding="utf-8")
+        assert "plus** the project's suite gate" not in house and "plus the project's suite gate" not in builder
 
     def test_task_brief_handles_fences_substeps_dependencies_routes_and_zero_task_errors(self, temp_dir):
         tricky = temp_dir / "tricky-plan.md"

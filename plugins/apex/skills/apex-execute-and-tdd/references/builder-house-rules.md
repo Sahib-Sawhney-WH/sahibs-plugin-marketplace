@@ -12,7 +12,7 @@ Read this file once at the start of your slice alongside `.apex/briefs/plan-cont
    - **Tests**: Run **only** your slice's target test file(s) (`Verify` target) so you never trip over sibling builders' half-written edits; the orchestrator runs the integrated suite gate at wave join.
    - **Commits**: **Leave all changes uncommitted on disk.** NEVER run `git add`, `git commit`, `git stash`, `git checkout`, `git restore`, or `git reset` during a shared-checkout `parallel-wave`. At wave join, the orchestrator stages and commits each task's `Files Owned` individually so every task gets its own clean `<base>..<head>` commit range in `.apex/ledger/`.
 2. **When `Execution Mode: serial` (or inside a dedicated per-task worktree `.apex/worktrees/task-<N>`)**:
-   - **Tests**: Run your slice's target test(s) **plus** the project's suite gate (`<60s`: full suite; `>=60s` with an affected-test runner: affected + `tests/infra` + source-text/AST scanners + touched fixtures).
+   - **Tests**: Run only the tests for the files you changed, the tests of their direct importers (modules that import what you changed), and any regression or planted-bug check your brief names. Do **not** run the suite gate or the full suite: the orchestrator runs the suite gate once after the last task, and `/apex:ship` runs the full suite. Running them per task pays for the same wide run again on every task.
    - **Commits**: Stage **only** your `Files Owned` (`git add -- <file1> <file2>`) and create one atomic commit if requested by the orchestrator, or leave clean working-tree edits on `Files Owned` for the orchestrator to commit before `apex:spec-auditor` runs.
 
 ## 3. Plain, Single Git Commands Only (Worktree Sandbox Compatibility)
