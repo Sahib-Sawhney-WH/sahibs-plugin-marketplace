@@ -9,8 +9,10 @@
  *   and leftover debug traps (`SLOP-004`) on code edits.
  * - Flags missing task structure, file paths, proof commands, or vague placeholders
  *   (`PLAN-001..004`) strictly on `docs/apex/plans/*.md` and `.apex/plans/*.md` edits.
+ * - Flags bloated ledgers (`LEDGER-006` lines over 280 characters, `LEDGER-007` files over 16 KB)
+ *   on `.apex/ledger/*.md` edits, since every later edit and resume re-reads them.
  * - In Claude Code, a plan edit with any CRITICAL finding returns `decision: "block"` so the
- *   plan is fixed before work continues; code findings stay advisory.
+ *   plan is fixed before work continues; code and ledger findings stay advisory.
  */
 
 import { existsSync, readFileSync, statSync } from 'node:fs';
@@ -224,6 +226,40 @@ function scanPlanText(text, label) {
   return out;
 }
 
+const LEDGER_LINE_MAX = 280;
+const LEDGER_FILE_MAX = 16 * 1024;
+
+/** Ledgers hold state, not narrative: each task line is name + range + verdict + next step. */
+function scanLedgerText(text, label) {
+  const out = [];
+  const long = [];
+  let fenced = false;
+  text.split(/\r?\n/).forEach((line, i) => {
+    if (/^\s*```/.test(line)) fenced = !fenced;
+    if (!fenced && line.length > LEDGER_LINE_MAX) long.push(`${i + 1} (${line.length} chars)`);
+  });
+  if (long.length > 0) {
+    out.push({
+      code: 'LEDGER-006',
+      severity: 'WARNING',
+      location: `${label}:${long.slice(0, 3).join(', ')}${long.length > 3 ? ` +${long.length - 3} more` : ''}`,
+      message: `${long.length} ledger line(s) over ${LEDGER_LINE_MAX} characters; every later edit and resume re-reads them`,
+      fix: 'Cut each task line to name, `<base>..<head>`, verdict and next step. Drop what git log, decisions.tsv or the audit receipt already hold; keep anything else as one short bullet under `## Notes`.',
+    });
+  }
+  const bytes = Buffer.byteLength(text, 'utf8');
+  if (bytes > LEDGER_FILE_MAX) {
+    out.push({
+      code: 'LEDGER-007',
+      severity: 'WARNING',
+      location: label,
+      message: `ledger is ${(bytes / 1024).toFixed(1)} KB (over ${LEDGER_FILE_MAX / 1024} KB)`,
+      fix: 'Collapse finished tasks to one line each (name, range, verdict) and move closed history out of the ledger.',
+    });
+  }
+  return out;
+}
+
 function scanFile(rawPath) {
   const filePath = isAbsolute(rawPath) ? rawPath : resolve(call.cwd, rawPath);
   const base = basename(filePath);
@@ -238,8 +274,10 @@ function scanFile(rawPath) {
   const normalized = filePath.replace(/\\/g, '/').toLowerCase();
   const ext = extname(filePath).toLowerCase();
   const isApexPlan = ext === '.md' && (normalized.includes('/docs/apex/plans/') || normalized.includes('/.apex/plans/'));
+  const isLedger = ext === '.md' && normalized.includes('/.apex/ledger/');
   let findings = [];
   if (isApexPlan) findings = scanPlanText(text, base);
+  else if (isLedger) findings = scanLedgerText(text, base);
   else if (codeExts.has(ext)) findings = scanCodeText(text, base, ext);
   if (findings.length === 0) return null;
   const lines = findings.slice(0, 5).map((f) => `- [${f.code}] (${f.severity}) ${f.location}: ${f.message} -> Fix: ${f.fix}`);

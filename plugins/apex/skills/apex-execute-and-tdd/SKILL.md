@@ -11,6 +11,7 @@ description: "Executes implementation plans via compaction-proof ledgers in lean
 
 1. **Initialize Ledger & Decision Trail Before Task 1**:
    - Create `.apex/ledger/<plan-slug>.md` recording `Plan`, `Initial BASE_SHA` (`git rev-parse HEAD`), and **`Execution Mode: lean | subagent | inline (source: <payoff rule: N tasks, ~LOC, risk | user choice | --inline>)`**.
+   - **Keep the ledger lean**: it holds state, not narrative, and every edit, compaction and resume re-reads it. A task line is name, `<base>..<head>`, verdict and next step (under ~200 characters). Test counts, concerns and how-it-works belong in the commit message, the audit receipt or `.apex/decisions.tsv`; anything else gets one short bullet under `## Notes`. Edit only the line that changed. The edit hook warns on lines over 280 characters (`LEDGER-006`) and ledgers over 16 KB (`LEDGER-007`).
    - Log `start` and `Delegation` rows via `log_decision.py` (using **plain, single commands** - never `&&` chains):
      ```bash
      python "${CLAUDE_SKILL_DIR}/scripts/log_decision.py" --start "Exit Predicate: <exact checks>"

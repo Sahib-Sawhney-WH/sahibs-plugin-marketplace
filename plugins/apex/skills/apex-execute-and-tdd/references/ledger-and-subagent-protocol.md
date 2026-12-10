@@ -1,6 +1,8 @@
 # Ledger Format, Wave-Join Commits, Literal `apex:*` Calls & Fix Loop
 
 ## 1. `.apex/ledger/<plan-slug>.md` Template (Including 2-Builder `parallel-wave` Commit Ranges)
+**Keep the ledger lean**: it holds state, not narrative, and every edit, compaction and resume re-reads it. A task line is name, `<base>..<head>`, verdict and next step (under ~200 characters). Test counts, concerns and how-it-works belong in the commit message, the audit receipt or `.apex/decisions.tsv`; anything else gets one short bullet under `## Notes`. Edit only the line that changed. The edit hook warns on lines over 280 characters (`LEDGER-006`) and ledgers over 16 KB (`LEDGER-007`).
+
 ```markdown
 # Apex Ledger - Plan: docs/apex/plans/2026-12-04-feature.md
 Initial BASE_SHA: a1b2c3d

@@ -1,4 +1,4 @@
-# Apex Compatibility (`v1.5.0`)
+# Apex Compatibility (`v1.5.1`)
 
 Works with any codebase (Python, TypeScript/JavaScript, Rust, Go, C#/.NET, Java, C++, SQL, Terraform/Bicep/Kubernetes).
 

@@ -1,4 +1,4 @@
-# Apex (`v1.5.0`)
+# Apex (`v1.5.1`)
 
 [![Validate Plugins](https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace/actions/workflows/ci.yml/badge.svg)](https://github.com/Sahib-Sawhney-WH/sahibs-plugin-marketplace/actions/workflows/ci.yml)
 
@@ -28,7 +28,7 @@ For Cursor marketplace installs, add `Sahib-Sawhney-WH/sahibs-plugin-marketplace
 
 ---
 
-## How It Works (`v1.5.0`)
+## How It Works (`v1.5.1`)
 
 Small changes should not get stuck in a 20-minute spec loop, and multi-task plans should never drift into 9-task inline context bloat. Under `delegation="subagent"` (default), the main chat owns the architecture, Short Contract or Plan, `.apex/ledger/`, `.apex/decisions.tsv`, and verdicts - **never production code above `Surgical`**:
 
@@ -43,7 +43,7 @@ Small changes should not get stuck in a 20-minute spec loop, and multi-task plan
 
 Guardrails are active by default (`--activation always`), and every hook runs in Node.js (~30-40ms, no Python startup). To keep Apex dormant in a repo until you type `/apex:*`, run `/apex:setup --activation on-demand`; to default a repo to inline execution, run `/apex:setup --delegation inline`.
 
-### Enforced Rules (`v1.5.0`)
+### Enforced Rules (`v1.5.1`)
 
 Skill text tells the model what to do; these hooks stop it when it drifts. Each check returns a real deny, ask, or block decision on the host, not advice:
 
@@ -84,7 +84,7 @@ Hosts without a reliable "ask" decision from hooks (Codex, Cursor) block Hard Ga
 | `/apex:go` | Triage task size, enforce binary `apex:*` delegation (`--auto` runs autopilot, `--inline` opts out), and verify |
 | `/apex:autopilot` | Run goals or saved plans end-to-end without Q&A, logging rulings (including delegation) to `.apex/decisions.tsv` |
 | `/apex:catchup` | Read-only plain-English summary of what changed, what passed, and any open calls |
-| `/apex:pause` | Stop at a clean boundary and write a cold-start resume note in `.apex/ledger/` |
+| `/apex:pause` | Stop at a clean boundary: start nothing new, let running subagents finish and record their results, then write a cold-start resume note in `.apex/ledger/` |
 | `/apex:ship` | Finish a branch safely, open a `<40`-line PR briefing, or `--babysit <pr>` through CI and review threads |
 | `/apex:setup` | Configure model presets (`balanced`, `max-rigor`, `fast`, `inherit`), `--activation`, `--autonomy`, and `--delegation` |
 | `/apex:spec` | Clarify goals, non-goals, domain terms, and competing designs before coding |

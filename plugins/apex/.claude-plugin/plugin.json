@@ -1,7 +1,7 @@
 {
   "name": "apex",
   "displayName": "Apex - Adaptive Specs, Payoff-Based Delegation & Lean Code/Tests",
-  "version": "1.5.0",
+  "version": "1.5.1",
   "description": "Scales spec and verification rigor to task size, with payoff-based delegation (short work built inline with one independent audit; long, parallel, or risky plans to per-task subagents via task_brief.py), code & test-bloat checks, PR shipping/babysitting, and an opt-in autopilot that logs every decision. Includes 10 skills, 21 /apex:* commands, 7 subagents, and Node hooks.",
   "author": {
     "name": "Sahib Sawhney",
